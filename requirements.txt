@@ -1,0 +1,10 @@
+# Runtime dependencies for the dashboard only (used by Streamlit Community Cloud).
+# The full pipeline (dbt, LightGBM, ...) is installed with `pip install -e ".[dev]"`.
+streamlit>=1.35
+pandas>=2.2
+pyarrow>=15
+numpy>=1.26
+duckdb>=1.1
+plotly>=5.20
+sqlglot>=25
+requests>=2.31

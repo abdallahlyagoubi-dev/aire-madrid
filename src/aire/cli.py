@@ -1,0 +1,114 @@
+"""Command-line entry point: `aire <command>`.
+
+    aire ingest --from-dir ~/Downloads/aire   # files downloaded by hand
+    aire ingest --download                    # fetch from datos.madrid.es
+    aire build                                # dbt seeds + models + tests
+    aire analyze                              # trends, Madrid Central, forecast
+    aire publish                              # export marts for the dashboard
+    aire ask "Which station had the highest NO2 in 2024?"
+    aire eval-llm                             # score the LLM layer on evals/questions.yml
+    aire all --from-dir ...                   # ingest + build + analyze + publish
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+
+def _ingest(args) -> None:
+    from aire.extract import download_and_ingest, load_sources
+    from aire.ingest import ingest_directory
+
+    if args.download:
+        results = download_and_ingest(force=args.force)
+    elif args.from_dir:
+        mutable = {r["id"] for r in load_sources()["resources"] if r.get("mutable")}
+        results = ingest_directory(Path(args.from_dir).expanduser(), mutable_ids=mutable)
+    else:
+        sys.exit("Pass --from-dir DIR or --download")
+    for r in results:
+        print(f"{r.status:>9}  {r.source_id}  {r.rows:>8} rows  years={r.years}")
+
+
+def _build(_args) -> None:
+    from aire.warehouse import run_dbt
+
+    run_dbt("build")
+
+
+def _analyze(_args) -> None:
+    from aire import forecast
+    from aire.analysis import madrid_central, trends
+    from aire.config import FIGURES_DIR
+    from aire.warehouse import connect
+
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    with connect() as con:
+        trends.run(con)
+        madrid_central.run(con)
+        forecast.run(con)
+    from aire.report import write_findings
+
+    print(f"Wrote {write_findings()}")
+
+
+def _publish(_args) -> None:
+    from aire.warehouse import publish
+
+    for p in publish():
+        print(p)
+
+
+def _ask(args) -> None:
+    from aire.llm.ask import ask
+
+    answer = ask(" ".join(args.question))
+    print(answer.render())
+
+
+def _eval_llm(_args) -> None:
+    from aire.llm.evaluate import run_eval
+
+    report = run_eval()
+    print(report.summary())
+
+
+def _all(args) -> None:
+    _ingest(args)
+    _build(args)
+    _analyze(args)
+    _publish(args)
+
+
+def main(argv: list[str] | None = None) -> None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    parser = argparse.ArgumentParser(prog="aire", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def add_ingest_args(p):
+        g = p.add_mutually_exclusive_group()
+        g.add_argument("--from-dir", help="Folder of daily CSVs downloaded from datos.madrid.es")
+        g.add_argument("--download", action="store_true", help="Download from datos.madrid.es")
+        p.add_argument("--force", action="store_true", help="Re-download immutable years too")
+
+    add_ingest_args(sub.add_parser("ingest", help="Land raw files and write bronze Parquet"))
+    sub.add_parser("build", help="Run dbt build (seeds, models, tests)")
+    sub.add_parser("analyze", help="Run trends, Madrid Central and forecast analyses")
+    sub.add_parser("publish", help="Export marts to data/published for the dashboard")
+    p_ask = sub.add_parser("ask", help="Ask a question about the data in plain English")
+    p_ask.add_argument("question", nargs="+")
+    sub.add_parser("eval-llm", help="Score the LLM layer against evals/questions.yml")
+    add_ingest_args(sub.add_parser("all", help="ingest + build + analyze + publish"))
+
+    args = parser.parse_args(argv)
+    handlers = {"ingest": _ingest, "build": _build, "analyze": _analyze, "publish": _publish,
+                "ask": _ask, "eval-llm": _eval_llm, "all": _all}
+    handlers[args.command](args)
+
+
+if __name__ == "__main__":
+    main()
