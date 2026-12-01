@@ -10,7 +10,7 @@ forecast, and a guardrailed "ask the data" LLM layer, all behind a Streamlit das
 > unit-tested, but need the 2015–2024 history before they produce results. Those results
 > will appear here.
 
-**Live dashboard:** _link added after deployment_
+**Live dashboard:** [aire-madrid.streamlit.app](https://aire-madrid.streamlit.app)
 
 ---
 
