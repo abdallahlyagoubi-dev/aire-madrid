@@ -95,6 +95,11 @@ There are no weather features, and the README says so, because it's the main lim
 * **Bounded self-correction.** One retry, with the error message fed back to the model.
 * **Grounding check.** Every number in the written answer is looked up in the result
   table, and any number that isn't there is flagged to the reader.
+* **Lint rules for known traps.** Some queries are safe but wrong. The first live test
+  answered "how many stations met the EU 2030 annual limit?" with 18 instead of 6: the
+  query mixed annual and daily checks. The number-checking guard couldn't catch it,
+  because 18 really was in the result. Each mistake like this becomes a lint rule that
+  rejects the query with a precise hint before it runs, and a regression test.
 * **Measured, not assumed.** `evals/questions.yml` holds 20 questions with gold SQL,
   plus adversarial prompts. `aire eval-llm` reports execution accuracy. The harness is
   itself tested: an oracle model must score 100%.
@@ -110,3 +115,11 @@ re-running it is always safe, and that matters more than the choice of scheduler
 `data/published/` (a few MB of Parquet) and `reports/` are committed, so the dashboard
 deploys straight from the repo and every number in the README can be traced to a file.
 Raw downloads and the warehouse are rebuilt by the pipeline and git-ignored.
+
+## 12. The map draws its own outlines instead of loading tiles
+
+The station map is drawn from a small committed file of Madrid's 128 neighbourhood
+outlines (`app/assets/madrid_barrios.json`, built by `scripts/build_map_asset.py`),
+not from a third-party tile server. The first deployment's tile-based map didn't load.
+A map with no external dependency can't break that way, and it reads more like a
+diagram than a street map, which suits 24 stations better.
