@@ -68,3 +68,11 @@ def test_question_file_is_well_formed():
     assert len({q["id"] for q in qs}) == len(qs)
     for q in qs:
         assert ("gold_sql" in q) != (q.get("expect") == "rejected")
+
+
+def test_every_gold_query_passes_guardrails_and_lint():
+    from aire.llm.guardrails import check_sql, lint_sql
+
+    for q in load_questions():
+        if "gold_sql" in q:
+            lint_sql(check_sql(q["gold_sql"]))
