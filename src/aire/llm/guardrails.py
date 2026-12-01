@@ -1,0 +1,114 @@
+"""Validate and run SQL written by a language model.
+
+An LLM's SQL is untrusted input. The rules are allow-lists, not deny-lists, because a
+deny-list is only as good as the attacks you thought of:
+
+1. exactly one statement, and it must be a query (SELECT / WITH / UNION ...);
+2. every table it reads must be one of the published marts (or a CTE it defines);
+3. no table functions at all (read_csv, glob, duckdb_settings ...);
+4. no scalar functions that touch the environment or the file system;
+5. a row cap is always applied;
+6. execution has a time limit.
+
+These rules sit on top of the database-level lock in `warehouse.open_published`
+(external access off, configuration locked). Either layer alone should hold; both
+together mean one bug is not enough.
+"""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass
+
+import duckdb
+import pandas as pd
+import sqlglot
+from sqlglot import exp
+
+from aire import config
+
+MAX_ROWS = 500
+TIMEOUT_SECONDS = 10.0
+
+_DENIED_FUNCTION_PREFIXES = ("READ_", "DUCKDB_", "PRAGMA_", "PARQUET_", "ICEBERG_", "DELTA_")
+_DENIED_FUNCTIONS = {
+    "GLOB", "GETENV", "QUERY", "QUERY_TABLE", "SNIFF_CSV", "CURRENT_SETTING",
+    "SET_CONFIG", "LOAD", "INSTALL", "SQL_AUTO_COMPLETE", "WHICH_SECRET",
+}
+
+
+class UnsafeSQL(ValueError):
+    """The query broke a guardrail and was not run."""
+
+
+@dataclass(frozen=True)
+class CheckedSQL:
+    original: str
+    safe: str  # what actually runs: the query wrapped in a row cap
+    tables: tuple[str, ...]
+
+
+def _function_name(node: exp.Func) -> str:
+    if isinstance(node, exp.Anonymous):
+        return str(node.name).upper()
+    return node.sql_name().upper()
+
+
+def check_sql(sql: str, allowed_tables: tuple[str, ...] = config.PUBLISHED_TABLES,
+              max_rows: int = MAX_ROWS) -> CheckedSQL:
+    sql = sql.strip().rstrip(";").strip()
+    if not sql:
+        raise UnsafeSQL("Empty query")
+    try:
+        statements = [s for s in sqlglot.parse(sql, read="duckdb") if s is not None]
+    except sqlglot.errors.ParseError as exc:
+        raise UnsafeSQL(f"Could not parse SQL: {exc}") from exc
+    if len(statements) != 1:
+        raise UnsafeSQL("Only a single statement is allowed")
+    stmt = statements[0]
+    if not isinstance(stmt, exp.Query):
+        raise UnsafeSQL(f"Only read queries are allowed, got {type(stmt).__name__.upper()}")
+
+    forbidden_nodes = (exp.Insert, exp.Update, exp.Delete, exp.Create, exp.Drop, exp.Alter,
+                       exp.Command, exp.Pragma, exp.Copy, exp.Attach, exp.Detach, exp.Set,
+                       exp.Merge, exp.Install)
+    for node in stmt.walk():
+        if isinstance(node, forbidden_nodes):
+            raise UnsafeSQL(f"{type(node).__name__.upper()} is not allowed")
+
+    cte_names = {cte.alias_or_name.lower() for cte in stmt.find_all(exp.CTE)}
+    allowed = {t.lower() for t in allowed_tables}
+    used = set()
+    for table in stmt.find_all(exp.Table):
+        if not isinstance(table.this, exp.Identifier):
+            raise UnsafeSQL("Table functions are not allowed")
+        if table.catalog or (table.db and table.db.lower() != "main"):
+            raise UnsafeSQL("Only tables in the main schema are allowed")
+        name = table.name.lower()
+        if name in cte_names:
+            continue
+        if name not in allowed:
+            raise UnsafeSQL(f"Table '{table.name}' is not one of the published tables")
+        used.add(name)
+
+    for func in stmt.find_all(exp.Func):
+        name = _function_name(func)
+        if name in _DENIED_FUNCTIONS or name.startswith(_DENIED_FUNCTION_PREFIXES):
+            raise UnsafeSQL(f"Function {name} is not allowed")
+
+    inner = stmt.sql(dialect="duckdb")
+    safe = f"SELECT * FROM ({inner}) AS llm_query LIMIT {int(max_rows)}"
+    return CheckedSQL(original=sql, safe=safe, tables=tuple(sorted(used)))
+
+
+def run_checked(con: duckdb.DuckDBPyConnection, checked: CheckedSQL,
+                timeout: float = TIMEOUT_SECONDS) -> pd.DataFrame:
+    """Execute with a wall-clock limit: a watchdog interrupts long-running queries."""
+    timer = threading.Timer(timeout, con.interrupt)
+    timer.start()
+    try:
+        return con.execute(checked.safe).df()
+    except duckdb.InterruptException as exc:
+        raise UnsafeSQL(f"Query exceeded {timeout:.0f}s and was stopped") from exc
+    finally:
+        timer.cancel()

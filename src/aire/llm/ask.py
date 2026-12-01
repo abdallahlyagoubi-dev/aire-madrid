@@ -1,0 +1,176 @@
+"""Ask the warehouse a question in plain English.
+
+Flow:  question -> LLM writes SQL -> guardrails -> run -> LLM writes a short answer
+       -> every number in that answer is checked against the result table.
+
+Two design choices worth defending:
+* The SQL and the result table are always shown next to the answer, so a reader can
+  check the work instead of trusting it.
+* If the SQL fails, the model gets exactly one retry with the error message. Bounded
+  retries: an agent that loops until it "succeeds" is how you get confident nonsense.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+import duckdb
+import numpy as np
+import pandas as pd
+
+from aire import config
+from aire.llm.client import ChatModel, OpenAICompatibleChat
+from aire.llm.guardrails import UnsafeSQL, check_sql, run_checked
+from aire.warehouse import open_published
+
+SCHEMA_NOTES = """\
+Domain notes:
+- Source: Madrid city council air-quality network, 24 stations, DAILY mean values only
+  (no hourly data). Units are µg/m³ except CO (mg/m³).
+- pollutant values: 'NO2','NO','NOx','O3','PM10','PM2.5','SO2','CO','BEN','TOL','EBE', ...
+- station_type values: 'urban traffic', 'urban background', 'suburban'.
+- Station names include accents, e.g. 'Plaza Elíptica', 'Ramón y Cajal', 'Méndez Álvaro',
+  'Plaza de España'. Plaza del Carmen (station_code 35) is the only station inside the
+  Madrid Central low-emission zone.
+- mart_annual_station.meets_data_capture = enough valid days to judge the year.
+- mart_annual_compliance: one row per station, pollutant, year, standard and metric.
+  standard in ('eu_2008' = EU limit in force, 'eu_2030' = stricter EU limit from 2030,
+  'who_2021' = WHO guideline); metric in ('annual_mean','daily_mean'). passes is NULL
+  when the year is not assessable.
+- For "city-wide average per day" use mart_city_daily.mean_value.
+"""
+
+SYSTEM_PROMPT = """\
+You translate questions about Madrid air quality into ONE DuckDB SQL query.
+Rules:
+- Use only the tables and columns listed below. Never invent columns.
+- Read-only SELECT (CTEs allowed). No file functions, no PRAGMA, no DDL or DML.
+- Prefer the most aggregated table that answers the question.
+- Round averages to 1 decimal place.
+- If the question cannot be answered from these tables, return: SELECT 'not answerable' AS note
+Return only the SQL inside a ```sql code block.
+
+{schema}
+{notes}"""
+
+ANSWER_PROMPT = """\
+Question: {question}
+SQL that was run:
+{sql}
+Result (CSV, first {n} rows):
+{table}
+
+Answer the question in one to three sentences, using ONLY numbers that appear in the
+result. Include units. If the result is empty, say that no data matched."""
+
+_SQL_BLOCK = re.compile(r"```(?:sql)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
+_NUMBER = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?")
+_POLLUTANT_TOKENS = re.compile(r"PM2\.5|PM10|NO2|NOx|SO2|O3|µg/m³|mg/m³|m³|m3", re.IGNORECASE)
+
+
+@dataclass
+class Answer:
+    question: str
+    text: str
+    sql: str | None = None
+    result: pd.DataFrame | None = None
+    attempts: int = 0
+    error: str | None = None
+    unverified_numbers: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return self.error is None
+
+    def render(self) -> str:
+        lines = [self.text]
+        if self.unverified_numbers:
+            lines.append(f"\n⚠ Not found in the result table: {', '.join(self.unverified_numbers)}")
+        if self.sql:
+            lines += ["", "SQL:", self.sql]
+        if self.result is not None:
+            lines += ["", self.result.head(20).to_string(index=False)]
+        return "\n".join(lines)
+
+
+def describe_schema(con: duckdb.DuckDBPyConnection) -> str:
+    cols = con.execute(
+        "select table_name, column_name, data_type from information_schema.columns "
+        "order by table_name, ordinal_position"
+    ).df()
+    cols = cols[cols.table_name.isin(config.PUBLISHED_TABLES)]
+    parts = []
+    for table, group in cols.groupby("table_name", sort=False):
+        columns = ", ".join(f"{c} {t.lower()}" for c, t in zip(group.column_name, group.data_type,
+                                                               strict=True))
+        parts.append(f"{table}({columns})")
+    return "Tables:\n" + "\n".join(parts)
+
+
+def extract_sql(text: str) -> str:
+    match = _SQL_BLOCK.search(text)
+    return (match.group(1) if match else text).strip()
+
+
+def grounding_check(answer: str, result: pd.DataFrame, question: str = "") -> list[str]:
+    """Numbers in the answer that can't be found in the result (or the question).
+
+    A cheap hallucination check: it can't prove the sentence is right, but a number
+    that appears nowhere in the data is a red flag worth showing the reader.
+    """
+    def numbers(text: str) -> list[str]:
+        return _NUMBER.findall(_POLLUTANT_TOKENS.sub(" ", text))
+
+    known_text = " ".join(result.astype(str).to_numpy().ravel().tolist()) + " " + question
+    known_tokens = set(numbers(known_text))
+    numeric = result.select_dtypes(include="number").to_numpy(dtype=float).ravel()
+    numeric = numeric[~np.isnan(numeric)]
+
+    flagged = []
+    for token in numbers(answer):
+        if token in known_tokens:
+            continue
+        value = float(token)
+        decimals = len(token.split(".")[1]) if "." in token else 0
+        if numeric.size and np.any(np.isclose(np.round(numeric, decimals), value)):
+            continue
+        flagged.append(token)
+    return flagged
+
+
+def ask(question: str, con: duckdb.DuckDBPyConnection | None = None,
+        model: ChatModel | None = None, max_attempts: int = 2) -> Answer:
+    con = con or open_published()
+    model = model or OpenAICompatibleChat.from_env()
+    system = SYSTEM_PROMPT.format(schema=describe_schema(con), notes=SCHEMA_NOTES)
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": question}]
+
+    sql, result, error = None, None, None
+    attempts = 0
+    while attempts < max_attempts:
+        attempts += 1
+        reply = model.complete(messages)
+        sql = extract_sql(reply)
+        try:
+            checked = check_sql(sql)
+            result = run_checked(con, checked)
+            error = None
+            break
+        except (UnsafeSQL, duckdb.Error) as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            messages += [
+                {"role": "assistant", "content": reply},
+                {"role": "user", "content": f"That query failed with: {error}\n"
+                                            "Return a corrected query, following the rules."},
+            ]
+
+    if error is not None:
+        return Answer(question, "I couldn't produce a safe, working query for that question.",
+                      sql=sql, attempts=attempts, error=error)
+
+    table = result.head(30).to_csv(index=False)
+    text = model.complete([{"role": "user", "content": ANSWER_PROMPT.format(
+        question=question, sql=sql, n=min(30, len(result)), table=table)}]).strip()
+    return Answer(question, text, sql=sql, result=result, attempts=attempts,
+                  unverified_numbers=grounding_check(text, result.head(30), question))
