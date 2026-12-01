@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aire-madrid"
+version = "0.1.0"
+description = "End-to-end pipeline, warehouse and analysis of Madrid's official air-quality data"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Abdallah Lyagoubi" }]
+dependencies = [
+    "duckdb>=1.1",
+    "dbt-duckdb>=1.8",
+    "pandas>=2.2",
+    "pyarrow>=15",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "statsmodels>=0.14",
+    "scikit-learn>=1.4",
+    "lightgbm>=4.3",
+    "holidays>=0.50",
+    "matplotlib>=3.8",
+    "requests>=2.31",
+    "pyyaml>=6",
+    "sqlglot>=25",
+    "streamlit>=1.35",
+    "plotly>=5.20",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+aire = "aire.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/*" = ["E402"]  # imports follow the sys.path tweak that makes `aire` importable
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
