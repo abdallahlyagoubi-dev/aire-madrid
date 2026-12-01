@@ -1,0 +1,16 @@
+# Official source: Ayuntamiento de Madrid open-data portal, dataset
+# "Calidad del aire. Datos diarios desde 2001" (licence: CC BY 4.0).
+#
+# One file per year. The current-year file ("desde 2025") is republished every month,
+# so it is marked mutable and re-downloaded on each refresh. Closed years are immutable:
+# once ingested, their checksum must never change. If it does, ingestion stops and tells
+# you, because a silently revised historical file is something you want to know about.
+
+dataset:
+  package: 201410-0-calidad-aire-diario
+  url_template: "https://datos.madrid.es/dataset/{package}/resource/{resource}/download/{resource}.csv"
+
+resources:
+  - id: 201410-2-calidad-aire-diario-csv
+    description: "2025 onwards (updated monthly)"
+    mutable: true

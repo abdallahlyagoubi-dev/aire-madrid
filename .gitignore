@@ -1,0 +1,29 @@
+# Working data: rebuilt by the pipeline, never committed
+data/raw/
+data/bronze/
+data/inbox/
+data/*.duckdb
+data/*.duckdb.wal
+
+# dbt
+warehouse/target/
+warehouse/logs/
+warehouse/dbt_packages/
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets
+.env
+.streamlit/secrets.toml
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
