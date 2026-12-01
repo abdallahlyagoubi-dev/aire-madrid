@@ -81,3 +81,27 @@ def test_results_match_is_lenient_about_presentation_only():
     assert results_match(gold, same)
     assert not results_match(gold, different)
     assert not results_match(gold, gold.head(1))
+
+
+def test_compliance_query_without_metric_filter_gets_a_hint_and_a_retry():
+    """Regression for a live-app bug: 'met the EU 2030 annual limit' answered without a
+    metric filter counted daily-limit passes too (18 instead of 6)."""
+    con = duckdb.connect()
+    con.execute(
+        "create table mart_annual_compliance as select * from (values "
+        "(1, 'NO2', 2025, 'eu_2030', 'annual_mean', true), "
+        "(1, 'NO2', 2025, 'eu_2030', 'daily_mean', true), "
+        "(2, 'NO2', 2025, 'eu_2030', 'annual_mean', false), "
+        "(2, 'NO2', 2025, 'eu_2030', 'daily_mean', true)) "
+        "t(station_code, pollutant, year, standard, metric, passes)")
+    model = ScriptedModel(
+        "```sql\nselect count(distinct station_code) as n from mart_annual_compliance "
+        "where pollutant = 'NO2' and year = 2025 and standard = 'eu_2030' and passes\n```",
+        "```sql\nselect count(*) as n from mart_annual_compliance where pollutant = 'NO2' "
+        "and year = 2025 and standard = 'eu_2030' and metric = 'annual_mean' and passes\n```",
+        "1 station met it.",
+    )
+    answer = ask("How many stations met the EU 2030 annual NO2 limit in 2025?", con=con, model=model)
+    assert answer.ok and answer.attempts == 2
+    assert answer.result.iloc[0]["n"] == 1
+    assert "metric" in model.calls[1][-1]["content"]

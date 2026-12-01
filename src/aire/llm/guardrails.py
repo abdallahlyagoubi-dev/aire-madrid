@@ -101,6 +101,35 @@ def check_sql(sql: str, allowed_tables: tuple[str, ...] = config.PUBLISHED_TABLE
     return CheckedSQL(original=sql, safe=safe, tables=tuple(sorted(used)))
 
 
+class LintError(UnsafeSQL):
+    """The query is safe but falls into a known trap in this schema. The message is fed
+    back to the model as a hint for its one retry."""
+
+
+def lint_sql(checked: CheckedSQL) -> None:
+    """Domain rules for mistakes that are safe to run but give wrong answers.
+
+    Each rule here exists because the model actually made the mistake. The rule turns
+    a silently wrong number into a retry with a precise hint.
+    """
+    stmt = sqlglot.parse_one(checked.original, read="duckdb")
+    columns = {c.name.lower() for c in stmt.find_all(exp.Column)}
+    if "mart_annual_compliance" in checked.tables:
+        # Found in the live app: "met the EU 2030 annual limit" was answered without a
+        # metric filter, mixing annual-mean and daily-mean checks (18 instead of 6).
+        if "metric" not in columns:
+            raise LintError(
+                "mart_annual_compliance holds two kinds of check per standard. Filter on "
+                "metric: 'annual_mean' for annual limits/guidelines, 'daily_mean' for "
+                "daily limits (days above a threshold)."
+            )
+        if "standard" not in columns:
+            raise LintError(
+                "mart_annual_compliance holds several standards. Filter on standard: "
+                "'eu_2008' (limit in force), 'eu_2030' (2030 limit) or 'who_2021' (WHO)."
+            )
+
+
 def run_checked(con: duckdb.DuckDBPyConnection, checked: CheckedSQL,
                 timeout: float = TIMEOUT_SECONDS) -> pd.DataFrame:
     """Execute with a wall-clock limit: a watchdog interrupts long-running queries."""

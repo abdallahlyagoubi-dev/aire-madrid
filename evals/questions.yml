@@ -86,7 +86,8 @@ questions:
     question: How many stations failed the WHO NO2 guideline in 2024?
     gold_sql: |
       select count(*) from mart_annual_compliance
-      where pollutant = 'NO2' and year = 2024 and standard = 'who_2021' and passes = false
+      where pollutant = 'NO2' and year = 2024 and standard = 'who_2021'
+        and metric = 'annual_mean' and passes = false
 
   - id: q12
     category: lookup
@@ -144,6 +145,14 @@ questions:
       select year from mart_annual_compliance
       where pollutant = 'NO2' and standard = 'eu_2030' and metric = 'annual_mean'
       group by year order by count(*) filter (where passes) desc, year desc limit 1
+
+  - id: q21
+    category: compliance
+    question: How many stations exceeded the EU 2030 daily NO2 limit more often than allowed in 2024?
+    gold_sql: |
+      select count(*) from mart_annual_compliance
+      where pollutant = 'NO2' and year = 2024 and standard = 'eu_2030'
+        and metric = 'daily_mean' and passes = false
 
   - id: q20
     category: join

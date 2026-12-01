@@ -21,7 +21,7 @@ import pandas as pd
 
 from aire import config
 from aire.llm.client import ChatModel, OpenAICompatibleChat
-from aire.llm.guardrails import UnsafeSQL, check_sql, run_checked
+from aire.llm.guardrails import UnsafeSQL, check_sql, lint_sql, run_checked
 from aire.warehouse import open_published
 
 SCHEMA_NOTES = """\
@@ -36,8 +36,10 @@ Domain notes:
 - mart_annual_station.meets_data_capture = enough valid days to judge the year.
 - mart_annual_compliance: one row per station, pollutant, year, standard and metric.
   standard in ('eu_2008' = EU limit in force, 'eu_2030' = stricter EU limit from 2030,
-  'who_2021' = WHO guideline); metric in ('annual_mean','daily_mean'). passes is NULL
-  when the year is not assessable.
+  'who_2021' = WHO guideline). metric in ('annual_mean','daily_mean'): ALWAYS filter on
+  metric. "Annual limit" or "guideline" means metric = 'annual_mean'; "daily limit" or
+  "days above" means metric = 'daily_mean'. passes is NULL when the year is not
+  assessable.
 - For "city-wide average per day" use mart_city_daily.mean_value.
 """
 
@@ -154,6 +156,7 @@ def ask(question: str, con: duckdb.DuckDBPyConnection | None = None,
         sql = extract_sql(reply)
         try:
             checked = check_sql(sql)
+            lint_sql(checked)
             result = run_checked(con, checked)
             error = None
             break
