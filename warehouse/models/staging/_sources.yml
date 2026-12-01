@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: >
+      Tidy Parquet written by `aire ingest`: one file per source CSV, one row per
+      station x pollutant x day. Invalid readings are kept (flag N) so this layer is a
+      faithful copy of what the city published.
+    meta:
+      external_location: "read_parquet('{{ env_var('AIRE_DATA_DIR', '../data') }}/bronze/{name}/*.parquet', union_by_name = true)"
+    tables:
+      - name: air_quality_daily
+        columns:
+          - name: station_code
+            tests: [not_null]
+          - name: magnitude_code
+            tests: [not_null]
+          - name: measured_on
+            tests: [not_null]
+          - name: validation_flag
+            tests:
+              - accepted_values:
+                  arguments:
+                    values: ["V", "N"]
