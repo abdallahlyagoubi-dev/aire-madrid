@@ -1,0 +1,138 @@
+"""Turn the analysis outputs (reports/*.json) into one readable reports/FINDINGS.md.
+
+Every number in FINDINGS.md is generated from the JSON written by the analysis code,
+so the write-up can't drift from what the code actually computed.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from aire import config
+
+MODEL_LABELS = {
+    "persistence": "Persistence (tomorrow = today)",
+    "seasonal_naive": "Same weekday last week",
+    "ridge": "Ridge regression",
+    "lightgbm": "LightGBM",
+}
+
+
+def _load(name: str) -> dict | None:
+    path = config.REPORTS_DIR / f"{name}.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def _trends_section(t: dict) -> list[str]:
+    comp = [c for c in t["compliance"] if c["pollutant"] == "NO2" and c["metric"] == "annual_mean"]
+    years = sorted({c["year"] for c in comp if c["n_assessable"] > 0})
+    rows = ["| Year | Stations assessed | Pass EU limit (40) | Pass EU 2030 (20) | Pass WHO (10) |",
+            "|---|---|---|---|---|"]
+    for y in years:
+        by = {c["standard"]: c for c in comp if c["year"] == y}
+        n = by["eu_2008"]["n_assessable"]
+        rows.append(f"| {y} | {n} | {by['eu_2008']['n_passing']} | "
+                    f"{by['eu_2030']['n_passing']} | {by['who_2021']['n_passing']} |")
+    worst = ", ".join(f"{w['station_name']} ({w['mean_value']:.1f})"
+                      for w in t["worst_no2_stations_last_year"])
+    return [
+        "## 1. Trends and compliance",
+        "",
+        f"Network-average annual NO₂ went from **{t['no2_network_mean_first']} µg/m³** in "
+        f"{t['first_year']} to **{t['no2_network_mean_last']} µg/m³** in {t['last_year']}. "
+        f"Highest stations in {t['last_year']}: {worst}.",
+        "",
+        "![NO2 trend](figures/no2_trend_by_station_type.png)",
+        "",
+        "NO₂ annual mean, number of stations passing each standard (complete years only):",
+        "",
+        *rows,
+        "",
+        "EU 2030 limits and WHO guidelines are shown as benchmarks: they were not legally "
+        "binding in these years.",
+        "",
+    ]
+
+
+def _madrid_central_section(m: dict) -> list[str]:
+    s = m["summary"]
+    weights = ", ".join(f"{k} {v:.0%}" for k, v in s["top_weights"].items())
+    return [
+        "## 2. Did Madrid Central cut NO₂? (synthetic control)",
+        "",
+        f"Window {s['window']}: {s['n_pre_months']} months before the scheme, "
+        f"{s['n_post_months']} after (stopping before the COVID lockdown).",
+        "",
+        "| Estimate | Effect on NO₂ at Plaza del Carmen |",
+        "|---|---|",
+        f"| Synthetic control, all {s['n_donors']} control stations | "
+        f"**{s['mean_effect_ugm3']:+.1f} µg/m³ ({s['mean_effect_pct']:+.1f}%)** |",
+        f"| … warning-letter phase (Dec 2018 – Feb 2019) | {s['effect_warning_phase_ugm3']:+.1f} µg/m³ |",
+        f"| … fines phase (Mar 2019 – Feb 2020) | {s['effect_fines_phase_ugm3']:+.1f} µg/m³ |",
+        f"| Excluding the {s['n_donors'] - s['no_spillover_n_donors']} stations within 2.5 km "
+        f"(spillover check) | {s['no_spillover_effect_ugm3']:+.1f} µg/m³ "
+        f"({s['no_spillover_effect_pct']:+.1f}%) |",
+        f"| Difference-in-differences (log NO₂, station + month fixed effects) | "
+        f"{s['did_effect_pct']:+.1f}% |",
+        f"| Placebo in time (fake start Dec 2017) | {s['placebo_in_time_effect_ugm3']:+.1f} µg/m³ |",
+        f"| Naive before/after at Plaza del Carmen (12 months vs 12 months) | "
+        f"{s['naive_carmen_change_pct']:+.1f}% |",
+        f"| Same naive comparison at the control stations | {s['naive_network_change_pct']:+.1f}% |",
+        "",
+        f"Placebo test: Plaza del Carmen's post/pre fit ratio ranks **{s['placebo_rank']} of "
+        f"{s['n_placebos'] + 1}** stations, a permutation p-value of **{s['placebo_p_value']:.2f}**. "
+        f"Pre-period fit error (RMSPE): {s['pre_rmspe']:.1f} µg/m³.",
+        "",
+        f"Synthetic Plaza del Carmen is built from: {weights}.",
+        "",
+        "![Synthetic control fit](figures/madrid_central_fit.png)",
+        "",
+        "![Placebo gaps](figures/madrid_central_placebos.png)",
+        "",
+    ]
+
+
+def _forecast_section(f: dict) -> list[str]:
+    overall = {r["model"]: r for r in f["metrics"] if r["test_year"] == "all"}
+    rows = ["| Model | MAE (µg/m³) | Skill vs persistence | MAE on days > 50 | "
+            "Exceedance recall | Precision |", "|---|---|---|---|---|---|"]
+    for key in ("seasonal_naive", "persistence", "ridge", "lightgbm"):
+        r = overall[key]
+        rows.append(f"| {MODEL_LABELS[key]} | {r['mae']:.2f} | {r['skill_vs_persistence_pct']:+.1f}% "
+                    f"| {r['mae_on_days_above_50']} | {r['exceedance_recall']} | "
+                    f"{r['exceedance_precision']} |")
+    top = ", ".join(f"{k} ({v:.0f}%)" for k, v in list(f["feature_importance_pct"].items())[:5])
+    years = f["test_years"]
+    return [
+        "## 3. Next-day NO₂ forecast",
+        "",
+        f"Rolling-origin backtest over {years[0]}–{years[-1]} (each year scored by a model "
+        f"trained only on earlier years), {overall['lightgbm']['n']:,} station-days.",
+        "",
+        *rows,
+        "",
+        f"Most important features (share of gain): {top}.",
+        "",
+        "![Forecast MAE](figures/forecast_mae.png)",
+        "",
+        "![Forecast example](figures/forecast_example.png)",
+        "",
+        "No weather data is used, so this is a lower bound on what a forecast can do.",
+        "",
+    ]
+
+
+def write_findings() -> Path:
+    parts = ["# Findings", "",
+             "_Generated by `aire analyze` from the JSON files in this folder. Do not edit by hand._",
+             ""]
+    if t := _load("trends"):
+        parts += _trends_section(t)
+    if m := _load("madrid_central"):
+        parts += _madrid_central_section(m)
+    if f := _load("forecast"):
+        parts += _forecast_section(f)
+    out = config.REPORTS_DIR / "FINDINGS.md"
+    out.write_text("\n".join(parts))
+    return out
