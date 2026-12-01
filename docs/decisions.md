@@ -1,0 +1,112 @@
+# Design decisions
+
+Short records of the choices that shape this project: what was decided, why, and what
+it costs. Written so that someone reviewing the repo (or interviewing me about it) can
+see the reasoning, not just the result.
+
+---
+
+## 1. DuckDB + dbt, not Postgres, Spark or a cloud warehouse
+
+**Decision.** The warehouse is a single DuckDB file, modelled and tested with dbt.
+
+**Why.** The whole dataset is a few million rows. DuckDB runs it in-process in seconds,
+needs no server, and reads Parquet natively, so the same SQL would work against files on
+S3. dbt adds what a plain SQL folder lacks: dependency order, documentation and data
+tests that run on every build.
+
+**Cost.** One writer at a time. That's fine for a monthly batch job. A team writing
+concurrently would move the same dbt models to Postgres or a cloud warehouse, changing
+the adapter rather than the models.
+
+## 2. Layers: raw → bronze → staging → marts
+
+| Layer | Where | What |
+|---|---|---|
+| raw | `data/raw/` | Byte-for-byte copies of the city's files, plus a manifest of SHA-256 checksums |
+| bronze | `data/bronze/*.parquet` | Unpivoted and typed, **nothing removed**, invalid readings kept with their flag |
+| staging | dbt views | Deduplicated across files, renamed, typed |
+| marts | dbt tables | Validated readings only, plus daily, monthly and annual aggregates and compliance checks |
+
+**Why keep invalid readings in bronze?** Filtering is a business rule, so it belongs in
+the warehouse, where it is visible in SQL and covered by tests. If the rule changes,
+bronze doesn't need rebuilding.
+
+## 3. Closed years are immutable; the current year is not
+
+The current-year file is republished every month, so it is re-downloaded and re-ingested
+whenever its checksum changes. A closed year should never change. If its checksum does
+change, ingestion **stops** and asks for a human, because silently absorbing revised
+historical data would move every past number without anyone noticing.
+
+## 4. Duplicate days: the most recently ingested copy wins
+
+The same day can appear in two files (for example the "2025 onwards" file and a later
+standalone 2025 file). The city revises values when it republishes, so staging keeps the
+newest ingest. A dbt test asserts that each sampling point and day appears once.
+
+## 5. "Complete enough" means 85% of days
+
+EU rules require 90% data capture excluding calibration and maintenance losses.
+Maintenance days aren't marked in the open data, so 85% of calendar days is used as a
+proxy. Station-years below it are still reported, but never judged pass or fail.
+
+## 6. Daily data, not hourly
+
+**Gained.** Files about 20× smaller, a simpler pipeline, and everything the core
+questions need. The causal study uses monthly means and the forecast is next-day.
+
+**Lost.** The hourly NO₂ limit (200 µg/m³), the trigger levels of Madrid's NO₂ traffic
+protocol, ozone's 8-hour target, and rush-hour versus night-time analysis of Madrid
+Central. Hourly ingestion is the obvious v2. The parser refuses hourly files with a
+clear message rather than mis-reading them.
+
+## 7. Madrid Central: synthetic control first, difference-in-differences as a check
+
+**Why not just compare before and after?** NO₂ was falling across the whole city (fleet
+renewal, weather). A before/after drop at Plaza del Carmen would credit Madrid Central
+with that general trend.
+
+**Why synthetic control?** There is **one** treated station. Regression with clustered
+standard errors is unreliable with a single treated cluster, while synthetic control
+comes with permutation inference: run the same method on every control station and see
+whether the real gap stands out.
+
+**Guarding against my own mistakes:**
+* a placebo in time (fake start in Dec 2017) should find nothing;
+* stations near the zone could be contaminated by diverted traffic, so the study is
+  re-run without stations within 2.5 km;
+* the window ends in Feb 2020, because the COVID lockdown would swamp any local effect.
+
+## 8. Forecast: beat free baselines, or don't ship
+
+A forecast only matters if it beats "tomorrow = today". Every model is scored on the same
+rows as two baselines, in a rolling-origin backtest (each test year predicted by a model
+trained on earlier years only), so the score reflects how it would have performed live.
+There are no weather features, and the README says so, because it's the main limitation.
+
+## 9. The LLM layer is treated as untrusted input
+
+* **Allow-lists, not deny-lists.** The query must be a single read query on published
+  tables, with no table functions and no file or environment functions.
+* **Defence in depth.** The database itself is locked: external access is off and the
+  configuration can't be changed back, so a guardrail bug alone is not enough to
+  cause damage.
+* **Bounded self-correction.** One retry, with the error message fed back to the model.
+* **Grounding check.** Every number in the written answer is looked up in the result
+  table, and any number that isn't there is flagged to the reader.
+* **Measured, not assumed.** `evals/questions.yml` holds 20 questions with gold SQL,
+  plus adversarial prompts. `aire eval-llm` reports execution accuracy. The harness is
+  itself tested: an oracle model must score 100%.
+
+## 10. Orchestration: a scheduled GitHub Action, not Airflow
+
+One job, once a month, a few minutes long. Airflow or Dagster would add a server and a
+scheduler to babysit, for no benefit at this scale. The pipeline is idempotent, so
+re-running it is always safe, and that matters more than the choice of scheduler.
+
+## 11. Small published outputs are committed; raw data is not
+
+`data/published/` (a few MB of Parquet) and `reports/` are committed, so the dashboard
+deploys straight from the repo and every number in the README can be traced to a file.
+Raw downloads and the warehouse are rebuilt by the pipeline and git-ignored.

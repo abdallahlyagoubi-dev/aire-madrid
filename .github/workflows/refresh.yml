@@ -1,0 +1,61 @@
+name: Monthly refresh
+
+# The city republishes the current-year file once a month. On the 5th of each month:
+# download it, rebuild the warehouse (all data tests must pass), re-run the analyses,
+# and commit the refreshed published marts and reports if anything changed.
+#
+# Historical years must already be ingested once by hand (see README): this job only
+# re-downloads the files marked `mutable: true` in config/sources.yml, plus any
+# immutable file listed there with a URL.
+
+on:
+  schedule:
+    - cron: "17 6 5 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -e .
+
+      - name: Restore raw data and bronze layer from the last run
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: aire-data-${{ github.run_id }}
+          restore-keys: aire-data-
+
+      - name: Download and ingest
+        run: aire ingest --download
+
+      - name: Build warehouse and run data tests
+        run: aire build
+
+      - name: Analyse and publish
+        run: |
+          aire analyze
+          aire publish
+
+      - name: Commit refreshed outputs
+        run: |
+          git config user.name "aire-bot"
+          git config user.email "aire-bot@users.noreply.github.com"
+          git add data/published reports
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+          else
+            git commit -m "Monthly data refresh $(date -u +%Y-%m-%d)"
+            git push
+          fi
