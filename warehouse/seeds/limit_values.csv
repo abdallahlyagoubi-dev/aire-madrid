@@ -1,0 +1,14 @@
+pollutant,metric,threshold,unit,max_exceedances,standard,standard_label
+NO2,annual_mean,40,µg/m³,,eu_2008,EU limit in force (Directive 2008/50/EC)
+NO2,annual_mean,20,µg/m³,,eu_2030,EU 2030 limit (Directive 2024/2881)
+NO2,annual_mean,10,µg/m³,,who_2021,WHO 2021 guideline
+NO2,daily_mean,50,µg/m³,18,eu_2030,EU 2030 limit (Directive 2024/2881)
+PM10,annual_mean,40,µg/m³,,eu_2008,EU limit in force (Directive 2008/50/EC)
+PM10,annual_mean,20,µg/m³,,eu_2030,EU 2030 limit (Directive 2024/2881)
+PM10,annual_mean,15,µg/m³,,who_2021,WHO 2021 guideline
+PM10,daily_mean,50,µg/m³,35,eu_2008,EU limit in force (Directive 2008/50/EC)
+PM10,daily_mean,45,µg/m³,18,eu_2030,EU 2030 limit (Directive 2024/2881)
+PM2.5,annual_mean,25,µg/m³,,eu_2008,EU limit in force (Directive 2008/50/EC)
+PM2.5,annual_mean,10,µg/m³,,eu_2030,EU 2030 limit (Directive 2024/2881)
+PM2.5,annual_mean,5,µg/m³,,who_2021,WHO 2021 guideline
+PM2.5,daily_mean,25,µg/m³,18,eu_2030,EU 2030 limit (Directive 2024/2881)

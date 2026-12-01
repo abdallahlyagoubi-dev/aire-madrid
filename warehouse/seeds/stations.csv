@@ -1,0 +1,25 @@
+station_code,station_name,address,station_type_code,station_type,longitude,latitude,altitude_m,opened_on
+4,Plaza de España,Plaza de España,UT,urban traffic,-3.712257,40.423882,637,1998-12-01
+8,Escuelas Aguirre,Entre C/ Alcalá y C/ O’ Donell,UT,urban traffic,-3.682316,40.421553,672,1998-12-01
+11,Ramón y Cajal,Avda. Ramón y Cajal esq. C/ Príncipe de Vergara,UT,urban traffic,-3.677349,40.451473,709,1998-12-01
+16,Arturo Soria,C/ Arturo Soria esq. C/ Vizconde de los Asilos,UF,urban background,-3.639242,40.440046,695,1998-12-01
+17,Villaverde,C/ Juan Peñalver,UF,urban background,-3.713317,40.347147,601,1998-12-01
+18,Farolillo,C/ Farolillo - C/ Ervigio,UF,urban background,-3.731836,40.394782,625,2001-03-31
+24,Casa de Campo,Casa de Campo (Terminal del Teleférico),S,suburban,-3.747344,40.419358,645,1998-12-01
+27,Barajas Pueblo,"C/ Júpiter, 21",UF,urban background,-3.580026,40.476918,619,2002-12-31
+35,Plaza del Carmen,Plaza del Carmen esq. Tres Cruces,UF,urban background,-3.703166,40.419209,660,1999-11-01
+36,Moratalaz,Avda. Moratalaz esq. Camino de los Vinateros,UT,urban traffic,-3.64531,40.407952,671,1998-12-01
+38,Cuatro Caminos,Avda. Pablo Iglesias esq. C/ Marqués de Lema,UT,urban traffic,-3.70713,40.445544,699,1998-11-01
+39,Barrio del Pilar,Avda. Betanzos esq. C/ Monforte de Lemos,UT,urban traffic,-3.711536,40.478232,675,1998-05-01
+40,Vallecas,C/ Arroyo del Olivar esq. C/ Río Grande.,UF,urban background,-3.651529,40.388148,678,1999-09-30
+47,Méndez Álvaro,C/ Juan de Mariana / Plaza Amanecer Méndez Álvaro,UF,urban background,-3.686814,40.398099,600,2009-12-21
+48,Castellana,C/ José Gutiérrez Abascal,UT,urban traffic,-3.690373,40.43989,678,2010-02-01
+49,Parque del Retiro,Paseo Venezuela- Palacio de Velázquez,UF,urban background,-3.6825,40.414444,658,2010-01-01
+50,Plaza Castilla,Plaza Castilla (Canal),UT,urban traffic,-3.688745,40.465584,730,2010-02-01
+54,Ensanche de Vallecas,Avda. La Gavia / Avda. Las Suertes,UF,urban background,-3.612139,40.373012,628,2009-12-11
+55,Urb. Embajada,C/ Riaño (Barajas),UF,urban background,-3.580565,40.462363,614,2010-01-20
+56,Plaza Elíptica,Plaza Elíptica - Avda. Oporto,UT,urban traffic,-3.718768,40.385034,605,2010-01-18
+57,Sanchinarro,C/ Princesa de Éboli esq. C/ María Tudor,UF,urban background,-3.660517,40.494201,700,2009-11-23
+58,El Pardo,Avda. La Guardia,S,suburban,-3.77461,40.51807,611,2009-12-01
+59,Juan Carlos I,Parque Juan Carlos I (frente oficinas mantenimiento),S,suburban,-3.609031,40.465144,660,2009-12-14
+60,Tres Olivos,Plaza Tres Olivos,UF,urban background,-3.689731,40.500548,709,2010-02-08

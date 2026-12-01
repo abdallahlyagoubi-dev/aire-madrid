@@ -1,0 +1,41 @@
+name: aire
+version: "0.1.0"
+config-version: 2
+profile: aire
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # EU rules require 90% data capture *excluding* calibration and maintenance losses.
+  # Maintenance days aren't marked in the open data, so 85% of calendar days is used as a
+  # practical proxy. Below it, an annual figure is reported but not judged against a limit.
+  data_capture_threshold: 0.85
+
+models:
+  aire:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table
+
+seeds:
+  aire:
+    stations:
+      +column_types:
+        station_code: integer
+        altitude_m: integer
+        opened_on: date
+    pollutants:
+      +column_types:
+        magnitude_code: integer
+    limit_values:
+      +column_types:
+        threshold: double
+        max_exceedances: integer

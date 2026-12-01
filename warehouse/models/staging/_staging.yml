@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: stg_air_quality_daily
+    description: Deduplicated daily readings, all flags, typed.
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [sampling_point, measured_on]
+    columns:
+      - name: station_code
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_stations')
+                field: station_code
+      - name: magnitude_code
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pollutants')
+                field: magnitude_code
+      - name: measured_on
+        tests: [not_null]
+      - name: is_valid
+        tests: [not_null]
+
+  - name: stg_stations
+    description: The 24 automatic stations of Madrid's air-quality network.
+    columns:
+      - name: station_code
+        tests: [unique, not_null]
+      - name: station_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["urban traffic", "urban background", "suburban"]

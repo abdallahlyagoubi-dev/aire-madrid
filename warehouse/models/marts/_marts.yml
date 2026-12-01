@@ -1,0 +1,125 @@
+version: 2
+
+models:
+  - name: dim_station
+    description: One row per monitoring station, with type, location and data coverage.
+    columns:
+      - name: station_code
+        description: Short station code used by the city (e.g. 35 = Plaza del Carmen).
+        tests: [unique, not_null]
+      - name: station_type
+        description: urban traffic, urban background or suburban.
+      - name: is_inside_madrid_central
+        description: True only for Plaza del Carmen, the single station inside the zone.
+      - name: km_to_plaza_del_carmen
+        description: Great-circle distance to Plaza del Carmen, in km.
+        tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 30
+
+  - name: dim_pollutant
+    description: Pollutant codes used by the source files, with names and units.
+    columns:
+      - name: pollutant
+        tests: [unique, not_null]
+
+  - name: fct_daily_measurement
+    description: >
+      One validated daily mean per station x pollutant x day. Only readings flagged V
+      (validated) by the city are included.
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [station_code, pollutant, measured_on]
+    columns:
+      - name: station_code
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_station')
+                field: station_code
+      - name: pollutant
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_pollutant')
+                field: pollutant
+      - name: measured_on
+        tests: [not_null]
+      - name: value
+        description: Daily mean concentration in `unit` (µg/m³, or mg/m³ for CO and hydrocarbons).
+        tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0
+
+  - name: mart_city_daily
+    description: City-wide daily mean per pollutant across reporting stations.
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [pollutant, measured_on]
+    columns:
+      - name: n_stations
+        tests:
+          - accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 24
+
+  - name: mart_monthly_station
+    description: Monthly mean per station and pollutant, with coverage (share of days with a valid reading).
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [station_code, pollutant, month_start]
+    columns:
+      - name: coverage
+        tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+  - name: mart_annual_station
+    description: Annual mean, median and maximum daily value per station and pollutant, with data capture.
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [station_code, pollutant, year]
+    columns:
+      - name: coverage
+        tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: meets_data_capture
+        description: Coverage >= data_capture_threshold (85%). Only these years are judged against limits.
+
+  - name: mart_annual_compliance
+    description: >
+      Each station x pollutant x year checked against EU (2008 and 2030) and WHO (2021)
+      standards. Hourly limits are out of scope because the source is daily data.
+    tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [station_code, pollutant, year, standard, metric]
+    columns:
+      - name: standard
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["eu_2008", "eu_2030", "who_2021"]
+      - name: metric
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["annual_mean", "daily_mean"]
+      - name: passes
+        description: Null when the year is not assessable (insufficient data capture).
