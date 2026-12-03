@@ -79,12 +79,15 @@ free guesses: "tomorrow equals today" and "same weekday last week".
 - **Checked before it runs:** one read-only query, published tables only, no file access,
   a 500-row cap and a 10-second limit. The database itself is also locked, so a bug in
   those checks alone can't cause damage.
-- **Known traps caught.** The first live test asked how many stations met the 2030 limit.
-  The model answered 18 instead of 6, because its query mixed the annual limit with the
-  daily one. That mistake is now a lint rule: the query is rejected with a precise hint,
-  and the model gets one retry.
+- **Known traps caught.** Two live mistakes became lint rules. Asked how many stations met
+  the 2030 limit, the model answered 18 instead of 6: its query mixed the annual limit
+  with the daily one. Asked which month of 2025 had the cleanest air, it averaged NO₂,
+  ozone, particles and carbon monoxide together (different units) and answered "Month 3";
+  for NO₂ the answer is July. Such queries are now rejected with a precise hint, the
+  model gets one retry, and a question that names no pollutant is answered for NO₂ and
+  says so.
 - **Every number in the written answer** is checked against the query result.
-- **Measured.** `evals/questions.yml` has 21 questions with known answers and 4 attack
+- **Measured.** `evals/questions.yml` has 22 questions with known answers and 4 attack
   prompts. The scoring harness is itself tested: a model that always returns the right SQL
   must score 100%.
 
@@ -99,6 +102,10 @@ free guesses: "tomorrow equals today" and "same weekday last week".
 
 ## Limitations
 
+- **Indicative, not an official assessment.** The EU judges compliance per air-quality
+  zone, with 90% data capture net of maintenance, and lets authorities subtract natural
+  sources such as Saharan dust. This project judges each station on 85% of calendar days
+  and subtracts nothing, so a station can fail here and pass officially, mainly for PM10.
 - **Daily data only.** The hourly NO₂ limit and ozone's 8-hour target are out of scope.
 - **One station inside the zone.** The Madrid Central result describes the centre of the
   zone, not the whole city.
@@ -119,7 +126,7 @@ make setup                     # pip install -e ".[dev]"
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
 make all                       # ingest → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 58 tests, including an end-to-end run on real data
+make test                      # 65 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:

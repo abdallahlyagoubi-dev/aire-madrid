@@ -51,6 +51,10 @@ EU rules require 90% data capture excluding calibration and maintenance losses.
 Maintenance days aren't marked in the open data, so 85% of calendar days is used as a
 proxy. Station-years below it are still reported, but never judged pass or fail.
 
+**Trends compare the same stations.** Stations open, close and lose data. A network
+average over whichever stations reported that year can move only because the mix
+changed, so year-on-year change is computed on stations complete in both years.
+
 ## 6. Daily data, not hourly
 
 **Gained.** Files about 20× smaller, a simpler pipeline, and everything the core
@@ -76,7 +80,11 @@ whether the real gap stands out.
 * a placebo in time (fake start in Dec 2017) should find nothing;
 * stations near the zone could be contaminated by diverted traffic, so the study is
   re-run without stations within 2.5 km;
-* the window ends in Feb 2020, because the COVID lockdown would swamp any local effect.
+* the window ends in Feb 2020, because the COVID lockdown would swamp any local effect;
+* a month with too few valid days is a hole, and synthetic control needs complete series.
+  Holes of up to two months inside a series are filled by linear interpolation; longer
+  gaps drop the station. The count of filled months is reported with the result, and a
+  weak pre-2018 fit (average error above 10%) is flagged rather than hidden.
 
 ## 8. Forecast: beat free baselines, or don't ship
 
@@ -98,9 +106,11 @@ There are no weather features, and the README says so, because it's the main lim
 * **Lint rules for known traps.** Some queries are safe but wrong. The first live test
   answered "how many stations met the EU 2030 annual limit?" with 18 instead of 6: the
   query mixed annual and daily checks. The number-checking guard couldn't catch it,
-  because 18 really was in the result. Each mistake like this becomes a lint rule that
-  rejects the query with a precise hint before it runs, and a regression test.
-* **Measured, not assumed.** `evals/questions.yml` holds 20 questions with gold SQL,
+  because 18 really was in the result. A later one answered "which month had the
+  cleanest air?" by averaging every pollutant together, units and all. Each mistake like
+  this becomes a lint rule that rejects the query with a precise hint before it runs,
+  and a regression test. An unnamed pollutant defaults to NO₂, and the answer says so.
+* **Measured, not assumed.** `evals/questions.yml` holds 22 questions with gold SQL,
   plus adversarial prompts. `aire eval-llm` reports execution accuracy. The harness is
   itself tested: an oracle model must score 100%.
 
