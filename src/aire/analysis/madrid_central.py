@@ -47,6 +47,8 @@ WINDOW = (pd.Timestamp("2015-01-01"), pd.Timestamp("2020-02-01"))
 PLACEBO_TIME_START = pd.Timestamp("2017-12-01")
 SPILLOVER_KM = 2.5
 MIN_MONTH_COVERAGE = 0.75
+MAX_GAP_MONTHS = 2  # outages up to this long are interpolated; longer ones drop the station
+GOOD_FIT_MAX_ERROR = 0.10  # pre-period RMSPE as a share of the station's mean level
 
 
 @dataclass
@@ -68,14 +70,37 @@ class Summary:
     no_spillover_effect_pct: float
     no_spillover_n_donors: int
     did_effect_pct: float
+    pre_fit_error_pct: float
+    good_pre_fit: bool
+    months_interpolated_carmen: int
+    months_interpolated_controls: int
     naive_carmen_change_pct: float
     naive_network_change_pct: float
     top_weights: dict
 
 
+def fill_short_gaps(series: pd.Series, max_gap: int = MAX_GAP_MONTHS) -> tuple[pd.Series, int]:
+    """Linearly interpolate runs of missing months no longer than `max_gap`.
+
+    Monitoring stations have outages. Dropping a station for one bad month throws away
+    years of good data, but inventing long stretches would be worse, so only short gaps
+    between two real values are filled. Returns the series and the number of months filled.
+    """
+    missing = series.isna()
+    run_id = (missing != missing.shift()).cumsum()
+    run_length = missing.groupby(run_id).transform("sum")
+    interpolated = series.interpolate(limit_area="inside")
+    fill = missing & (run_length <= max_gap) & interpolated.notna()
+    out = series.copy()
+    out[fill] = interpolated[fill]
+    return out, int(fill.sum())
+
+
 def load_panel(con, window=WINDOW, min_coverage=MIN_MONTH_COVERAGE) -> pd.DataFrame:
-    """Months x stations NO2 panel. Stations with any missing month are dropped
-    (synthetic control needs a balanced panel); the treated station must be complete."""
+    """Months x stations NO2 panel. Short outages are interpolated (see fill_short_gaps);
+    stations still missing months are dropped, because synthetic control needs a balanced
+    panel. The treated station must be complete. Months filled per station are kept in
+    panel.attrs["filled"]."""
     df = con.execute(
         """
         select month_start, station_code, mean_value
@@ -89,14 +114,19 @@ def load_panel(con, window=WINDOW, min_coverage=MIN_MONTH_COVERAGE) -> pd.DataFr
     panel.columns = panel.columns.astype(str)
     expected = pd.date_range(window[0], window[1], freq="MS")
     panel = panel.reindex(expected)
+    filled = {}
+    for col in panel.columns:
+        panel[col], filled[col] = fill_short_gaps(panel[col])
     if TREATED not in panel or panel[TREATED].isna().any():
         missing = panel.index[panel.get(TREATED, pd.Series(index=expected)).isna()]
         raise ValueError(f"Plaza del Carmen is missing months: {list(missing.strftime('%Y-%m'))}")
     complete = panel.columns[panel.notna().all()]
     dropped = sorted(set(panel.columns) - set(complete), key=int)
     if dropped:
-        log.info("Dropping stations with incomplete months: %s", dropped)
-    return panel[complete]
+        log.info("Dropping stations with long gaps: %s", dropped)
+    panel = panel[complete].copy()
+    panel.attrs["filled"] = {c: filled[c] for c in complete}
+    return panel
 
 
 def station_distances(con) -> pd.Series:
@@ -162,6 +192,9 @@ def run(con, out_dir: Path | None = None) -> Summary:
 
     did = difference_in_differences(panel, donors)
     naive_c, naive_n = naive_changes(panel, donors)
+    pre_level = float(panel.loc[panel.index < START, TREATED].mean())
+    fit_error = main.pre_rmspe / pre_level
+    filled = panel.attrs.get("filled", {})
 
     weights = main.weights[main.weights > 0.01].round(3)
     summary = Summary(
@@ -182,6 +215,10 @@ def run(con, out_dir: Path | None = None) -> Summary:
         no_spillover_effect_pct=round(no_spill.mean_effect_pct, 1),
         no_spillover_n_donors=len(far),
         did_effect_pct=round(did, 1),
+        pre_fit_error_pct=round(fit_error * 100, 1),
+        good_pre_fit=bool(fit_error <= GOOD_FIT_MAX_ERROR),
+        months_interpolated_carmen=int(filled.get(TREATED, 0)),
+        months_interpolated_controls=int(sum(v for k, v in filled.items() if k != TREATED)),
         naive_carmen_change_pct=round(naive_c, 1),
         naive_network_change_pct=round(naive_n, 1),
         top_weights={names.get(k, k): float(v) for k, v in weights.items()},

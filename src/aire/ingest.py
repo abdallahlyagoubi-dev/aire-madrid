@@ -14,6 +14,8 @@ import json
 import logging
 import re
 import shutil
+import tempfile
+import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -122,17 +124,39 @@ def ingest_file(
 
 
 def ingest_directory(directory: Path, *, mutable_ids: set[str] | None = None) -> list[IngestResult]:
-    """Ingest every daily-format CSV in a folder (e.g. files downloaded by hand)."""
-    files = sorted(Path(directory).glob("*.csv"))
-    if not files:
-        raise FileNotFoundError(f"No .csv files in {directory}")
+    """Ingest every daily-format CSV in a folder (e.g. files downloaded by hand).
+
+    Zip files are opened and every CSV inside is ingested, so downloads can be used as
+    they come from the portal.
+    """
+    directory = Path(directory)
     mutable_ids = mutable_ids or set()
     results = []
-    for f in files:
-        sid = source_id_from_filename(f)
-        results.append(ingest_file(f, sid, mutable=sid in mutable_ids))
+    with tempfile.TemporaryDirectory() as tmp:
+        files = sorted(directory.glob("*.csv")) + _extract_zips(directory, Path(tmp))
+        if not files:
+            raise FileNotFoundError(f"No .csv or .zip files in {directory}")
+        for f in files:
+            sid = source_id_from_filename(f)
+            results.append(ingest_file(f, sid, mutable=sid in mutable_ids))
     _check_year_overlap(results)
     return results
+
+
+def _extract_zips(directory: Path, dest: Path) -> list[Path]:
+    """Extract the CSV members of every zip in `directory` into `dest`."""
+    extracted = []
+    for zpath in sorted(directory.glob("*.zip")):
+        with zipfile.ZipFile(zpath) as zf:
+            for member in zf.namelist():
+                name = Path(member).name
+                if not name.lower().endswith(".csv") or name.startswith("."):
+                    continue
+                target = dest / name
+                with zf.open(member) as src, target.open("wb") as out:
+                    shutil.copyfileobj(src, out)  # flat copy: no paths from inside the zip
+                extracted.append(target)
+    return extracted
 
 
 def _check_year_overlap(results: list[IngestResult]) -> None:

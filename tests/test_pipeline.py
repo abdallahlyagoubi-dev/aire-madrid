@@ -38,3 +38,20 @@ def test_full_pipeline(tmp_data, tmp_path):
     assessable = con.execute(
         "select count(*) from mart_annual_compliance where is_assessable").fetchone()[0]
     assert assessable == 0
+
+
+def test_analyze_skips_what_the_data_cannot_support(tmp_data, tmp_path, capsys):
+    """Two months of data can't support any analysis. Each must be skipped with a reason,
+    not crash the step, and the findings report must still be written."""
+    from aire import config
+    from aire.cli import main
+
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    shutil.copyfile(SAMPLE_FILE, inbox / SAMPLE_FILE.name)
+    ingest_directory(inbox)
+    run_dbt("build")
+    main(["analyze"])
+    out = capsys.readouterr().out
+    assert out.count("skipped") == 3
+    assert (config.REPORTS_DIR / "FINDINGS.md").exists()

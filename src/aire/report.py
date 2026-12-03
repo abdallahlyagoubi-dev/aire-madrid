@@ -39,9 +39,13 @@ def _trends_section(t: dict) -> list[str]:
     return [
         "## 1. Trends and compliance",
         "",
-        f"Network-average annual NO₂ went from **{t['no2_network_mean_first']} µg/m³** in "
-        f"{t['first_year']} to **{t['no2_network_mean_last']} µg/m³** in {t['last_year']}. "
-        f"Highest stations in {t['last_year']}: {worst}.",
+        (f"Across the {t['no2_same_stations_n']} stations with a complete record in both years, "
+         f"average annual NO₂ went from **{t['no2_network_mean_first']} µg/m³** in "
+         f"{t['first_year']} to **{t['no2_network_mean_last']} µg/m³** in {t['last_year']}. "
+         if t["first_year"] != t["last_year"] else
+         f"Only one complete year so far ({t['last_year']}): average annual NO₂ across "
+         f"{t['no2_same_stations_n']} stations was **{t['no2_network_mean_last']} µg/m³**. ")
+        + f"Highest stations in {t['last_year']}: {worst}.",
         "",
         "![NO2 trend](figures/no2_trend_by_station_type.png)",
         "",
@@ -79,6 +83,14 @@ def _madrid_central_section(m: dict) -> list[str]:
         f"| Naive before/after at Plaza del Carmen (12 months vs 12 months) | "
         f"{s['naive_carmen_change_pct']:+.1f}% |",
         f"| Same naive comparison at the control stations | {s['naive_network_change_pct']:+.1f}% |",
+        "",
+        ("" if s["good_pre_fit"] else
+         f"> **Warning:** before the zone, the comparison group missed Plaza del Carmen by "
+         f"{s['pre_fit_error_pct']:.0f}% of its level on average, so this estimate should not be "
+         "trusted.\n\n"),
+        f"Months filled by interpolation (outages of up to 2 months): "
+        f"{s['months_interpolated_carmen']} at Plaza del Carmen, "
+        f"{s['months_interpolated_controls']} across the control stations.",
         "",
         f"Placebo test: Plaza del Carmen's post/pre fit ratio ranks **{s['placebo_rank']} of "
         f"{s['n_placebos'] + 1}** stations, a permutation p-value of **{s['placebo_p_value']:.2f}**. "
@@ -131,8 +143,16 @@ def write_findings() -> Path:
         parts += _trends_section(t)
     if m := _load("madrid_central"):
         parts += _madrid_central_section(m)
+    else:
+        parts += ["## 2. Did Madrid Central cut NO₂?", "",
+                  "Not run yet: the study needs monthly data from January 2015 to February 2020. "
+                  "The method is built and unit-tested (`src/aire/analysis/`).", ""]
     if f := _load("forecast"):
         parts += _forecast_section(f)
+    else:
+        parts += ["## 3. Next-day NO₂ forecast", "",
+                  "Not run yet: the backtest needs at least three complete years of history. "
+                  "The model is built and unit-tested (`src/aire/forecast.py`).", ""]
     out = config.REPORTS_DIR / "FINDINGS.md"
     out.write_text("\n".join(parts))
     return out
