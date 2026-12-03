@@ -9,8 +9,11 @@ name: Monthly refresh
 # immutable file listed there with a URL.
 
 on:
-  schedule:
-    - cron: "17 6 5 * *"
+  # Manual only for now. Re-enable the schedule once config/sources.yml lists every yearly
+  # file: the job rebuilds from what it can download, so with only the current-year file
+  # listed it would replace the published history with the current year alone.
+  # schedule:
+  #   - cron: "17 6 5 * *"
   workflow_dispatch:
 
 permissions:
