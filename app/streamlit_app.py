@@ -607,8 +607,10 @@ else:
                      f"may be used up for now; try again later. ({type(exc).__name__})")
             st.stop()
         if answer.ok:
-            st.markdown(f'<p class="answer">{html.escape(answer.text)}</p>',
-                        unsafe_allow_html=True)
+            # Models like narrow no-break spaces ("14.0\u202fµg/m³"); the font draws them
+            # almost invisibly, so widen them to ordinary no-break spaces.
+            text = answer.text.replace("\u202f", "\u00a0").replace("\u2009", "\u00a0")
+            st.markdown(f'<p class="answer">{html.escape(text)}</p>', unsafe_allow_html=True)
             if answer.unverified_numbers:
                 st.warning("These numbers don't appear in the query result, so treat them with "
                            "care: " + ", ".join(answer.unverified_numbers))
