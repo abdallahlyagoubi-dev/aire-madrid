@@ -4,7 +4,7 @@ import duckdb
 import pandas as pd
 import pytest
 
-from aire.llm.guardrails import UnsafeSQL, check_sql, run_checked
+from aire.llm.guardrails import LintError, UnsafeSQL, check_sql, lint_sql, run_checked
 
 ALLOWED = ("fct_daily_measurement", "dim_station")
 
@@ -75,3 +75,14 @@ def test_database_lock_holds_even_if_the_guardrail_is_bypassed(tmp_path):
         con.execute(f"select * from read_csv('{secret}')").fetchall()
     with pytest.raises(duckdb.Error):
         con.execute("set enable_external_access = true")
+
+
+def test_counting_rows_needs_no_pollutant_but_touching_values_does():
+    lint_sql(check_sql("select count(*) from mart_annual_station"))
+    lint_sql(check_sql("select distinct station_name from mart_monthly_station"))
+    lint_sql(check_sql("select avg(mean_value) from mart_city_daily where pollutant = 'NO2'"))
+    lint_sql(check_sql("select pollutant, max(value) from fct_daily_measurement group by 1"))
+    with pytest.raises(LintError, match="pollutant"):
+        lint_sql(check_sql("select month(measured_on), avg(mean_value) from mart_city_daily group by 1"))
+    with pytest.raises(LintError, match="pollutant"):
+        lint_sql(check_sql("select station_name from mart_annual_station order by mean_value limit 1"))
