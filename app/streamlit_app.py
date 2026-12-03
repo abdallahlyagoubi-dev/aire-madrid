@@ -1,17 +1,23 @@
-"""Madrid air quality dashboard.
+"""Madrid air quality: the public dashboard.
 
 Runs entirely from data/published/*.parquet, reports/*.json and app/assets/, so it can be
 deployed (e.g. Streamlit Community Cloud) without the raw data or dbt.
 
     streamlit run app/streamlit_app.py
 
-Design: the palette follows Madrid's "boina", the brown haze cap over the city. Pale sky
-means clean air, ochre-brown means pollution; colour is only used for concentration.
-Interactive controls use sky blue. One typeface (Archivo), with its wide cut for headlines.
+Design notes
+------------
+* Subject: Madrid's "boina", the haze that sits over the city. The page is the night sky;
+  pollution is drawn as warm haze that gets brighter as concentrations rise. Colour is
+  used for concentration only. Anything you can click is clear-sky blue.
+* One question per screen. The hero answers "how clean is the air?" in one sentence and
+  one picture; everything else sits behind a single section switcher.
+* One typeface (Archivo), tight at display sizes, tabular figures for numbers.
 """
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import sys
@@ -30,53 +36,132 @@ from aire import config
 from aire.warehouse import open_published
 
 # --- Design tokens --------------------------------------------------------------------
-INK, INK_2, HAIRLINE = "#1C2733", "#5E6E7C", "#DCE3E8"
-SKY, SURFACE = "#2F6F9F", "#FFFFFF"
-HAZE = ["#D2A86F", "#C9975A", "#B07A3C", "#8C5A24", "#5E3613"]  # concentration, light→dark
+NIGHT, RAISED, HAIRLINE = "#0E1A26", "#132433", "#22364A"
+TEXT, MUTED, SKY = "#EDF1F4", "#9AACBB", "#7CC4F0"
+# Concentration: cool and dim when clean, warm and bright when polluted (monotonic lightness).
+HAZE = ["#4F7A93", "#8E9479", "#C9A35F", "#EBA24A", "#FFC27A"]
 HAZE_SCALE = [[i / (len(HAZE) - 1), c] for i, c in enumerate(HAZE)]
-ZONES = ["#EEF2F4", "#F4EADB", "#EBD5B5", "#DDB98A"]  # clean → above the legal limit
-TYPE_COLORS = {"urban traffic": "#257de0", "urban background": "#f47230", "suburban": "#00b894"}
-FONT = "Archivo, system-ui, sans-serif"
+ZONES = ["#123049", "#1E3340", "#33372F", "#4B3B24"]  # clean → over the legal limit
+TYPE_COLORS = {"urban traffic": "#3987e5", "urban background": "#d95926", "suburban": "#199e70"}
+FONT = "Archivo, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+REPO_URL = "https://github.com/abdallahlyagoubi-dev/aire-madrid"
 MAX_QUESTIONS_PER_SESSION = 15  # protects the free LLM quota on a public deployment
 STANDARD_LABELS = {
-    "eu_2008": "EU limit in force (2008/50/EC)",
-    "eu_2030": "EU 2030 limit (2024/2881)",
-    "who_2021": "WHO 2021 guideline",
+    "eu_2008": "EU limit in force",
+    "eu_2030": "EU limit from 2030",
+    "who_2021": "WHO guideline",
 }
+SECTIONS = ["Stations", "Limits", "Madrid Central", "Forecast", "Ask the data"]
 
-st.set_page_config(page_title="Madrid air quality", page_icon="🌫️", layout="wide")
+st.set_page_config(page_title="How clean is Madrid's air?", page_icon="🌫️", layout="wide")
 
 st.markdown(
     f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap');
-html, body, .stApp, .stMarkdown, .stText, button, input, textarea, label, p, li, td, th {{
+html, body, .stApp, .stMarkdown, .stText, button, input, textarea, label, p, li, td, th, h1, h2, h3 {{
   font-family: {FONT};
 }}
-.block-container {{ max-width: 1160px; padding-top: 2.5rem; padding-bottom: 4rem; }}
-header[data-testid="stHeader"] {{ background: transparent; }}
-footer {{ visibility: hidden; }}
-h1.hero {{
-  font-family: {FONT}; font-stretch: 122%; font-weight: 650; color: {INK};
-  font-size: clamp(2.1rem, 4.6vw, 3.6rem); line-height: 1.02; letter-spacing: -0.015em;
-  margin: 0 0 0.6rem 0; padding: 0;
+[data-testid="stMarkdownContainer"] *, [data-testid="stMetric"] *,
+[data-testid="stWidgetLabel"] *, .stButton button, .stSelectbox * {{ font-family: {FONT} !important; }}
+.stApp {{ background: {NIGHT}; }}
+.block-container {{ max-width: 1120px; padding-top: 1.2rem; padding-bottom: 5rem; }}
+header[data-testid="stHeader"] {{ background: transparent; height: 0; }}
+[data-testid="stToolbar"], footer {{ display: none; }}
+
+/* Top bar */
+.topbar {{ display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 0 14px; border-bottom: 1px solid {HAIRLINE}; margin-bottom: 4.5rem; }}
+.wordmark {{ font-weight: 600; letter-spacing: -0.01em; color: {TEXT}; font-size: 1rem; }}
+.topbar a {{ color: {MUTED}; text-decoration: none; font-size: 0.92rem; margin-left: 22px; }}
+.topbar a:hover {{ color: {TEXT}; }}
+
+/* Hero */
+.hero {{ text-align: center; max-width: 820px; margin: 0 auto; }}
+.hero h1, h2.section, .panel h3 {{ font-family: {FONT} !important; }}
+.hero h1 {{ font-size: clamp(2.6rem, 6.2vw, 4.6rem); font-weight: 650; letter-spacing: -0.03em;
+  line-height: 1.02; color: {TEXT}; margin: 0 0 1.4rem; padding: 0; text-wrap: balance; }}
+.hero p {{ font-size: clamp(1.08rem, 1.9vw, 1.32rem); line-height: 1.5; color: {MUTED};
+  margin: 0 auto; max-width: 680px; text-wrap: pretty; }}
+.hero p strong {{ color: {TEXT}; font-weight: 600; font-variant-numeric: tabular-nums; }}
+
+/* Haze scale */
+.scale {{ position: relative; margin: 3.6rem 0 0; }}
+.bands {{ display: flex; height: 170px; border-radius: 14px; overflow: hidden; }}
+.band {{ position: relative; padding: 12px 12px; display: flex; flex-direction: column;
+  justify-content: flex-start; min-width: 0; }}
+.band + .band {{ border-left: 1px solid rgba(255,255,255,0.08); }}
+.band .name {{ color: {TEXT}; font-size: 0.86rem; font-weight: 500; line-height: 1.25; }}
+.band .count {{ color: {MUTED}; font-size: 0.8rem; font-variant-numeric: tabular-nums; margin-top: 2px; }}
+.band .short {{ display: none; }}
+.dots {{ position: absolute; inset: 0; pointer-events: none; }}
+.dot {{ position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: #F4F7FA; box-shadow: 0 0 0 2px {NIGHT}, 0 0 14px rgba(255, 200, 130, 0.35);
+  pointer-events: auto; cursor: default; opacity: 0;
+  animation: settle 900ms cubic-bezier(.2,.7,.2,1) forwards; animation-delay: var(--d); }}
+@keyframes settle {{ from {{ opacity: 0; transform: translateX(-24px); }}
+                     to {{ opacity: 1; transform: none; }} }}
+@media (prefers-reduced-motion: reduce) {{ .dot {{ animation: none; opacity: 1; }} }}
+.dot::after {{ content: attr(data-tip); position: absolute; bottom: 20px; left: 50%;
+  transform: translateX(-50%); white-space: nowrap; background: {RAISED}; color: {TEXT};
+  border: 1px solid {HAIRLINE}; padding: 6px 10px; border-radius: 8px; font-size: 0.82rem;
+  opacity: 0; transition: opacity 120ms; pointer-events: none; }}
+.dot:hover::after {{ opacity: 1; }}
+.dot.label::before {{ content: attr(data-name); position: absolute; left: 20px; top: -3px;
+  white-space: nowrap; color: {TEXT}; font-size: 0.82rem; }}
+.ticks {{ position: relative; height: 22px; margin-top: 6px; }}
+.ticks span {{ position: absolute; transform: translateX(-50%); color: {MUTED}; font-size: 0.78rem;
+  font-variant-numeric: tabular-nums; }}
+.scale-note {{ color: {MUTED}; font-size: 0.86rem; text-align: center; margin: 0.6rem 0 0; }}
+@media (max-width: 640px) {{
+  .bands {{ height: 150px; }}
+  .band {{ padding: 8px 6px; }}
+  .band .long, .band .count {{ display: none; }}
+  .band .short {{ display: inline; }}
+  .band .name {{ font-size: 0.74rem; }}
+  .dot.label::before {{ display: none; }}
 }}
-p.dek {{ color: {INK_2}; font-size: 1.05rem; line-height: 1.55; max-width: 70ch; margin: 0; }}
-p.dek a {{ color: {SKY}; }}
-.facts {{
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px;
-  border-top: 1px solid {HAIRLINE}; padding-top: 14px; margin: 4px 0 8px 0;
-}}
-.fact strong {{
-  display: block; font-stretch: 112%; font-weight: 600; font-size: 1.7rem;
-  font-variant-numeric: tabular-nums; color: {INK}; line-height: 1.1;
-}}
-.fact span {{ color: {INK_2}; font-size: 0.95rem; }}
-@media (max-width: 720px) {{ .facts {{ grid-template-columns: 1fr; gap: 12px; }} }}
-.stTabs [data-baseweb="tab-list"] {{ gap: 22px; border-bottom: 1px solid {HAIRLINE}; }}
-.stTabs [data-baseweb="tab"] {{ font-weight: 500; padding-left: 0; padding-right: 0; }}
-div[data-testid="stMetricValue"] {{ font-stretch: 112%; font-variant-numeric: tabular-nums; }}
-.note {{ color: {INK_2}; font-size: 0.9rem; max-width: 75ch; }}
+
+/* Section switcher and pollutant picker: rounded segmented pills */
+.st-key-section {{ display: flex !important; justify-content: center !important; width: 100% !important; }}
+.st-key-section [data-testid="stButtonGroup"] {{ display: flex; flex-direction: column;
+  align-items: center; width: auto; max-width: 100%; }}
+.st-key-section [data-testid="stButtonGroup"] > div {{ flex-wrap: nowrap !important;
+  max-width: 100%; overflow-x: auto; scrollbar-width: none; }}
+.st-key-section [data-testid="stButtonGroup"] > div::-webkit-scrollbar {{ display: none; }}
+.st-key-section button {{ white-space: nowrap; flex: 0 0 auto; }}
+.st-key-section [data-testid="stButtonGroup"] > div,
+.st-key-pollutant [data-testid="stButtonGroup"] > div {{
+  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; background: {RAISED};
+  border: 1px solid {HAIRLINE}; border-radius: 999px; }}
+.st-key-section button, .st-key-pollutant button {{
+  border: none !important; border-radius: 999px !important; background: transparent !important;
+  color: {MUTED} !important; padding: 8px 18px !important; font-weight: 500 !important;
+  box-shadow: none !important; transition: background 160ms, color 160ms; }}
+.st-key-pollutant button {{ padding: 6px 14px !important; }}
+.st-key-section button:hover, .st-key-pollutant button:hover {{ color: {TEXT} !important; }}
+.st-key-section button[aria-checked="true"], .st-key-pollutant button[aria-checked="true"] {{
+  background: {TEXT} !important; color: {NIGHT} !important; }}
+.st-key-section button:focus-visible, .st-key-pollutant button:focus-visible {{
+  outline: 2px solid {SKY} !important; outline-offset: 2px; }}
+.st-key-example button {{ border-radius: 999px !important; border-color: {HAIRLINE} !important;
+  background: {RAISED} !important; color: {TEXT} !important; }}
+.st-key-example button:hover {{ border-color: {SKY} !important; }}
+.section-gap {{ height: 4.5rem; }}
+h2.section {{ font-size: clamp(1.7rem, 3.2vw, 2.4rem); font-weight: 650; letter-spacing: -0.02em;
+  color: {TEXT}; margin: 2.6rem 0 0.4rem; padding: 0; }}
+p.dek {{ color: {MUTED}; font-size: 1.05rem; line-height: 1.55; max-width: 68ch; margin: 0 0 1.6rem; }}
+.panel {{ background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 16px;
+  padding: 26px 28px; max-width: 820px; }}
+.panel h3 {{ color: {TEXT}; font-size: 1.2rem; font-weight: 600; margin: 0 0 0.5rem; padding: 0; }}
+.panel p, .panel li {{ color: {MUTED}; line-height: 1.6; }}
+.panel ol {{ margin: 0.6rem 0 0; padding-left: 1.2rem; }}
+.answer {{ font-size: 1.35rem; line-height: 1.45; color: {TEXT}; margin: 0.4rem 0 1rem; }}
+.foot {{ color: {MUTED}; font-size: 0.86rem; line-height: 1.6; border-top: 1px solid {HAIRLINE};
+  padding-top: 1.4rem; margin-top: 5rem; }}
+.foot a {{ color: {SKY}; text-decoration: none; }}
+div[data-testid="stMetricValue"] {{ font-variant-numeric: tabular-nums; font-weight: 600; }}
+.stTextInput input {{ font-size: 1.1rem; padding: 14px 16px; border-radius: 12px; }}
 </style>
 """,
     unsafe_allow_html=True,
@@ -143,63 +228,34 @@ def llm_key() -> str | None:
     return os.environ.get("AIRE_LLM_API_KEY") or os.environ.get("GROQ_API_KEY")
 
 
-# --- Chart helpers --------------------------------------------------------------------
+def stations_word(n: int) -> str:
+    return "None" if n == 0 else f"{n} station" + ("" if n == 1 else "s")
+
+
+# --- Charts ---------------------------------------------------------------------------
 def style(fig: go.Figure, height: int = 380, hover: str = "x unified") -> go.Figure:
     fig.update_layout(
-        height=height, margin=dict(l=4, r=4, t=44, b=56),
-        font=dict(family=FONT, color=INK, size=13),
-        title_font=dict(family=FONT, size=15, color=INK),
+        height=height, margin=dict(l=4, r=4, t=48, b=56),
+        font=dict(family=FONT, color=TEXT, size=13),
+        title_font=dict(family=FONT, size=16, color=TEXT),
         plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
         legend=dict(orientation="h", y=-0.14, yanchor="top", x=0, xanchor="left",
-                    title=None, font=dict(color=INK_2, size=12)),
+                    title=None, font=dict(color=MUTED, size=12)),
         hovermode=hover,
-        hoverlabel=dict(bgcolor=SURFACE, bordercolor=HAIRLINE, font=dict(family=FONT, color=INK)),
+        hoverlabel=dict(bgcolor=RAISED, bordercolor=HAIRLINE, font=dict(family=FONT, color=TEXT)),
     )
-    fig.update_xaxes(showgrid=False, linecolor=HAIRLINE, tickfont=dict(color=INK_2))
-    fig.update_yaxes(gridcolor=HAIRLINE, zeroline=False, tickfont=dict(color=INK_2))
+    fig.update_xaxes(showgrid=False, linecolor=HAIRLINE, tickfont=dict(color=MUTED),
+                     zeroline=False)
+    fig.update_yaxes(gridcolor=HAIRLINE, zeroline=False, tickfont=dict(color=MUTED))
     return fig
 
 
-def haze_scale(df: pd.DataFrame, lim: dict[str, float], pollutant: str) -> go.Figure:
-    """Every station as a dot on a band running from 'clean' to 'above the legal limit'."""
-    who, eu30, eu08 = lim["who_2021"], lim["eu_2030"], lim["eu_2008"]
-    top = max(eu08 * 1.3, df.mean_value.max() + 4)
-    bands = [(0, who, "Meets<br>WHO"), (who, eu30, "Meets<br>EU 2030"),
-             (eu30, eu08, "Meets<br>EU today"), (eu08, top, "Above the<br>legal limit")]
-    fig = go.Figure()
-    for i, ((x0, x1, label), color) in enumerate(zip(bands, ZONES, strict=True)):
-        fig.add_shape(type="rect", x0=x0, x1=x1, y0=0, y1=1, yref="paper", fillcolor=color,
-                      line_width=0, layer="below")
-        last = i == len(bands) - 1  # right-align the last label so it never runs off the edge
-        fig.add_annotation(x=x1 if last else (x0 + x1) / 2, xanchor="right" if last else "center",
-                           y=1.0, yref="paper", yanchor="bottom", text=label, showarrow=False,
-                           font=dict(size=12, color=INK_2))
-    for x in (who, eu30, eu08):
-        fig.add_annotation(x=x, y=0, yref="paper", yanchor="top", text=f"{x:g}",
-                           showarrow=False, font=dict(size=11, color=INK_2))
-    # Deterministic vertical spread so stations with similar values don't overlap.
-    ranks = df.mean_value.rank(method="first").to_numpy()
-    jitter = 0.2 + 0.6 * ((ranks * 0.618) % 1)
-    fig.add_scatter(
-        x=df.mean_value, y=jitter, mode="markers", customdata=df[["station_type"]],
-        text=df.station_name,
-        marker=dict(size=13, color=INK, line=dict(color=SURFACE, width=2)),
-        hovertemplate="<b>%{text}</b><br>%{customdata[0]}<br>%{x:.1f} µg/m³<extra></extra>",
-        showlegend=False,
-    )
-    worst = df.iloc[0]
-    fig.add_annotation(x=worst.mean_value, y=float(jitter[0]), text=worst.station_name,
-                       showarrow=False, xanchor="left", xshift=10, font=dict(size=12, color=INK))
-    fig.update_xaxes(range=[0, top], visible=False)
-    fig.update_yaxes(range=[0, 1], visible=False)
-    fig = style(fig, height=190, hover="closest")
-    fig.update_layout(margin=dict(l=0, r=0, t=40, b=22))
-    return fig
+PLOT_CONFIG = {"displayModeBar": False, "scrollZoom": False}
 
 
-def madrid_map(df: pd.DataFrame, pollutant: str, year: int) -> go.Figure:
-    """Stations on Madrid's neighbourhood outlines. Drawn from a local file, so there
-    are no map tiles to load from a third-party server."""
+def madrid_map(df: pd.DataFrame, pollutant: str) -> go.Figure:
+    """Stations on Madrid's 128 neighbourhood outlines, drawn from a local file: there are
+    no map tiles to load from a third-party server, so nothing can fail to load."""
     xs, ys, cx, cy = [], [], [], []
     for b in barrios():
         for ring in b["rings"]:
@@ -208,44 +264,78 @@ def madrid_map(df: pd.DataFrame, pollutant: str, year: int) -> go.Figure:
             tx.extend([*lon, None])
             ty.extend([*lat, None])
     fig = go.Figure()
-    fig.add_scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor=SURFACE,
-                    line=dict(color="#C9D3DB", width=0.7), hoverinfo="skip", showlegend=False)
-    fig.add_scatter(x=cx, y=cy, mode="lines", fill="toself", fillcolor="#E3EAEF",
-                    line=dict(color="#8FA0AE", width=1), hoverinfo="skip",
+    fig.add_scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor=RAISED,
+                    line=dict(color="#284056", width=0.7), hoverinfo="skip", showlegend=False)
+    fig.add_scatter(x=cx, y=cy, mode="lines", fill="toself", fillcolor="#1B3A54",
+                    line=dict(color=SKY, width=0.9), hoverinfo="skip",
                     name="Madrid Central zone (Centro district)")
     fig.add_scatter(
         x=df.longitude, y=df.latitude, mode="markers", text=df.station_name,
         customdata=df[["station_type", "mean_value"]],
         marker=dict(size=15, color=df.mean_value, colorscale=HAZE_SCALE,
-                    line=dict(color=SURFACE, width=2),
-                    colorbar=dict(title=dict(text="µg/m³", font=dict(size=12, color=INK_2)),
-                                  thickness=10, len=0.55, outlinewidth=0,
-                                  tickfont=dict(color=INK_2))),
+                    line=dict(color=NIGHT, width=2),
+                    colorbar=dict(title=dict(text="µg/m³", font=dict(size=12, color=MUTED)),
+                                  thickness=8, len=0.5, outlinewidth=0, x=1.0,
+                                  tickfont=dict(color=MUTED))),
         hovertemplate="<b>%{text}</b><br>%{customdata[0]}<br>%{customdata[1]:.1f} µg/m³"
                       "<extra></extra>",
         showlegend=False,
     )
-    lat0 = np.radians(40.42)
     fig.update_xaxes(visible=False, range=[-3.80, -3.555])
     fig.update_yaxes(visible=False, range=[40.325, 40.54], scaleanchor="x",
-                     scaleratio=1 / np.cos(lat0))
-    fig = style(fig, height=520, hover="closest")
-    fig.update_layout(title=f"Annual mean {pollutant} by station, {year}",
+                     scaleratio=1 / np.cos(np.radians(40.42)))
+    fig = style(fig, height=540, hover="closest")
+    fig.update_layout(title=f"Where {pollutant} is highest",
                       legend=dict(orientation="h", x=0, y=0, yanchor="bottom",
-                                  bgcolor="rgba(255,255,255,0.85)"))
+                                  bgcolor="rgba(14,26,38,0.85)"))
     return fig
 
 
-def threshold_line(fig: go.Figure, y: float, label: str) -> None:
-    fig.add_hline(y=y, line_width=1, line_color=INK_2, annotation_text=label,
-                  annotation_position="top left", annotation_font_color=INK_2,
-                  annotation_font_size=11)
+def haze_scale_html(df: pd.DataFrame, lim: dict[str, float]) -> str:
+    """The hero: every station as a dot on bands running from 'meets the WHO guideline'
+    to 'over the legal limit'. Plain HTML/CSS, so it stays crisp and responsive."""
+    who, eu30, eu08 = lim["who_2021"], lim["eu_2030"], lim["eu_2008"]
+    top = max(eu08 * 1.3, float(df.mean_value.max()) + 4)
+    edges = [0, who, eu30, eu08, top]
+    names = [("Meets the WHO guideline", "WHO"), ("Meets the 2030 EU limit", "2030"),
+             ("Meets today's EU limit", "Today"), ("Over the legal limit", "Over")]
+    v = df.mean_value
+    counts = [int(((v > lo) & (v <= hi)).sum()) if i else int((v <= hi).sum())
+              for i, (lo, hi) in enumerate(zip(edges[:-1], edges[1:], strict=True))]
+    bands = "".join(
+        f'<div class="band" style="flex:{hi - lo};background:{color}">'
+        f'<span class="name"><span class="long">{long}</span><span class="short">{short}</span>'
+        f'</span><span class="count">{stations_word(c)}</span></div>'
+        for (lo, hi), (long, short), color, c in zip(
+            zip(edges[:-1], edges[1:], strict=True), names, ZONES, counts, strict=True))
+    # Deterministic vertical spread (golden-ratio sequence) so nearby stations don't overlap.
+    ranked = df.sort_values("mean_value").reset_index(drop=True)
+    dots = []
+    for i, r in ranked.iterrows():
+        x = r.mean_value / top * 100
+        y = 42 + 46 * ((i * 0.618) % 1)
+        is_worst = i == len(ranked) - 1
+        tip = html.escape(f"{r.station_name}, {r.mean_value:.1f} µg/m³")
+        name = html.escape(r.station_name)
+        dots.append(
+            f'<span class="dot{" label" if is_worst else ""}" data-tip="{tip}" '
+            f'data-name="{name}" style="left:{x:.2f}%;top:{y:.1f}%;--d:{120 + i * 35}ms"></span>')
+    ticks = "".join(f'<span style="left:{t / top * 100:.2f}%">{t:g}</span>' for t in edges[1:4])
+    return (f'<div class="scale"><div class="bands">{bands}</div>'
+            f'<div class="dots" style="bottom:28px">{"".join(dots)}</div>'
+            f'<div class="ticks">{ticks}</div></div>')
 
 
-# --- Hero -----------------------------------------------------------------------------
+# --- Top bar and hero -----------------------------------------------------------------
+st.markdown(
+    f'<div class="topbar"><span class="wordmark">Madrid air</span><span>'
+    f'<a href="{REPO_URL}#how-it-works">How it works</a>'
+    f'<a href="{REPO_URL}">Code</a></span></div>',
+    unsafe_allow_html=True,
+)
+
 span = q("select min(measured_on) as f, max(measured_on) as l from fct_daily_measurement")
 hero_year = latest_complete_year("NO2")
-
 if hero_year:
     comp = q("""select standard, count(*) filter (where passes) as p,
                        count(*) filter (where is_assessable) as n
@@ -254,95 +344,91 @@ if hero_year:
                 group by standard""", (hero_year,)).set_index("standard")
     n = int(comp.loc["eu_2008", "n"])
     p08, p30, pwho = (int(comp.loc[s, "p"]) for s in ("eu_2008", "eu_2030", "who_2021"))
-    if p08 == n and pwho < n:
-        headline = "Legal today.<br>Not yet clean."
-    elif p08 < n:
-        headline = f"{n - p08} stations above<br>the legal NO₂ limit."
-    else:
-        headline = "Clean by every standard."
-    st.markdown(f'<h1 class="hero">{headline}</h1>', unsafe_allow_html=True)
-    st.markdown(
-        f'<p class="dek">Nitrogen dioxide at Madrid\'s monitoring stations in {hero_year}, '
-        f"measured against the EU limit in force, the stricter EU limit that applies from 2030, "
-        f"and the WHO health guideline. Official daily data, {span.f[0]:%B %Y} to "
-        f"{span.l[0]:%B %Y}.</p>",
-        unsafe_allow_html=True,
-    )
-    st.plotly_chart(haze_scale(annual("NO2", hero_year), limits("NO2"), "NO2"), width="stretch",
-                    config={"displayModeBar": False})
-    st.markdown(
-        f"""<div class="facts">
-  <div class="fact"><strong>{p08} of {n}</strong><span>stations meet today's EU limit (40 µg/m³)</span></div>
-  <div class="fact"><strong>{p30} of {n}</strong><span>would meet the 2030 EU limit (20 µg/m³)</span></div>
-  <div class="fact"><strong>{pwho} of {n}</strong><span>meet the WHO guideline (10 µg/m³)</span></div>
-</div>""",
-        unsafe_allow_html=True,
-    )
+    first = (f"In {hero_year}, <strong>all {n}</strong> monitoring stations met the EU's legal "
+             "limit for nitrogen dioxide." if p08 == n else
+             f"In {hero_year}, <strong>{n - p08} of {n}</strong> monitoring stations broke the "
+             "EU's legal limit for nitrogen dioxide.")
+    second = (f" <strong>{p30}</strong> would meet the stricter limit that applies from 2030, "
+              f"and <strong>{pwho}</strong> {'meets' if pwho == 1 else 'meet'} the World "
+              "Health Organization's guideline.")
+    st.markdown(f'<div class="hero"><h1>How clean is Madrid\'s air?</h1>'
+                f"<p>{first}{second}</p></div>", unsafe_allow_html=True)
+    st.markdown(haze_scale_html(annual("NO2", hero_year), limits("NO2")), unsafe_allow_html=True)
+    st.markdown(f'<p class="scale-note">Each dot is a monitoring station at its {hero_year} '
+                "average NO₂ level, in µg/m³. Hover a dot to see which one.</p>",
+                unsafe_allow_html=True)
 else:
-    st.markdown('<h1 class="hero">Madrid air quality</h1>', unsafe_allow_html=True)
+    st.markdown('<div class="hero"><h1>How clean is Madrid\'s air?</h1></div>',
+                unsafe_allow_html=True)
 
-st.write("")
-tab_overview, tab_compliance, tab_mc, tab_forecast, tab_ask = st.tabs(
-    ["Stations", "EU and WHO limits", "Madrid Central", "Forecast", "Ask the data"]
-)
+st.markdown('<div class="section-gap"></div>', unsafe_allow_html=True)
+section = st.segmented_control("Section", SECTIONS, default="Stations",
+                               label_visibility="collapsed", key="section") or "Stations"
+
+
+def heading(title: str, dek: str) -> None:
+    st.markdown(f'<h2 class="section">{title}</h2><p class="dek">{dek}</p>',
+                unsafe_allow_html=True)
+
 
 # --- Stations -------------------------------------------------------------------------
-with tab_overview:
+if section == "Stations":
+    heading("Station by station",
+            "Annual averages for each of the city's monitoring stations, and how the "
+            "city-wide level moves day to day.")
     pollutants = q("select distinct pollutant from mart_annual_station "
                    "where pollutant in ('NO2','PM10','PM2.5','O3') order by 1").pollutant.tolist()
-    pollutant = st.radio("Pollutant", pollutants, horizontal=True,
-                         index=pollutants.index("NO2") if "NO2" in pollutants else 0)
+    pollutant = st.segmented_control("Pollutant", pollutants, default="NO2", key="pollutant",
+                                     label_visibility="collapsed") or "NO2"
     year = latest_complete_year(pollutant)
     if year:
         stations = annual(pollutant, year)
         left, right = st.columns([3, 2], gap="large")
         with left:
-            st.plotly_chart(madrid_map(stations, pollutant, year), width="stretch",
-                            config={"displayModeBar": False, "scrollZoom": False})
+            st.plotly_chart(madrid_map(stations, pollutant), width="stretch", config=PLOT_CONFIG)
         with right:
             ranked = stations.sort_values("mean_value")
             fig = go.Figure()
             for st_type, color in TYPE_COLORS.items():
                 d = ranked[ranked.station_type == st_type]
-                fig.add_bar(x=d.mean_value, y=d.station_name, orientation="h", name=st_type,
-                            marker=dict(color=color), width=0.6,
+                fig.add_bar(x=d.mean_value, y=d.station_name, orientation="h",
+                            name=st_type.capitalize(), marker=dict(color=color), width=0.62,
                             hovertemplate="%{y}: %{x:.1f} µg/m³<extra></extra>")
             fig.update_yaxes(categoryorder="array", categoryarray=ranked.station_name.tolist(),
-                             showgrid=False)
+                             showgrid=False, tickfont=dict(color=TEXT, size=12))
             fig.update_xaxes(showgrid=True, gridcolor=HAIRLINE)
-            fig = style(fig, 520, hover="closest")
-            fig.update_layout(title=f"Ranking, {year} (µg/m³)", bargap=0.35,
-                              legend=dict(orientation="h", x=0, xanchor="left", y=-0.06,
-                                          yanchor="top"),
-                              margin=dict(l=4, r=4, t=44, b=40))
-            st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+            fig = style(fig, 540, hover="closest")
+            fig.update_layout(title=f"Annual average, {year} (µg/m³)", bargap=0.35,
+                              legend=dict(orientation="h", x=0, y=-0.06, yanchor="top"),
+                              margin=dict(l=4, r=4, t=48, b=40))
+            st.plotly_chart(fig, width="stretch", config=PLOT_CONFIG)
 
     city = q("select measured_on, mean_value from mart_city_daily "
              "where pollutant = ? order by measured_on", (pollutant,))
     city["avg30"] = city.mean_value.rolling(30, min_periods=15).mean()
     fig = go.Figure()
     fig.add_scatter(x=city.measured_on, y=city.mean_value, mode="lines", name="Daily",
-                    line=dict(color="#B9C4CD", width=1))
+                    line=dict(color="#3A5166", width=1))
     fig.add_scatter(x=city.measured_on, y=city.avg30, mode="lines", name="30-day average",
-                    line=dict(color=SKY, width=2.2))
-    fig.update_layout(title=f"City-wide daily mean {pollutant} (µg/m³)")
-    st.plotly_chart(style(fig), width="stretch", config={"displayModeBar": False})
+                    line=dict(color=SKY, width=2.4))
+    fig.update_layout(title=f"City-wide {pollutant}, day by day (µg/m³)")
+    st.plotly_chart(style(fig, 400), width="stretch", config=PLOT_CONFIG)
 
-# --- EU and WHO limits ----------------------------------------------------------------
-with tab_compliance:
-    st.markdown(
-        '<p class="note">Each cell is one station-year, judged only when at least 85% of days '
-        "have a valid reading. EU 2030 limits and WHO guidelines were not binding in past "
-        "years: they show how far Madrid is from the next target. Hourly limits are out of "
-        "scope because the source is daily data.</p>", unsafe_allow_html=True)
+# --- Limits ---------------------------------------------------------------------------
+elif section == "Limits":
+    heading("Against the limits",
+            "Every station and year, compared with the EU limit in force, the stricter EU "
+            "limit that applies from 2030, and the WHO guideline. A year is only judged when "
+            "at least 85% of its days have a valid reading. Hourly limits aren't covered, "
+            "because the source is daily data.")
     c1, c2, c3 = st.columns(3)
     pol = c1.selectbox("Pollutant", ["NO2", "PM10", "PM2.5"])
     options = q("select distinct standard, metric from mart_annual_compliance "
                 "where pollutant = ?", (pol,))
-    std = c2.selectbox("Standard", sorted(options.standard.unique()),
-                       format_func=STANDARD_LABELS.get)
+    order = [s for s in STANDARD_LABELS if s in set(options.standard)]
+    std = c2.selectbox("Standard", order, format_func=STANDARD_LABELS.get)
     metric = c3.selectbox("Measure", sorted(options[options.standard == std].metric.unique()),
-                          format_func=lambda m: "Annual mean" if m == "annual_mean"
+                          format_func=lambda m: "Annual average" if m == "annual_mean"
                           else "Days above the daily limit")
     comp_df = q("""select station_name, year, passes, observed_value, exceedance_days,
                           threshold, max_exceedances
@@ -350,141 +436,149 @@ with tab_compliance:
                    where pollutant = ? and standard = ? and metric = ? and is_assessable""",
                 (pol, std, metric))
     if comp_df.empty:
-        st.info("No station-year has enough data to judge against this standard yet.")
+        st.markdown('<div class="panel"><h3>Not enough data yet</h3><p>No station has a '
+                    "complete enough year for this standard.</p></div>", unsafe_allow_html=True)
     else:
         value_col = "observed_value" if metric == "annual_mean" else "exceedance_days"
         limit = comp_df.threshold[0] if metric == "annual_mean" else comp_df.max_exceedances[0]
         grid = comp_df.pivot(index="station_name", columns="year", values=value_col)
         grid = grid.loc[grid.mean(axis=1).sort_values(ascending=False).index]
-        # Diverging around the limit: sky = under it, haze = over it, grey = right at it.
-        # Mid-tones only, so the dark ink numbers stay readable on every cell.
+        passing = comp_df.groupby("year").passes.agg(["sum", "count"])
+        latest = passing.index.max()
+        c1, c2 = st.columns(2)
+        c1.metric(f"Stations within the limit, {latest}",
+                  f"{int(passing.loc[latest, 'sum'])} of {int(passing.loc[latest, 'count'])}")
+        unit = "µg/m³" if metric == "annual_mean" else "days allowed"
+        c2.metric("Limit", f"{limit:g} {unit}")
+        # Diverging around the limit: blue under it, amber over it, neutral at it.
         fig = go.Figure(go.Heatmap(
             z=grid.values, x=[str(c) for c in grid.columns], y=grid.index,
-            colorscale=[[0, "#8DB3D0"], [0.5, "#EEF0F2"], [1, "#C08A4A"]], zmid=float(limit),
+            colorscale=[[0, "#2E6A92"], [0.5, "#2A3440"], [1, "#C07A2E"]], zmid=float(limit),
             text=np.round(grid.values, 0), texttemplate="%{text:.0f}",
-            textfont=dict(color=INK, size=12), xgap=2, ygap=2,
-            colorbar=dict(thickness=10, outlinewidth=0, tickfont=dict(color=INK_2)),
+            textfont=dict(color=TEXT, size=12), xgap=3, ygap=3,
+            colorbar=dict(thickness=8, outlinewidth=0, tickfont=dict(color=MUTED)),
             hovertemplate="%{y}, %{x}: %{z:.1f}<extra></extra>"))
         fig.update_xaxes(type="category", side="top")
-        fig.update_yaxes(autorange="reversed")
-        unit = "µg/m³" if metric == "annual_mean" else "days allowed"
-        what = "Annual mean" if metric == "annual_mean" else "Days above the daily limit"
-        fig.update_layout(title=f"{pol}: {what.lower()} (limit {limit:g} {unit})")
-        fig.update_yaxes(showgrid=False)
-        st.plotly_chart(style(fig, 640, hover="closest"), width="stretch",
-                        config={"displayModeBar": False})
-        summary = comp_df.groupby("year").passes.agg(["sum", "count"]).rename(
-            columns={"sum": "Stations passing", "count": "Stations judged"})
-        st.dataframe(summary.T, width="stretch")
+        fig.update_yaxes(autorange="reversed", showgrid=False, tickfont=dict(color=TEXT))
+        what = "annual average" if metric == "annual_mean" else "days above the daily limit"
+        fig.update_layout(title=f"{pol}, {what}: blue is within the limit, amber is over it")
+        st.plotly_chart(style(fig, 680, hover="closest"), width="stretch", config=PLOT_CONFIG)
 
 # --- Madrid Central -------------------------------------------------------------------
-with tab_mc:
+elif section == "Madrid Central":
+    heading("Did Madrid Central work?",
+            "The low-emission zone restricted cars in the city centre from 30 November 2018, "
+            "with fines from 16 March 2019. Plaza del Carmen is the only monitoring station "
+            "inside it.")
     mc = report("madrid_central")
-    st.markdown(
-        "**The question.** Madrid Central restricted cars in the city centre from 30 November "
-        "2018 (fines from 16 March 2019). Plaza del Carmen is the only monitoring station "
-        "inside the zone. Did its NO₂ fall by more than it would have anyway?\n\n"
-        "**The method.** Pollution was falling across the whole city, so a before/after "
-        "comparison proves nothing. The study builds a comparison group: a weighted mix of "
-        "the other stations' real readings that tracked Plaza del Carmen month by month for "
-        "four years before the zone. After the zone starts, the gap between the two is the "
-        "estimated effect. The window ends in February 2020, before the COVID lockdown."
-    )
     if not mc:
-        st.info("This study needs the 2015–2020 history, which hasn't been loaded yet. "
-                "The method is built and tested; results will appear here once the data is in.")
+        st.markdown(
+            """<div class="panel"><h3>Results arrive with the 2015–2020 data</h3>
+<p>The study is built and tested; it needs the years before and after the zone started.
+Here is how it will answer the question:</p>
+<ol>
+<li>Pollution fell across the whole city in those years, so a simple before-and-after
+comparison would give the zone credit for that general fall.</li>
+<li>Instead, the study builds a comparison group: a weighted mix of the other stations'
+real readings that tracked Plaza del Carmen month by month for four years before the zone.</li>
+<li>After the zone starts, the gap between Plaza del Carmen and its comparison group is the
+estimated effect. Running the same test on every other station shows whether that gap is
+unusual or just noise.</li>
+</ol></div>""",
+            unsafe_allow_html=True,
+        )
     else:
         s = mc["summary"]
         c1, c2, c3 = st.columns(3)
-        c1.metric("Estimated effect", f"{s['mean_effect_ugm3']:+.1f} µg/m³",
+        c1.metric("Estimated effect on NO₂", f"{s['mean_effect_ugm3']:+.1f} µg/m³",
                   f"{s['mean_effect_pct']:+.1f}%", delta_color="inverse")
-        c2.metric("Placebo p-value", f"{s['placebo_p_value']:.2f}",
-                  f"rank {s['placebo_rank']} of {s['n_placebos'] + 1}", delta_color="off")
+        c2.metric("Chance it's noise (placebo test)", f"{s['placebo_p_value']:.2f}")
         c3.metric("Naive before/after", f"{s['naive_carmen_change_pct']:+.1f}%",
-                  f"comparison stations {s['naive_network_change_pct']:+.1f}%", delta_color="off")
+                  f"other stations {s['naive_network_change_pct']:+.1f}%", delta_color="off")
         series = pd.DataFrame(mc["series"])
         series["month"] = pd.to_datetime(series["month"])
         fig = go.Figure()
-        fig.add_scatter(x=series.month, y=series.actual, name="Plaza del Carmen (real)",
-                        line=dict(color=INK, width=2.2))
+        fig.add_scatter(x=series.month, y=series.actual, name="Plaza del Carmen",
+                        line=dict(color=TEXT, width=2.2))
         fig.add_scatter(x=series.month, y=series.synthetic,
                         name="Comparison group (weighted mix of other stations)",
-                        line=dict(color=HAZE[2], width=2.2, dash="dash"))
+                        line=dict(color=HAZE[3], width=2.2, dash="dash"))
         start = pd.Timestamp(config.MADRID_CENTRAL_START)
-        fig.add_vline(x=start, line_width=1, line_color=INK_2)
-        fig.add_annotation(x=start, y=1, yref="paper", text="Madrid Central starts",
-                           showarrow=False, xanchor="left", xshift=6,
-                           font=dict(color=INK_2, size=12))
+        fig.add_vline(x=start, line_width=1, line_color=MUTED)
+        fig.add_annotation(x=start, y=1, yref="paper", text="Zone starts", showarrow=False,
+                           xanchor="left", xshift=6, font=dict(color=MUTED, size=12))
         fig.update_layout(title="Monthly NO₂ (µg/m³)")
-        st.plotly_chart(style(fig), width="stretch", config={"displayModeBar": False})
-        fig_path = config.FIGURES_DIR / "madrid_central_placebos.png"
-        if fig_path.exists():
-            st.image(str(fig_path), caption="The same test run on every other station. "
-                     "A real effect should stand out from the grey lines.")
+        st.plotly_chart(style(fig, 420), width="stretch", config=PLOT_CONFIG)
 
 # --- Forecast -------------------------------------------------------------------------
-with tab_forecast:
+elif section == "Forecast":
+    heading("Tomorrow's NO₂",
+            "A next-day forecast for every station, tested on years it never saw. To be "
+            "worth anything it has to beat two free guesses: tomorrow equals today, and "
+            "tomorrow equals the same weekday last week.")
     fc = report("forecast")
-    st.markdown(
-        "Next-day NO₂ for every station. Each test year is predicted by a model trained "
-        "only on earlier years, and the model has to beat two free baselines: *tomorrow = "
-        "today* and *same weekday last week*. No weather data is used, so this is a floor "
-        "on what a forecast can do."
-    )
     if not fc:
-        st.info("The backtest needs several years of history, which haven't been loaded yet. "
-                "The model and its tests are built; results will appear here once the data is in.")
+        st.markdown(
+            """<div class="panel"><h3>Results arrive with the 2015–2024 data</h3>
+<p>The model and its tests are built; scoring it needs several years of history. Each test
+year will be predicted by a model trained only on earlier years, the way it would have been
+used in practice. No weather data is used, so the result is a floor on what a forecast can
+do, not a ceiling.</p></div>""",
+            unsafe_allow_html=True,
+        )
     else:
         m = pd.DataFrame(fc["metrics"])
         overall = m[m.test_year == "all"].set_index("model")
         c1, c2 = st.columns(2)
-        c1.metric("Average error (LightGBM)", f"{overall.loc['lightgbm', 'mae']:.1f} µg/m³")
-        c2.metric("Better than 'tomorrow = today' by",
+        c1.metric("Average error", f"{overall.loc['lightgbm', 'mae']:.1f} µg/m³")
+        c2.metric("Better than 'tomorrow equals today' by",
                   f"{overall.loc['lightgbm', 'skill_vs_persistence_pct']:.0f}%")
         per_year = m[m.test_year != "all"]
         fig = go.Figure()
-        colors = {"lightgbm": SKY, "ridge": HAZE[2], "persistence": INK_2,
-                  "seasonal_naive": "#B9C4CD"}
+        colors = {"lightgbm": SKY, "ridge": HAZE[3], "persistence": MUTED,
+                  "seasonal_naive": "#3A5166"}
+        names = {"lightgbm": "LightGBM", "ridge": "Ridge regression",
+                 "persistence": "Tomorrow equals today",
+                 "seasonal_naive": "Same weekday last week"}
         for model, color in colors.items():
             d = per_year[per_year.model == model]
             fig.add_scatter(x=d.test_year.astype(str), y=d.mae, mode="lines+markers",
-                            name=model.replace("_", " "), line=dict(color=color, width=2))
+                            name=names[model], line=dict(color=color, width=2.2))
         fig.update_layout(title="Average error by test year (µg/m³, lower is better)")
-        st.plotly_chart(style(fig), width="stretch", config={"displayModeBar": False})
+        st.plotly_chart(style(fig, 400), width="stretch", config=PLOT_CONFIG)
 
 # --- Ask the data ---------------------------------------------------------------------
-with tab_ask:
-    st.markdown(
-        "Ask in plain English. A language model writes the SQL. Before it runs, the SQL is "
-        "checked: read-only, published tables only, no file access, a row cap and a time "
-        "limit. Afterwards, every number in the answer is checked against the result."
-    )
+else:
+    heading("Ask the data",
+            "Ask a question in plain English. A language model writes the database query; "
+            "the query is checked before it runs, and every number in the answer is checked "
+            "against the result.")
     key = llm_key()
     base_url = os.environ.get("AIRE_LLM_BASE_URL", "")
-    if not key and "localhost" not in base_url:
-        st.info("Set `AIRE_LLM_API_KEY` (a free Groq or Gemini key works) to enable this tab. "
-                "See the README.")
+    enabled = bool(key) or "localhost" in base_url
 
-    def use_example(text: str) -> None:
-        st.session_state["question"] = text
+    def use_example() -> None:
+        choice = st.session_state.get("example")
+        if choice:
+            st.session_state["question"] = choice
 
-    examples = {
-        "Worst station in 2025": "Which station had the highest annual mean NO2 in 2025?",
-        "Stations meeting the 2030 limit": "How many stations met the EU 2030 annual NO2 "
-                                           "limit in 2025?",
-        "Weekdays vs weekends": "Average NO2 on weekdays vs weekends in 2025",
-    }
-    cols = st.columns(len(examples))
-    for col, (label, full) in zip(cols, examples.items(), strict=True):
-        col.button(label, on_click=use_example, args=(full,), width="stretch", help=full)
-    question = st.text_input("Your question", key="question",
-                             placeholder="e.g. Which month of 2025 had the cleanest air?")
+    question = st.text_input("Question", key="question", label_visibility="collapsed",
+                             placeholder="Which month of 2025 had the cleanest air?",
+                             disabled=not enabled)
+    st.pills("Try one of these", ["Which station had the highest annual mean NO2 in 2025?",
+                     "How many stations met the EU 2030 annual NO2 limit in 2025?",
+                     "Average NO2 on weekdays vs weekends in 2025"],
+             key="example", on_change=use_example, disabled=not enabled)
+    if not enabled:
+        st.markdown('<div class="panel"><h3>Switched off on this copy</h3><p>Add a free Groq '
+                    "or Gemini key as <code>AIRE_LLM_API_KEY</code> to turn it on. The README "
+                    "explains how.</p></div>", unsafe_allow_html=True)
 
     asked = st.session_state.setdefault("questions_asked", 0)
     if question and asked >= MAX_QUESTIONS_PER_SESSION:
-        st.warning(f"This public demo allows {MAX_QUESTIONS_PER_SESSION} questions per visit "
-                   "to stay within the free LLM quota. Run it locally for unlimited use.")
-    elif question and (key or "localhost" in base_url):
+        st.warning(f"This public demo answers {MAX_QUESTIONS_PER_SESSION} questions per visit, "
+                   "to stay within the free language-model quota.")
+    elif question and enabled:
         from aire.llm.ask import ask
         from aire.llm.client import OpenAICompatibleChat
 
@@ -494,28 +588,31 @@ with tab_ask:
                 answer = ask(question, con=open_published(), model=OpenAICompatibleChat.from_env())
         except Exception as exc:  # noqa: BLE001 - provider down, quota hit, bad key...
             st.error("The language model didn't respond. On the public demo, the free quota "
-                     f"may be used up for now. ({type(exc).__name__})")
+                     f"may be used up for now; try again later. ({type(exc).__name__})")
             st.stop()
         if answer.ok:
-            st.success(answer.text)
+            st.markdown(f'<p class="answer">{html.escape(answer.text)}</p>',
+                        unsafe_allow_html=True)
             if answer.unverified_numbers:
-                st.warning("These numbers don't appear in the result table, so treat them with "
+                st.warning("These numbers don't appear in the query result, so treat them with "
                            "care: " + ", ".join(answer.unverified_numbers))
-            with st.expander("SQL and result", expanded=True):
+            with st.expander("How this was answered"):
+                if answer.attempts > 1:
+                    st.caption("The first query failed a check and was corrected on the retry.")
                 st.code(answer.sql, language="sql")
                 st.dataframe(answer.result, width="stretch")
-            if answer.attempts > 1:
-                st.caption("The first query was rejected by a check and corrected on the retry.")
         else:
-            st.error(answer.text)
-            st.caption(answer.error)
-            if answer.sql:
-                st.code(answer.sql, language="sql")
+            st.error("No safe query could answer that. Try rephrasing, or ask about stations, "
+                     "pollutants, years or limits.")
+            with st.expander("Details"):
+                st.caption(answer.error)
+                if answer.sql:
+                    st.code(answer.sql, language="sql")
 
 st.markdown(
-    '<p class="note" style="margin-top:3rem">Data: Ayuntamiento de Madrid open-data portal '
-    "(CC BY 4.0). Neighbourhood outlines: Code for America, click_that_hood. Code and "
-    'method: <a href="https://github.com/abdallahlyagoubi-dev/aire-madrid">github.com/'
-    "abdallahlyagoubi-dev/aire-madrid</a>.</p>",
+    f'<div class="foot">Official daily data from the Ayuntamiento de Madrid open-data portal '
+    f"(CC BY 4.0), {span.f[0]:%B %Y} to {span.l[0]:%B %Y}. Neighbourhood outlines: Code for "
+    f'America, click_that_hood. Built by Abdallah Lyagoubi. <a href="{REPO_URL}">Code and '
+    f"method on GitHub</a>.</div>",
     unsafe_allow_html=True,
 )
