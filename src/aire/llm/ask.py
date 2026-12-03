@@ -41,6 +41,10 @@ Domain notes:
   "days above" means metric = 'daily_mean'. passes is NULL when the year is not
   assessable.
 - For "city-wide average per day" use mart_city_daily.mean_value.
+- Every value belongs to ONE pollutant, in its own unit: always filter on pollutant (or
+  group by it). Never average across pollutants.
+- "Clean air", "cleanest", "dirtiest", "air quality" or "pollution" with no pollutant
+  named means NO2, the city's main traffic pollutant.
 """
 
 SYSTEM_PROMPT = """\
@@ -50,6 +54,8 @@ Rules:
 - Read-only SELECT (CTEs allowed). No file functions, no PRAGMA, no DDL or DML.
 - Prefer the most aggregated table that answers the question.
 - Round averages to 1 decimal place.
+- Return the value that answers the question next to its label (for example the month
+  AND its average), not the label alone.
 - If the question cannot be answered from these tables, return: SELECT 'not answerable' AS note
 Return only the SQL inside a ```sql code block.
 
@@ -64,7 +70,9 @@ Result (CSV, first {n} rows):
 {table}
 
 Answer the question in one to three sentences, using ONLY numbers that appear in the
-result. Include units. If the result is empty, say that no data matched."""
+result. Name the pollutant and include units. Write months as names (July, not 7). If the
+question named no pollutant and the SQL used NO2, say that the answer is for nitrogen
+dioxide. If the result is empty, say that no data matched."""
 
 _SQL_BLOCK = re.compile(r"```(?:sql)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?")

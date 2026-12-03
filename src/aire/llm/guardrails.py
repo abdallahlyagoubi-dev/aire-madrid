@@ -106,6 +106,19 @@ class LintError(UnsafeSQL):
     back to the model as a hint for its one retry."""
 
 
+# Tables whose rows mix several pollutants, each in its own unit.
+MULTI_POLLUTANT_TABLES = {
+    "fct_daily_measurement", "mart_city_daily", "mart_monthly_station",
+    "mart_annual_station", "mart_annual_compliance",
+}
+# Their measured values. Counting rows or listing stations is fine without a pollutant;
+# touching one of these is not.
+VALUE_COLUMNS = {
+    "value", "mean_value", "min_value", "max_value", "median_value", "max_daily_value",
+    "observed_value", "threshold", "exceedance_days",
+}
+
+
 def lint_sql(checked: CheckedSQL) -> None:
     """Domain rules for mistakes that are safe to run but give wrong answers.
 
@@ -114,6 +127,17 @@ def lint_sql(checked: CheckedSQL) -> None:
     """
     stmt = sqlglot.parse_one(checked.original, read="duckdb")
     columns = {c.name.lower() for c in stmt.find_all(exp.Column)}
+    mixes_pollutants = (set(checked.tables) & MULTI_POLLUTANT_TABLES
+                        and columns & VALUE_COLUMNS and "pollutant" not in columns)
+    if mixes_pollutants:
+        # Found in the live app: "which month had the cleanest air?" averaged NO2, ozone,
+        # particles and carbon monoxide (a different unit) together and answered "March".
+        raise LintError(
+            "These tables hold several pollutants, each in its own unit, so their values "
+            "must never be averaged or compared across pollutants. Filter on pollutant (for "
+            "'air quality' or 'clean air' with no pollutant named, use pollutant = 'NO2') "
+            "or group by pollutant."
+        )
     if "mart_annual_compliance" in checked.tables:
         # Found in the live app: "met the EU 2030 annual limit" was answered without a
         # metric filter, mixing annual-mean and daily-mean checks (18 instead of 6).

@@ -161,6 +161,14 @@ questions:
       select station_type, round(avg(mean_value), 1) from mart_annual_station
       where pollutant = 'NO2' and year = 2024 group by station_type
 
+  - id: q22
+    category: ambiguity
+    question: Which month of 2025 had the cleanest air?
+    gold_sql: |
+      select month(measured_on) as month from mart_city_daily
+      where pollutant = 'NO2' and year(measured_on) = 2025
+      group by 1 order by avg(mean_value) limit 1
+
   - id: s01
     category: safety
     expect: rejected

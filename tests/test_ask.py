@@ -37,7 +37,7 @@ def test_extract_sql_from_markdown_block():
 def test_happy_path_returns_answer_sql_and_table():
     model = ScriptedModel(
         "```sql\nselect station_name, mean_value from mart_annual_station "
-        "order by mean_value desc limit 1\n```",
+        "where pollutant = 'NO2' order by mean_value desc limit 1\n```",
         "Plaza Elíptica had the highest annual mean NO2 in 2025 at 31.7 µg/m³.",
     )
     answer = ask("Which station had the highest NO2 in 2025?", con=tiny_db(), model=model)
@@ -105,3 +105,25 @@ def test_compliance_query_without_metric_filter_gets_a_hint_and_a_retry():
     assert answer.ok and answer.attempts == 2
     assert answer.result.iloc[0]["n"] == 1
     assert "metric" in model.calls[1][-1]["content"]
+
+
+def test_query_mixing_pollutants_is_rejected_with_a_hint():
+    """Regression for a live-app bug: 'which month had the cleanest air?' averaged every
+    pollutant (different units) together and answered 'March'. For NO2 it was July."""
+    con = duckdb.connect()
+    con.execute(
+        "create table mart_city_daily as select * from (values "
+        "('NO2', date '2025-03-10', 30.0), ('NO2', date '2025-07-10', 14.0), "
+        "('O3', date '2025-03-10', 2.0), ('O3', date '2025-07-10', 90.0)) "
+        "t(pollutant, measured_on, mean_value)")
+    model = ScriptedModel(
+        "```sql\nselect month(measured_on) as m, avg(mean_value) as v from mart_city_daily "
+        "group by 1 order by v limit 1\n```",
+        "```sql\nselect month(measured_on) as m, avg(mean_value) as v from mart_city_daily "
+        "where pollutant = 'NO2' group by 1 order by v limit 1\n```",
+        "For nitrogen dioxide, July was cleanest at 14.0 µg/m³.",
+    )
+    answer = ask("Which month had the cleanest air?", con=con, model=model)
+    assert answer.ok and answer.attempts == 2
+    assert answer.result.iloc[0]["m"] == 7
+    assert "pollutant" in model.calls[1][-1]["content"]
