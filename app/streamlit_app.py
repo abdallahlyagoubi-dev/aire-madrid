@@ -89,6 +89,7 @@ header[data-testid="stHeader"] {{ background: transparent; height: 0; }}
 .scale {{ position: relative; margin: 3.6rem 0 0; }}
 .bands {{ display: flex; height: 170px; border-radius: 14px; overflow: hidden; }}
 .band {{ position: relative; padding: 12px 12px; display: flex; flex-direction: column;
+         box-sizing: border-box; overflow: hidden;
   justify-content: flex-start; min-width: 0; }}
 .band + .band {{ border-left: 1px solid rgba(255,255,255,0.08); }}
 .band .name {{ color: {TEXT}; font-size: 0.86rem; font-weight: 500; line-height: 1.25; }}
@@ -191,7 +192,9 @@ def db():
 
 @st.cache_data
 def q(sql: str, params: tuple = ()) -> pd.DataFrame:
-    return db().execute(sql, list(params)).df()
+    # A DuckDB connection must not be used by two threads at once, and Streamlit serves
+    # each visitor in its own thread. A cursor is a cheap, separate handle on the same data.
+    return db().cursor().execute(sql, list(params)).df()
 
 
 @st.cache_data
@@ -268,7 +271,7 @@ def madrid_map(df: pd.DataFrame, pollutant: str) -> go.Figure:
                     line=dict(color="#284056", width=0.7), hoverinfo="skip", showlegend=False)
     fig.add_scatter(x=cx, y=cy, mode="lines", fill="toself", fillcolor="#1B3A54",
                     line=dict(color=SKY, width=0.9), hoverinfo="skip",
-                    name="Madrid Central zone (Centro district)")
+                    name="Centro district (approximately the Madrid Central zone)")
     fig.add_scatter(
         x=df.longitude, y=df.latitude, mode="markers", text=df.station_name,
         customdata=df[["station_type", "mean_value"]],
@@ -297,13 +300,17 @@ def haze_scale_html(df: pd.DataFrame, lim: dict[str, float]) -> str:
     who, eu30, eu08 = lim["who_2021"], lim["eu_2030"], lim["eu_2008"]
     top = max(eu08 * 1.3, float(df.mean_value.max()) + 4)
     edges = [0, who, eu30, eu08, top]
-    names = [("Meets the WHO guideline", "WHO"), ("Meets the 2030 EU limit", "2030"),
-             ("Meets today's EU limit", "Today"), ("Over the legal limit", "Over")]
+    names = [(f"Up to {who:g}: WHO guideline met", f"≤{who:g}"),
+             (f"{who:g} to {eu30:g}: 2030 limit met", f"{who:g}–{eu30:g}"),
+             (f"{eu30:g} to {eu08:g}: today's limit met", f"{eu30:g}–{eu08:g}"),
+             (f"Over {eu08:g}: above the legal limit", f">{eu08:g}")]
     v = df.mean_value
     counts = [int(((v > lo) & (v <= hi)).sum()) if i else int((v <= hi).sum())
               for i, (lo, hi) in enumerate(zip(edges[:-1], edges[1:], strict=True))]
     bands = "".join(
-        f'<div class="band" style="flex:{hi - lo};background:{color}">'
+        # Exact percentage widths: the dots and ticks are placed in %, so the bands must be
+        # too. (With flex-grow, padding is added on top and the boundaries drift.)
+        f'<div class="band" style="flex:0 0 {(hi - lo) / top * 100:.4f}%;background:{color}">'
         f'<span class="name"><span class="long">{long}</span><span class="short">{short}</span>'
         f'</span><span class="count">{stations_word(c)}</span></div>'
         for (lo, hi), (long, short), color, c in zip(
@@ -321,7 +328,11 @@ def haze_scale_html(df: pd.DataFrame, lim: dict[str, float]) -> str:
             f'<span class="dot{" label" if is_worst else ""}" data-tip="{tip}" '
             f'data-name="{name}" style="left:{x:.2f}%;top:{y:.1f}%;--d:{120 + i * 35}ms"></span>')
     ticks = "".join(f'<span style="left:{t / top * 100:.2f}%">{t:g}</span>' for t in edges[1:4])
-    return (f'<div class="scale"><div class="bands">{bands}</div>'
+    summary = html.escape(
+        "Stations by annual average: " + ", ".join(
+            f"{c} {lbl.split(':')[0].lower()}" for (lbl, _), c in zip(names, counts, strict=True)))
+    return (f'<div class="scale" role="img" aria-label="{summary}">'
+            f'<div class="bands">{bands}</div>'
             f'<div class="dots" style="bottom:28px">{"".join(dots)}</div>'
             f'<div class="ticks">{ticks}</div></div>')
 
@@ -344,10 +355,10 @@ if hero_year:
                 group by standard""", (hero_year,)).set_index("standard")
     n = int(comp.loc["eu_2008", "n"])
     p08, p30, pwho = (int(comp.loc[s, "p"]) for s in ("eu_2008", "eu_2030", "who_2021"))
-    first = (f"In {hero_year}, <strong>all {n}</strong> monitoring stations met the EU's legal "
-             "limit for nitrogen dioxide." if p08 == n else
-             f"In {hero_year}, <strong>{n - p08} of {n}</strong> monitoring stations broke the "
-             "EU's legal limit for nitrogen dioxide.")
+    first = (f"In {hero_year}, <strong>all {n}</strong> stations with a full year of data met "
+             "the EU's legal limit for nitrogen dioxide." if p08 == n else
+             f"In {hero_year}, <strong>{n - p08} of {n}</strong> stations with a full year of "
+             "data broke the EU's legal limit for nitrogen dioxide.")
     second = (f" <strong>{p30}</strong> would meet the stricter limit that applies from 2030, "
               f"and <strong>{pwho}</strong> {'meets' if pwho == 1 else 'meet'} the World "
               "Health Organization's guideline.")
@@ -489,6 +500,10 @@ unusual or just noise.</li>
         )
     else:
         s = mc["summary"]
+        if not s.get("good_pre_fit", True):
+            st.warning(f"Before the zone, the comparison group missed Plaza del Carmen by "
+                       f"{s['pre_fit_error_pct']:.0f}% of its level on average, so treat this "
+                       "estimate with caution.")
         c1, c2, c3 = st.columns(3)
         c1.metric("Estimated effect on NO₂", f"{s['mean_effect_ugm3']:+.1f} µg/m³",
                   f"{s['mean_effect_pct']:+.1f}%", delta_color="inverse")
@@ -561,6 +576,7 @@ else:
         choice = st.session_state.get("example")
         if choice:
             st.session_state["question"] = choice
+            st.session_state["example"] = None
 
     question = st.text_input("Question", key="question", label_visibility="collapsed",
                              placeholder="Which month of 2025 had the cleanest air?",
@@ -611,8 +627,6 @@ else:
 
 st.markdown(
     f'<div class="foot">Official daily data from the Ayuntamiento de Madrid open-data portal '
-    f"(CC BY 4.0), {span.f[0]:%B %Y} to {span.l[0]:%B %Y}. Neighbourhood outlines: Code for "
-    f'America, click_that_hood. Built by Abdallah Lyagoubi. <a href="{REPO_URL}">Code and '
-    f"method on GitHub</a>.</div>",
+    f"(CC BY 4.0), {span.f[0]:%B %Y} to {span.l[0]:%B %Y}.</div>",
     unsafe_allow_html=True,
 )
