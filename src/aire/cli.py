@@ -43,15 +43,21 @@ def _analyze(_args) -> None:
     from aire import forecast
     from aire.analysis import madrid_central, trends
     from aire.config import FIGURES_DIR
+    from aire.report import write_findings
     from aire.warehouse import connect
 
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    analyses = {"trends": trends.run, "madrid_central": madrid_central.run,
+                "forecast": forecast.run}
     with connect() as con:
-        trends.run(con)
-        madrid_central.run(con)
-        forecast.run(con)
-    from aire.report import write_findings
-
+        for name, run in analyses.items():
+            # Each analysis needs different years. One without enough data is skipped
+            # with its reason, so it can't stop the others from running.
+            try:
+                run(con)
+                print(f"{name:>15}: done")
+            except ValueError as exc:
+                print(f"{name:>15}: skipped ({str(exc)[:160]})")
     print(f"Wrote {write_findings()}")
 
 
