@@ -248,22 +248,46 @@ def load_llm_settings() -> None:
 load_llm_settings()
 
 
+# Caches are keyed on the files' modification times. A redeploy or a data refresh changes
+# the files but not the running process, and a cache keyed on names alone would keep
+# serving the old data (or the old "not there yet") until someone rebooted the app.
+def _stamp(paths) -> tuple:
+    return tuple(p.stat().st_mtime_ns if p.exists() else 0 for p in paths)
+
+
+def published_stamp() -> tuple:
+    return _stamp(config.PUBLISHED_DIR / f"{t}.parquet" for t in config.PUBLISHED_TABLES)
+
+
 @st.cache_resource
-def db():
+def _db(stamp: tuple):  # no leading underscore: Streamlit leaves those out of the cache key
     return open_published()
 
 
+def db():
+    return _db(published_stamp())
+
+
 @st.cache_data
-def q(sql: str, params: tuple = ()) -> pd.DataFrame:
+def _q(sql: str, params: tuple, stamp: tuple) -> pd.DataFrame:
     # A DuckDB connection must not be used by two threads at once, and Streamlit serves
     # each visitor in its own thread. A cursor is a cheap, separate handle on the same data.
     return db().cursor().execute(sql, list(params)).df()
 
 
+def q(sql: str, params: tuple = ()) -> pd.DataFrame:
+    return _q(sql, params, published_stamp())
+
+
 @st.cache_data
+def _read_json(path: str, mtime: int) -> dict | None:
+    p = Path(path)
+    return json.loads(p.read_text()) if p.exists() else None
+
+
 def report(name: str) -> dict | None:
     path = config.REPORTS_DIR / f"{name}.json"
-    return json.loads(path.read_text()) if path.exists() else None
+    return _read_json(str(path), _stamp([path])[0])
 
 
 @st.cache_data
