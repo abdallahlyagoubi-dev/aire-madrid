@@ -63,7 +63,7 @@ def _madrid_central_section(m: dict) -> list[str]:
     s = m["summary"]
     weights = ", ".join(f"{k} {v:.0%}" for k, v in s["top_weights"].items())
     return [
-        "## 2. Did Madrid Central cut NO₂? (synthetic control)",
+        "## 4. Did Madrid Central cut NO₂? (synthetic control)",
         "",
         f"Window {s['window']}: {s['n_pre_months']} months before the scheme, "
         f"{s['n_post_months']} after (stopping before the COVID lockdown).",
@@ -83,6 +83,10 @@ def _madrid_central_section(m: dict) -> list[str]:
         f"| Naive before/after at Plaza del Carmen (12 months vs 12 months) | "
         f"{s['naive_carmen_change_pct']:+.1f}% |",
         f"| Same naive comparison at the control stations | {s['naive_network_change_pct']:+.1f}% |",
+        *([f"| Synthetic control on weather-normalised NO₂ (see section 3) | "
+           f"{s['deweathered_effect_ugm3']:+.1f} µg/m³ ({s['deweathered_effect_pct']:+.1f}%), "
+           f"placebo p = {s['deweathered_placebo_p_value']:.2f} |"]
+          if s.get("deweathered_effect_ugm3") is not None else []),
         "",
         ("" if s["good_pre_fit"] else
          f"> **Warning:** before the zone, the comparison group missed Plaza del Carmen by "
@@ -105,6 +109,69 @@ def _madrid_central_section(m: dict) -> list[str]:
     ]
 
 
+def _neighbourhoods_section(n: dict) -> list[str]:
+    year = max(n["years"])
+    y = n["years"][year]
+    rows = ["| Method | Typical error (µg/m³) | Inside the 90% interval |", "|---|---|---|"]
+    for r in sorted(y["scores"], key=lambda r: r["mae"]):
+        cov = "no interval" if r["coverage"] is None else f"{r['coverage']:.0%}"
+        mark = " **(map)**" if r["method"] == y["method"] else ""
+        rows.append(f"| {r['label']}{mark} | {r['mae']:.2f} | {cov} |")
+    b = sorted(y["barrios"], key=lambda r: r["estimate"])
+    g = y["gradient"]
+    gradient = (f" NO₂ rises by about {g['per_km']:.1f} µg/m³ per km towards the "
+                f"{g['rises_towards']}." if g else "")
+    below_2030 = sum(r["estimate"] <= 20 for r in b)
+    return [
+        f"## 2. Neighbourhood estimates ({year})",
+        "",
+        f"{len(y['stations'])} stations, interpolated to Madrid's {len(b)} neighbourhoods "
+        "(level away from main roads; roadside stations read "
+        f"{y['roadside_increment']:+.1f} µg/m³ above it on average).{gradient}",
+        "",
+        "Each method predicted every station from the others (leave-one-out). "
+        "The most accurate draws the map:",
+        "",
+        *rows,
+        "",
+        f"Estimates run from {b[0]['estimate']:.1f} ({b[0]['name']}) to {b[-1]['estimate']:.1f} "
+        f"({b[-1]['name']}); {below_2030} of {len(b)} neighbourhoods are estimated at or below "
+        "the 2030 limit of 20 µg/m³.",
+        "",
+    ]
+
+
+def _deweather_section(d: dict) -> list[str]:
+    c, m = d["city"]["comparison"], d["city"]["metrics"]
+    top = ", ".join(f"{r['driver'].lower()} ({r['ugm3']:.1f})" for r in d["city"]["drivers"][:4])
+    lines = [
+        "## 3. Weather or progress? (deweathering)",
+        "",
+        f"Weather: {d['weather_source']}, {d['period'][0]} to {d['period'][1]}.",
+        "",
+        f"City-wide model, scored on months it never saw: R² {m['r2']:.2f} with weather, "
+        f"{m['r2_without_weather']:.2f} without, so weather explains about "
+        f"**{m['weather_share']:.0%}** of the day-to-day variation in NO₂ "
+        f"(mean error {m['mae']:.1f} µg/m³).",
+        "",
+        f"What moves NO₂ on a typical day (mean absolute SHAP value, µg/m³): {top}.",
+        "",
+    ]
+    if c:
+        months = ", ".join(str(x) for x in c["months"])
+        lines += [
+            f"| {c['from_year']} → {c['to_year']} (months {months}) | City-wide NO₂ |",
+            "|---|---|",
+            f"| As measured | {c['observed_from']} → {c['observed_to']} µg/m³ "
+            f"(**{c['observed_change_pct']:+.1f}%**) |",
+            f"| Weather removed | {c['normalised_from']} → {c['normalised_to']} µg/m³ "
+            f"(**{c['normalised_change_pct']:+.1f}%**) |",
+            f"| Weather's part of the change | {c['weather_contribution_pts']:+.1f} points |",
+            "",
+        ]
+    return lines
+
+
 def _forecast_section(f: dict) -> list[str]:
     overall = {r["model"]: r for r in f["metrics"] if r["test_year"] == "all"}
     rows = ["| Model | MAE (µg/m³) | Skill vs persistence | MAE on days > 50 | "
@@ -117,7 +184,7 @@ def _forecast_section(f: dict) -> list[str]:
     top = ", ".join(f"{k} ({v:.0f}%)" for k, v in list(f["feature_importance_pct"].items())[:5])
     years = f["test_years"]
     return [
-        "## 3. Next-day NO₂ forecast",
+        "## 5. Next-day NO₂ forecast",
         "",
         f"Rolling-origin backtest over {years[0]}–{years[-1]} (each year scored by a model "
         f"trained only on earlier years), {overall['lightgbm']['n']:,} station-days.",
@@ -141,16 +208,24 @@ def write_findings() -> Path:
              ""]
     if t := _load("trends"):
         parts += _trends_section(t)
+    if n := _load("neighbourhoods"):
+        parts += _neighbourhoods_section(n)
+    if d := _load("deweather"):
+        parts += _deweather_section(d)
+    else:
+        parts += ["## 3. Weather or progress? (deweathering)", "",
+                  "Not run yet: it needs the hourly weather (`aire weather`). The method is "
+                  "built and tested on synthetic data (`src/aire/analysis/deweather.py`).", ""]
     if m := _load("madrid_central"):
         parts += _madrid_central_section(m)
     else:
-        parts += ["## 2. Did Madrid Central cut NO₂?", "",
+        parts += ["## 4. Did Madrid Central cut NO₂?", "",
                   "Not run yet: the study needs monthly data from January 2015 to February 2020. "
                   "The method is built and unit-tested (`src/aire/analysis/`).", ""]
     if f := _load("forecast"):
         parts += _forecast_section(f)
     else:
-        parts += ["## 3. Next-day NO₂ forecast", "",
+        parts += ["## 5. Next-day NO₂ forecast", "",
                   "Not run yet: the backtest needs at least three complete years of history. "
                   "The model is built and unit-tested (`src/aire/forecast.py`).", ""]
     out = config.REPORTS_DIR / "FINDINGS.md"

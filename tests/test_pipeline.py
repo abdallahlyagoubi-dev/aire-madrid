@@ -53,5 +53,33 @@ def test_analyze_skips_what_the_data_cannot_support(tmp_data, tmp_path, capsys):
     run_dbt("build")
     main(["analyze"])
     out = capsys.readouterr().out
-    assert out.count("skipped") == 3
-    assert (config.REPORTS_DIR / "FINDINGS.md").exists()
+    for name in ("trends", "neighbourhoods", "deweather", "madrid_central", "forecast"):
+        assert f"{name}: skipped" in out
+    findings = (config.REPORTS_DIR / "FINDINGS.md").read_text()
+    assert "Not run yet: it needs the hourly weather" in findings
+
+
+def test_weather_models_build_and_average_wind_as_a_vector(tmp_data, tmp_path):
+    import duckdb
+    import pandas as pd
+
+    from aire.weather import HOURLY, ingest_text
+
+    hours = pd.date_range("2025-01-01", periods=72, freq="h")
+    header = "latitude,longitude\n40.4,-3.7\n\ntime," + ",".join(f"{v} (x)" for v in HOURLY)
+    # Wind alternates between 350° and 10° (both northerly): a vector mean must say "from
+    # the north" (air moving south, v < 0), where a plain mean of the angles would say south.
+    rows = [f"{h:%Y-%m-%dT%H:%M},5,70,{0.4 if i % 6 == 0 else 0},940,50,3.0,"
+            f"{350 if i % 2 else 10},100,{300 + i}" for i, h in enumerate(hours)]
+    ingest_text("\n".join([header, *rows]), 2025, mutable=True)
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    shutil.copyfile(SAMPLE_FILE, inbox / SAMPLE_FILE.name)
+    ingest_directory(inbox)
+    run_dbt("build")  # weather models and their data tests included this time
+
+    con = duckdb.connect(str(config.WAREHOUSE_PATH), read_only=True)
+    w = con.execute("select * from fct_weather_daily order by measured_on").df()
+    assert len(w) == 3 and (w.n_hours == 24).all()
+    assert (w.wind_v_ms < -2.9).all() and (w.wind_u_ms.abs() < 0.01).all()
+    assert (w.rain_hours == 4).all()

@@ -22,3 +22,12 @@ sources:
               - accepted_values:
                   arguments:
                     values: ["V", "N"]
+      - name: weather_hourly
+        description: >
+          Hourly ERA5 weather for Madrid (Open-Meteo archive API), one Parquet file per
+          year, written by `aire weather`. Local time (Europe/Madrid), wind in m/s.
+        config:
+          tags: ["weather"]
+        columns:
+          - name: observed_at
+            tests: [not_null]

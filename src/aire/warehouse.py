@@ -15,10 +15,21 @@ log = logging.getLogger(__name__)
 
 
 def run_dbt(command: str = "build") -> None:
-    """Run a dbt command against the DuckDB warehouse (seeds, models and tests)."""
-    env = {**os.environ, "AIRE_DATA_DIR": str(config.DATA_DIR)}
+    """Run a dbt command against the DuckDB warehouse (seeds, models and tests).
+
+    Weather models need the weather files (`aire weather`). Without them they're left
+    out, so the air-quality warehouse still builds.
+    """
+    from aire.weather import has_bronze
+
+    env = {**os.environ, "AIRE_DATA_DIR": str(config.DATA_DIR),
+           "DBT_SEND_ANONYMOUS_USAGE_STATS": "false"}
+    args = ["dbt", command, "--profiles-dir", "."]
+    if command in ("build", "run", "test") and not has_bronze():
+        log.warning("No weather data yet (run `aire weather`): skipping the weather models")
+        args += ["--exclude", "tag:weather"]
     subprocess.run(
-        ["dbt", command, "--profiles-dir", "."],
+        args,
         cwd=config.DBT_PROJECT_DIR,
         env=env,
         check=True,

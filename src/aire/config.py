@@ -15,6 +15,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.environ.get("AIRE_DATA_DIR", REPO_ROOT / "data")).resolve()
 RAW_DIR = DATA_DIR / "raw" / "air_quality_daily"
 BRONZE_DIR = DATA_DIR / "bronze" / "air_quality_daily"
+WEATHER_RAW_DIR = DATA_DIR / "raw" / "weather"
+WEATHER_BRONZE_DIR = DATA_DIR / "bronze" / "weather_hourly"
 MANIFEST_PATH = DATA_DIR / "raw" / "manifest.json"
 WAREHOUSE_PATH = DATA_DIR / "warehouse.duckdb"
 

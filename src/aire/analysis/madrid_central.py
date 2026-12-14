@@ -77,6 +77,9 @@ class Summary:
     naive_carmen_change_pct: float
     naive_network_change_pct: float
     top_weights: dict
+    deweathered_effect_ugm3: float | None = None
+    deweathered_effect_pct: float | None = None
+    deweathered_placebo_p_value: float | None = None
 
 
 def fill_short_gaps(series: pd.Series, max_gap: int = MAX_GAP_MONTHS) -> tuple[pd.Series, int]:
@@ -110,6 +113,23 @@ def load_panel(con, window=WINDOW, min_coverage=MIN_MONTH_COVERAGE) -> pd.DataFr
         [min_coverage, window[0].date(), window[1].date()],
     ).df()
     panel = df.pivot(index="month_start", columns="station_code", values="mean_value")
+    return _balance(panel, window)
+
+
+def load_deweathered_panel(path: Path | None = None, window=WINDOW) -> pd.DataFrame | None:
+    """The same panel, built from weather-normalised monthly NO2 (see deweather.py).
+    None if deweathering hasn't been run."""
+    path = Path(path or config.REPORTS_DIR / "deweathered_station_monthly.csv")
+    if not path.exists():
+        return None
+    df = pd.read_csv(path, parse_dates=["month_start"])
+    df = df[(df.n_days >= MIN_MONTH_COVERAGE * df.month_start.dt.days_in_month)
+            & df.month_start.between(window[0], window[1])]
+    panel = df.pivot(index="month_start", columns="station_code", values="normalised")
+    return _balance(panel, window)
+
+
+def _balance(panel: pd.DataFrame, window) -> pd.DataFrame:
     panel.index = pd.to_datetime(panel.index)
     panel.columns = panel.columns.astype(str)
     expected = pd.date_range(window[0], window[1], freq="MS")
@@ -196,6 +216,23 @@ def run(con, out_dir: Path | None = None) -> Summary:
     fit_error = main.pre_rmspe / pre_level
     filled = panel.attrs.get("filled", {})
 
+    # Robustness: the same study on weather-normalised NO2. The comparison stations share
+    # the city's weather, so most of it already cancels; this checks what's left (wind
+    # direction, for one, affects stations differently).
+    deweathered = {}
+    try:
+        dw_panel = load_deweathered_panel()
+    except ValueError as exc:
+        log.info("No deweathered robustness check: %s", exc)
+        dw_panel = None
+    if dw_panel is not None:
+        dw_donors = [c for c in dw_panel.columns if c != TREATED]
+        dw_main = synthetic_control(dw_panel, TREATED, START, dw_donors)
+        dw_placebos = placebo_in_space(dw_panel, TREATED, START, dw_donors)
+        deweathered = {"deweathered_effect_ugm3": round(dw_main.mean_effect, 2),
+                       "deweathered_effect_pct": round(dw_main.mean_effect_pct, 1),
+                       "deweathered_placebo_p_value": round(dw_placebos.p_value, 3)}
+
     weights = main.weights[main.weights > 0.01].round(3)
     summary = Summary(
         window=f"{panel.index[0]:%Y-%m} to {panel.index[-1]:%Y-%m}",
@@ -222,6 +259,7 @@ def run(con, out_dir: Path | None = None) -> Summary:
         naive_carmen_change_pct=round(naive_c, 1),
         naive_network_change_pct=round(naive_n, 1),
         top_weights={names.get(k, k): float(v) for k, v in weights.items()},
+        **deweathered,
     )
 
     _plot_fit(main, out_dir / "figures" / "madrid_central_fit.png")

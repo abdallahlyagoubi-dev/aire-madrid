@@ -16,10 +16,30 @@ NO₂ annual mean, number of stations passing each standard (complete years only
 
 EU 2030 limits and WHO guidelines are shown as benchmarks: they were not legally binding in these years.
 
-## 2. Did Madrid Central cut NO₂?
+## 2. Neighbourhood estimates (2025)
+
+23 stations, interpolated to Madrid's 128 neighbourhoods (level away from main roads; roadside stations read +4.1 µg/m³ above it on average). NO₂ rises by about 0.8 µg/m³ per km towards the south-east.
+
+Each method predicted every station from the others (leave-one-out). The most accurate draws the map:
+
+| Method | Typical error (µg/m³) | Inside the 90% interval |
+|---|---|---|
+| City-wide gradient **(map)** | 2.93 | 87% |
+| Gradient plus Gaussian process | 3.08 | 74% |
+| Gaussian process (kriging) | 3.31 | 83% |
+| Inverse-distance weighting | 3.43 | no interval |
+| Network average | 3.69 | 87% |
+
+Estimates run from 9.5 (El Pardo) to 29.2 (Casco Histórico de Vallecas); 40 of 128 neighbourhoods are estimated at or below the 2030 limit of 20 µg/m³.
+
+## 3. Weather or progress? (deweathering)
+
+Not run yet: it needs the hourly weather (`aire weather`). The method is built and tested on synthetic data (`src/aire/analysis/deweather.py`).
+
+## 4. Did Madrid Central cut NO₂?
 
 Not run yet: the study needs monthly data from January 2015 to February 2020. The method is built and unit-tested (`src/aire/analysis/`).
 
-## 3. Next-day NO₂ forecast
+## 5. Next-day NO₂ forecast
 
 Not run yet: the backtest needs at least three complete years of history. The model is built and unit-tested (`src/aire/forecast.py`).
