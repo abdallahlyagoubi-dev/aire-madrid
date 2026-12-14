@@ -133,3 +133,70 @@ outlines (`app/assets/madrid_barrios.json`, built by `scripts/build_map_asset.py
 not from a third-party tile server. The first deployment's tile-based map didn't load.
 A map with no external dependency can't break that way, and it reads more like a
 diagram than a street map, which suits 24 stations better.
+
+## 13. Neighbourhood estimates: the method is chosen by validation, not by fashion
+
+Twenty-three stations can't measure 128 neighbourhoods, so the map is a model. Four ways
+of filling the gaps are scored by leave-one-out validation (hide each station, predict it
+from the others): the network average, a city-wide gradient (a tilted plane), a Gaussian
+process (kriging), and a gradient plus a Gaussian process. Inverse-distance weighting is
+scored for reference but can't draw the map, because it gives no uncertainty. The most
+accurate method wins, and near ties (within 0.05 µg/m³) go to the simpler one.
+
+On 2025 the plane won (2.9 µg/m³ typical error, against 3.3 for kriging and 3.7 for the
+network average). Kriging's length scale ran to its upper bound: with this few stations
+there is no local structure to find beyond a south-east gradient, and a more flexible
+model only fits noise. If more years or stations change that, the selection changes with
+them.
+
+Roadside stations are adjusted first (they read about 4 µg/m³ above the background), so
+the map describes a typical street away from main roads. Each neighbourhood's range is a
+90% interval for a typical spot in it; the same intervals caught 87% of hidden stations.
+The ranges are wide (about ±6 µg/m³) because two spots in one neighbourhood really do
+differ that much, and the map says so rather than hiding it.
+
+## 14. Weather: ERA5 reanalysis, through Open-Meteo
+
+Madrid's own weather data only starts in 2019, too late for the Madrid Central study
+(2015–2020). AEMET, the national weather service, needs an API key, which a public
+project can't ship. ERA5 (the ECMWF reanalysis, via Open-Meteo's free archive API) covers
+every hour since 1940 and includes the boundary-layer height, the "lid" that traps NO₂
+on still winter days, which no station measures. The trade-off: ERA5 is a 25 km grid, so
+it describes the city's weather, not a street's. For city-wide deweathering that is the
+right scale.
+
+Weather is landed exactly like the air-quality files (raw copy, checksum, bronze Parquet,
+closed years immutable) and modelled in dbt (`fct_weather_daily`, with wind averaged as
+a vector). Without weather files, `aire build` leaves the weather models out instead of
+failing, so the air-quality warehouse never depends on a second provider.
+
+## 15. Deweathering: the method air-quality agencies use
+
+Gradient-boosted trees learn daily NO₂ from weather, calendar and a trend term; then
+each day is predicted 200 times with the weather of random days from the whole record,
+keeping its own date. The average is that day's NO₂ under typical weather (Grange et
+al. 2018; Grange & Carslaw 2019; the `rmweather` package). Choices:
+
+* **The same random days for every date and station**, so differences between them are
+  never noise from the draw.
+* **Cross-validation by whole months**, so neighbouring, correlated days can't leak from
+  training into testing. The model is also scored without weather; the difference is
+  the share of day-to-day variation that weather explains.
+* **SHAP values** (computed exactly for trees by LightGBM) to say which weather mattered,
+  in µg/m³, rather than an abstract importance score.
+* **Year comparisons use only the calendar months both years have in full**, so a
+  missing winter can't pass for cleaner air.
+
+Synthetic control in the Madrid Central study already cancels most weather, because the
+comparison stations share it. Running the study on deweathered data is therefore a
+robustness check, not the main result.
+
+## 16. The neighbourhood map is SVG and CSS, with no JavaScript
+
+Plotly can't colour 128 polygons, label them and show rich tooltips while matching the
+site's typography. The map is generated as an SVG (one path per neighbourhood) with HTML
+labels and tooltips laid over it at percentage positions, so text stays readable at any
+width. Hover works through one CSS `:has()` rule per neighbourhood, with no scripts and
+no iframe. The colour scale is anchored on the standards (the WHO guideline at the cool
+end, the 2030 limit in the middle), not on the data's range, so a colour means the same
+thing every year.

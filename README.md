@@ -9,6 +9,10 @@ monitoring stations. It covers:
 - ingestion that checks every file before accepting it
 - a tested dbt + DuckDB warehouse
 - every station graded against EU and WHO limits
+- an NO₂ estimate for each of the city's 128 neighbourhoods, from a method that had to
+  win a validation test
+- the weather taken out of the trend ("deweathering"), so a windy year can't pass for
+  progress
 - a causal study of the Madrid Central low-emission zone
 - a next-day NO₂ forecast
 - a plain-English "ask the data" box with guardrails on the language model
@@ -29,14 +33,21 @@ Every station met the EU's current annual limits. Most are still above the NO₂
 applies from 2030, and almost none meet the WHO's health guidelines. The highest NO₂ was
 at Plaza Elíptica, 31.7 µg/m³ against a 2030 limit of 20.
 
+Across the 128 neighbourhoods, estimated NO₂ runs from 9.5 µg/m³ in El Pardo to 29.2 in
+Casco Histórico de Vallecas, rising about 0.8 µg/m³ for every kilometre towards the
+south-east. 40 of 128 neighbourhoods are estimated within the 2030 limit.
+
+![The neighbourhood map: each of Madrid's 128 neighbourhoods coloured by its estimated NO₂, with a card for the selected one](docs/neighbourhoods.png)
+
 ## How it works
 
 ```mermaid
 flowchart LR
     A[datos.madrid.es<br/>daily CSV files] -->|aire ingest| B[raw/<br/>exact copies + checksums]
+    W[Open-Meteo<br/>hourly ERA5 weather] -->|aire weather| B
     B --> C[bronze/<br/>tidy Parquet, nothing dropped]
-    C -->|dbt build| D[DuckDB warehouse<br/>staging → marts<br/>39 data tests]
-    D -->|aire analyze| E[reports/<br/>compliance, Madrid Central,<br/>forecast]
+    C -->|dbt build| D[DuckDB warehouse<br/>staging → marts<br/>46 data tests]
+    D -->|aire analyze| E[reports/<br/>compliance, neighbourhoods,<br/>deweathering, Madrid Central,<br/>forecast]
     D -->|aire publish| F[data/published/<br/>small Parquet marts]
     F --> G[Streamlit dashboard]
     F --> H[Ask the data<br/>LLM → guardrails → SQL]
@@ -45,10 +56,41 @@ flowchart LR
 | Layer | What it does | Why it's built this way |
 |---|---|---|
 | **Ingest** (`src/aire/parse.py`, `ingest.py`) | Checks headers, validation flags, dates and values. Turns the city's 31 day-columns into one row per day. Stores a SHA-256 fingerprint of every file. | Bad data is rejected at the door. Re-running is safe. If a closed year's file ever changes, the pipeline stops instead of quietly rewriting history. |
-| **Warehouse** (`warehouse/`) | dbt models on DuckDB: remove duplicates across files, keep only validated readings, build daily, monthly and annual tables and the compliance checks. | 39 data tests (uniqueness, links between tables, value ranges, freshness) run on every build. |
-| **Analysis** (`src/aire/analysis/`, `forecast.py`) | Compliance, the Madrid Central study with placebo tests, and a forecast backtest. | Every number in `reports/FINDINGS.md` is written by code, so the write-up can't drift from the results. |
+| **Weather** (`src/aire/weather.py`) | Hourly ERA5 weather (wind, rain, temperature, the height of the air layer over the city), landed exactly like the air-quality files. | One method for every source: checksums, immutable closed years, and a warehouse that still builds if the weather provider is down. |
+| **Warehouse** (`warehouse/`) | dbt models on DuckDB: remove duplicates across files, keep only validated readings, build daily, monthly and annual tables, the compliance checks and daily weather. | 46 data tests (uniqueness, links between tables, value ranges, freshness) run on every build. |
+| **Analysis** (`src/aire/analysis/`, `forecast.py`) | Compliance, neighbourhood estimates, deweathering, the Madrid Central study with placebo tests, and a forecast backtest. | Every number in `reports/FINDINGS.md` is written by code, so the write-up can't drift from the results. |
 | **Ask the data** (`src/aire/llm/`) | A language model turns a question into SQL. The SQL is checked before it runs, and the answer is checked after. | The model's output is treated as untrusted input, and its accuracy is measured, not assumed. |
-| **Dashboard** (`app/`) | The public site. It reads small published tables, so it deploys without the raw data. | The neighbourhood map is drawn from a local outline file, with no external map tiles that could fail to load. |
+| **Dashboard** (`app/`, `src/aire/webmap.py`) | The public site. It reads small published tables, so it deploys without the raw data. | The neighbourhood map is plain SVG and CSS drawn from a local outline file: no map tiles to fail, no JavaScript. |
+
+### Your neighbourhood: which way of filling the gaps?
+
+Twenty-three stations can't measure 128 neighbourhoods, so the map is a model, and the
+model had to earn its place. Four methods were scored by hiding each station in turn
+and predicting it from the others:
+
+| Method | Typical error (µg/m³) |
+|---|---|
+| **City-wide gradient** (a tilted plane), used for the map | **2.9** |
+| Gradient plus a Gaussian process | 3.1 |
+| Gaussian process (kriging) | 3.3 |
+| Inverse-distance weighting | 3.4 |
+| Network average | 3.7 |
+
+Kriging, the textbook answer, lost: with this few stations there's no local pattern to
+find beyond the south-east gradient, and a more flexible model only fits noise. Roadside
+stations are adjusted first, so the map describes a typical street away from main roads.
+Each neighbourhood gets a 90% range, and the same ranges caught 87% of the hidden
+stations.
+
+### Weather or progress? Deweathering
+
+On a still winter day NO₂ piles up under a low lid of cold air; wind and rain clear it. So
+a cleaner year can just be a windier one. Following the method air-quality agencies use
+(Grange & Carslaw, 2019), gradient-boosted trees learn daily NO₂ from weather, calendar and
+date. Then each day is predicted again 200 times with the weather of random other days.
+The average is what NO₂ would have been under typical weather. Tested on synthetic data
+where the answer is known: a year made 50% windier is not mistaken for cleaner air, and a
+real improvement survives. SHAP values say which weather mattered, in µg/m³.
 
 ### Did Madrid Central cut pollution? The method
 
@@ -66,6 +108,7 @@ started" proves nothing. The study:
    - a fake start date a year early, which should show nothing
    - a re-run without nearby stations, in case traffic was pushed to the edges
    - a difference-in-differences estimate as a cross-check
+   - the same study on weather-normalised NO₂
 
 ### Tomorrow's NO₂
 
@@ -94,6 +137,9 @@ free guesses: "tomorrow equals today" and "same weekday last week".
 ## Roadmap
 
 - [x] Ingestion, warehouse, data tests, compliance analysis, dashboard, "ask the data"
+- [x] Neighbourhood estimates, with the method chosen by validation
+- [x] Weather pipeline and deweathering (built and tested)
+- [ ] Publish the deweathering results once the weather download has run
 - [ ] Load the 2015–2024 history, then publish the Madrid Central and forecast results
       (both are built and unit-tested and only need the data)
 - [ ] Score the "ask the data" layer on the full evaluation set
@@ -109,7 +155,11 @@ free guesses: "tomorrow equals today" and "same weekday last week".
 - **Daily data only.** The hourly NO₂ limit and ozone's 8-hour target are out of scope.
 - **One station inside the zone.** The Madrid Central result describes the centre of the
   zone, not the whole city.
-- **No weather data in the forecast.** It's a floor on what a forecast can do.
+- **The neighbourhood map is an estimate from 23 points.** It shows the city-wide
+  gradient, not differences between streets, and its ranges are wide (about ±6 µg/m³).
+- **The weather grid is 25 km.** It describes the city's weather, not a street's.
+- **No weather in the forecast yet,** though the warehouse now has it. It's a floor on
+  what a forecast can do.
 - **The forecast is a backtest, not a live service.** Going live would mean connecting the
   city's real-time feed.
 
@@ -124,9 +174,9 @@ make setup                     # pip install -e ".[dev]"
 
 # Download the yearly files from
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
-make all                       # ingest → dbt build → analyse → publish
+make all                       # ingest → weather → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 65 tests, including an end-to-end run on real data
+make test                      # 81 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:
@@ -159,6 +209,8 @@ docs/decisions.md         design decisions and trade-offs
 
 - **Air-quality data:** [Ayuntamiento de Madrid open-data portal](https://datos.madrid.es),
   "Calidad del aire. Datos diarios desde 2001", CC BY 4.0.
+- **Weather:** generated using Copernicus Climate Change Service information (ERA5
+  reanalysis), via the [Open-Meteo](https://open-meteo.com) archive API, CC BY 4.0.
 - **Neighbourhood outlines:** Code for America,
   [click_that_hood](https://github.com/codeforgermany/click_that_hood).
 - **Code:** MIT.
