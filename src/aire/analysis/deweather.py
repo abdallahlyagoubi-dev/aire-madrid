@@ -50,6 +50,8 @@ MIN_DAYS = 365
 MIN_DAYS_PER_MONTH = 20  # a month counts in comparisons only with this many days
 N_FOLDS = 5
 SEED = 42
+N_RERUNS = 9  # extra fits with other seeds, to show how stable the weather-free change is
+SHORT_RECORD_DAYS = 3 * 365  # below this, the trend term can't separate change from an odd year
 CITY = "city"
 
 WEATHER = [
@@ -136,8 +138,8 @@ def cross_validate(x: pd.DataFrame, y: pd.Series, features: list[str]) -> dict:
     return {"r2": float(r2_score(y, pred)), "mae": float(mean_absolute_error(y, pred))}
 
 
-def fit(x: pd.DataFrame, y: pd.Series) -> lgb.LGBMRegressor:
-    return lgb.LGBMRegressor(**LGBM_PARAMS).fit(x[FEATURES], y)
+def fit(x: pd.DataFrame, y: pd.Series, seed: int = SEED) -> lgb.LGBMRegressor:
+    return lgb.LGBMRegressor(**{**LGBM_PARAMS, "random_state": seed}).fit(x[FEATURES], y)
 
 
 def draw_typical_days(weather: pd.DataFrame, n: int = N_SAMPLES, seed: int = SEED) -> pd.DataFrame:
@@ -229,12 +231,12 @@ def compare_years(month_table: pd.DataFrame) -> dict | None:
 
 # --- Run ----------------------------------------------------------------------------------
 def deweather_series(y: pd.Series, weather: pd.DataFrame, typical: pd.DataFrame,
-                     *, score: bool = True) -> dict:
+                     *, score: bool = True, seed: int = SEED) -> dict:
     x = weather.join(y.rename("y"), how="inner").dropna()
     if len(x) < MIN_DAYS:
         raise ValueError(f"only {len(x)} days with both NO2 and weather (need {MIN_DAYS})")
     target = x.pop("y")
-    model = fit(x, target)
+    model = fit(x, target, seed=seed)
     out = {"model": model, "x": x, "observed": target,
            "normalised": normalise(model, x.index, typical)}
     if score:
@@ -256,8 +258,21 @@ def run(con, out_dir: Path | None = None) -> dict:
     names = dict(con.execute("select cast(station_code as varchar), station_name from dim_station")
                  .fetchall())
 
-    city = deweather_series(targets.pop(CITY), weather, typical)
+    city_y = targets.pop(CITY)
+    city = deweather_series(city_y, weather, typical)
     city_month = monthly(city["observed"], city["normalised"])
+    comparison = compare_years(city_month)
+    if comparison:
+        # How much does the weather-free change move if the model and the typical days are
+        # drawn again? A wide range means the data can't pin it down.
+        changes = [comparison["normalised_change_pct"]]
+        for k in range(1, N_RERUNS + 1):
+            rerun = deweather_series(city_y, weather, draw_typical_days(weather, seed=SEED + k),
+                                     score=False, seed=SEED + k)
+            changes.append(compare_years(monthly(rerun["observed"], rerun["normalised"]))
+                           ["normalised_change_pct"])
+        comparison["normalised_change_range"] = [min(changes), max(changes)]
+        comparison["n_runs"] = len(changes)
 
     stations, station_rows = [], []
     for code, y in targets.items():
@@ -285,9 +300,15 @@ def run(con, out_dir: Path | None = None) -> dict:
         "weather_source": "ERA5 reanalysis (Copernicus), via the Open-Meteo archive API",
         "period": [f"{city['x'].index.min():%Y-%m-%d}", f"{city['x'].index.max():%Y-%m-%d}"],
         "n_typical_days": N_SAMPLES,
+        # "Typical weather" is drawn from every day with complete weather, not just the
+        # years with air data: a longer record is a better picture of what's typical.
+        "weather_pool": {"first": f"{weather.index.min():%Y-%m-%d}",
+                         "last": f"{weather.index.max():%Y-%m-%d}", "n_days": len(weather),
+                         "n_calendar_days": (weather.index.max() - weather.index.min()).days + 1},
         "city": {
             "metrics": city["metrics"],
-            "comparison": compare_years(city_month),
+            "comparison": comparison,
+            "short_record": city["metrics"]["n_days"] < SHORT_RECORD_DAYS,
             "drivers": drivers(city["model"], city["x"]).round(2).to_dict(orient="records"),
             "wind_curve": effect_curve(city["model"], city["x"], "Wind speed", "wind_speed_mean_ms"),
             "mixing_curve": effect_curve(city["model"], city["x"], "Mixing height",

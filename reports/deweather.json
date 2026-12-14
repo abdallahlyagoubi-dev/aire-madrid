@@ -1,0 +1,4352 @@
+{
+ "pollutant": "NO2",
+ "weather_source": "ERA5 reanalysis (Copernicus), via the Open-Meteo archive API",
+ "period": [
+  "2025-01-01",
+  "2026-10-31"
+ ],
+ "n_typical_days": 200,
+ "weather_pool": {
+  "first": "2015-01-02",
+  "last": "2026-12-08",
+  "n_days": 4177,
+  "n_calendar_days": 4359
+ },
+ "city": {
+  "metrics": {
+   "n_days": 668,
+   "r2": 0.82,
+   "mae": 3.36,
+   "r2_without_weather": 0.055,
+   "weather_share": 0.765
+  },
+  "comparison": {
+   "from_year": 2025,
+   "to_year": 2026,
+   "months": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "observed_from": 21.3,
+   "observed_to": 20.0,
+   "normalised_from": 22.0,
+   "normalised_to": 21.4,
+   "observed_change_pct": -5.9,
+   "normalised_change_pct": -2.5,
+   "weather_contribution_pts": -3.4,
+   "normalised_change_range": [
+    -2.5,
+    -2.0
+   ],
+   "n_runs": 10
+  },
+  "short_record": true,
+  "drivers": [
+   {
+    "driver": "Mixing height",
+    "ugm3": 5.47,
+    "kind": "weather"
+   },
+   {
+    "driver": "Weekday and holidays",
+    "ugm3": 1.69,
+    "kind": "calendar"
+   },
+   {
+    "driver": "Temperature",
+    "ugm3": 1.49,
+    "kind": "weather"
+   },
+   {
+    "driver": "Wind speed",
+    "ugm3": 1.27,
+    "kind": "weather"
+   },
+   {
+    "driver": "Season",
+    "ugm3": 0.86,
+    "kind": "calendar"
+   },
+   {
+    "driver": "Humidity, rain and cloud",
+    "ugm3": 0.65,
+    "kind": "weather"
+   },
+   {
+    "driver": "Wind direction",
+    "ugm3": 0.6,
+    "kind": "weather"
+   },
+   {
+    "driver": "Sunshine",
+    "ugm3": 0.49,
+    "kind": "weather"
+   },
+   {
+    "driver": "Long-term trend",
+    "ugm3": 0.46,
+    "kind": "trend"
+   },
+   {
+    "driver": "Air pressure",
+    "ugm3": 0.39,
+    "kind": "weather"
+   }
+  ],
+  "wind_curve": [
+   {
+    "x": 1.2,
+    "effect": 2.87,
+    "lo": 2.39,
+    "hi": 3.58
+   },
+   {
+    "x": 1.4,
+    "effect": 1.47,
+    "lo": 0.76,
+    "hi": 2.11
+   },
+   {
+    "x": 1.53,
+    "effect": 0.99,
+    "lo": 0.29,
+    "hi": 1.78
+   },
+   {
+    "x": 1.66,
+    "effect": 0.75,
+    "lo": 0.21,
+    "hi": 1.46
+   },
+   {
+    "x": 1.82,
+    "effect": 0.54,
+    "lo": -0.08,
+    "hi": 1.15
+   },
+   {
+    "x": 1.97,
+    "effect": -0.19,
+    "lo": -0.79,
+    "hi": 0.36
+   },
+   {
+    "x": 2.16,
+    "effect": -0.43,
+    "lo": -1.19,
+    "hi": 0.14
+   },
+   {
+    "x": 2.39,
+    "effect": -0.7,
+    "lo": -1.29,
+    "hi": -0.26
+   },
+   {
+    "x": 2.6,
+    "effect": -0.89,
+    "lo": -1.4,
+    "hi": -0.29
+   },
+   {
+    "x": 2.92,
+    "effect": -1.11,
+    "lo": -1.61,
+    "hi": -0.71
+   },
+   {
+    "x": 3.43,
+    "effect": -1.39,
+    "lo": -1.87,
+    "hi": -0.88
+   },
+   {
+    "x": 4.38,
+    "effect": -2.02,
+    "lo": -2.32,
+    "hi": -1.63
+   }
+  ],
+  "mixing_curve": [
+   {
+    "x": 179.0,
+    "effect": 15.0,
+    "lo": 13.28,
+    "hi": 16.62
+   },
+   {
+    "x": 275.5,
+    "effect": 8.49,
+    "lo": 7.04,
+    "hi": 10.44
+   },
+   {
+    "x": 374.0,
+    "effect": 4.9,
+    "lo": 2.2,
+    "hi": 7.39
+   },
+   {
+    "x": 465.5,
+    "effect": 1.96,
+    "lo": 0.55,
+    "hi": 4.16
+   },
+   {
+    "x": 557.0,
+    "effect": -0.15,
+    "lo": -2.84,
+    "hi": 1.92
+   },
+   {
+    "x": 640.0,
+    "effect": -1.52,
+    "lo": -3.7,
+    "hi": 0.19
+   },
+   {
+    "x": 706.5,
+    "effect": -2.57,
+    "lo": -4.77,
+    "hi": -0.31
+   },
+   {
+    "x": 784.0,
+    "effect": -2.29,
+    "lo": -3.96,
+    "hi": -0.74
+   },
+   {
+    "x": 858.0,
+    "effect": -4.76,
+    "lo": -6.68,
+    "hi": -2.54
+   },
+   {
+    "x": 922.5,
+    "effect": -4.97,
+    "lo": -6.81,
+    "hi": -2.99
+   },
+   {
+    "x": 1025.0,
+    "effect": -6.53,
+    "lo": -7.7,
+    "hi": -5.97
+   },
+   {
+    "x": 1144.0,
+    "effect": -7.04,
+    "lo": -8.35,
+    "hi": -6.63
+   }
+  ],
+  "monthly": [
+   {
+    "month": "2025-01",
+    "observed": 31.62,
+    "normalised": 24.14,
+    "n_days": 31
+   },
+   {
+    "month": "2025-02",
+    "observed": 35.74,
+    "normalised": 23.29,
+    "n_days": 28
+   },
+   {
+    "month": "2025-03",
+    "observed": 20.52,
+    "normalised": 21.95,
+    "n_days": 31
+   },
+   {
+    "month": "2025-04",
+    "observed": 17.0,
+    "normalised": 21.33,
+    "n_days": 29
+   },
+   {
+    "month": "2025-05",
+    "observed": 14.93,
+    "normalised": 21.27,
+    "n_days": 31
+   },
+   {
+    "month": "2025-06",
+    "observed": 18.56,
+    "normalised": 21.51,
+    "n_days": 30
+   },
+   {
+    "month": "2025-07",
+    "observed": 14.01,
+    "normalised": 21.58,
+    "n_days": 31
+   },
+   {
+    "month": "2025-08",
+    "observed": 16.46,
+    "normalised": 21.6,
+    "n_days": 31
+   },
+   {
+    "month": "2025-09",
+    "observed": 19.11,
+    "normalised": 21.63,
+    "n_days": 30
+   },
+   {
+    "month": "2025-10",
+    "observed": 24.9,
+    "normalised": 21.67,
+    "n_days": 31
+   },
+   {
+    "month": "2025-11",
+    "observed": 28.45,
+    "normalised": 21.66,
+    "n_days": 30
+   },
+   {
+    "month": "2025-12",
+    "observed": 29.48,
+    "normalised": 21.55,
+    "n_days": 31
+   },
+   {
+    "month": "2026-01",
+    "observed": 24.67,
+    "normalised": 21.56,
+    "n_days": 31
+   },
+   {
+    "month": "2026-02",
+    "observed": 22.44,
+    "normalised": 21.56,
+    "n_days": 28
+   },
+   {
+    "month": "2026-03",
+    "observed": 19.81,
+    "normalised": 21.54,
+    "n_days": 31
+   },
+   {
+    "month": "2026-04",
+    "observed": 17.87,
+    "normalised": 21.55,
+    "n_days": 30
+   },
+   {
+    "month": "2026-05",
+    "observed": 16.41,
+    "normalised": 21.56,
+    "n_days": 31
+   },
+   {
+    "month": "2026-06",
+    "observed": 13.55,
+    "normalised": 21.51,
+    "n_days": 30
+   },
+   {
+    "month": "2026-07",
+    "observed": 17.79,
+    "normalised": 21.37,
+    "n_days": 31
+   },
+   {
+    "month": "2026-08",
+    "observed": 14.39,
+    "normalised": 21.21,
+    "n_days": 31
+   },
+   {
+    "month": "2026-09",
+    "observed": 25.7,
+    "normalised": 21.28,
+    "n_days": 30
+   },
+   {
+    "month": "2026-10",
+    "observed": 27.59,
+    "normalised": 21.31,
+    "n_days": 31
+   }
+  ],
+  "daily": [
+   {
+    "day": "2025-01-01",
+    "observed": 35.65,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-02",
+    "observed": 47.09,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-03",
+    "observed": 47.27,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-04",
+    "observed": 40.61,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-05",
+    "observed": 25.43,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-06",
+    "observed": 11.83,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-07",
+    "observed": 20.13,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-08",
+    "observed": 22.91,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-09",
+    "observed": 15.52,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-10",
+    "observed": 21.7,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-11",
+    "observed": 22.35,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-12",
+    "observed": 25.22,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-13",
+    "observed": 51.65,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-14",
+    "observed": 50.09,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-15",
+    "observed": 69.61,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-16",
+    "observed": 47.52,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-17",
+    "observed": 23.0,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-18",
+    "observed": 40.0,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-19",
+    "observed": 39.17,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-20",
+    "observed": 48.09,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-21",
+    "observed": 38.22,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-22",
+    "observed": 26.87,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-23",
+    "observed": 42.61,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-24",
+    "observed": 31.78,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-25",
+    "observed": 14.48,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-26",
+    "observed": 16.22,
+    "normalised": 24.11
+   },
+   {
+    "day": "2025-01-27",
+    "observed": 8.68,
+    "normalised": 24.2
+   },
+   {
+    "day": "2025-01-28",
+    "observed": 12.09,
+    "normalised": 24.2
+   },
+   {
+    "day": "2025-01-29",
+    "observed": 26.7,
+    "normalised": 24.2
+   },
+   {
+    "day": "2025-01-30",
+    "observed": 16.83,
+    "normalised": 24.48
+   },
+   {
+    "day": "2025-01-31",
+    "observed": 40.91,
+    "normalised": 24.48
+   },
+   {
+    "day": "2025-02-01",
+    "observed": 45.3,
+    "normalised": 24.48
+   },
+   {
+    "day": "2025-02-02",
+    "observed": 34.17,
+    "normalised": 23.98
+   },
+   {
+    "day": "2025-02-03",
+    "observed": 30.52,
+    "normalised": 23.98
+   },
+   {
+    "day": "2025-02-04",
+    "observed": 45.04,
+    "normalised": 23.98
+   },
+   {
+    "day": "2025-02-05",
+    "observed": 46.91,
+    "normalised": 24.01
+   },
+   {
+    "day": "2025-02-06",
+    "observed": 46.96,
+    "normalised": 24.01
+   },
+   {
+    "day": "2025-02-07",
+    "observed": 42.22,
+    "normalised": 24.01
+   },
+   {
+    "day": "2025-02-08",
+    "observed": 24.39,
+    "normalised": 23.12
+   },
+   {
+    "day": "2025-02-09",
+    "observed": 42.61,
+    "normalised": 23.12
+   },
+   {
+    "day": "2025-02-10",
+    "observed": 41.65,
+    "normalised": 23.12
+   },
+   {
+    "day": "2025-02-11",
+    "observed": 32.91,
+    "normalised": 22.85
+   },
+   {
+    "day": "2025-02-12",
+    "observed": 20.7,
+    "normalised": 22.85
+   },
+   {
+    "day": "2025-02-13",
+    "observed": 40.22,
+    "normalised": 22.85
+   },
+   {
+    "day": "2025-02-14",
+    "observed": 47.74,
+    "normalised": 22.97
+   },
+   {
+    "day": "2025-02-15",
+    "observed": 39.74,
+    "normalised": 22.97
+   },
+   {
+    "day": "2025-02-16",
+    "observed": 21.65,
+    "normalised": 22.97
+   },
+   {
+    "day": "2025-02-17",
+    "observed": 39.48,
+    "normalised": 23.09
+   },
+   {
+    "day": "2025-02-18",
+    "observed": 39.87,
+    "normalised": 23.09
+   },
+   {
+    "day": "2025-02-19",
+    "observed": 37.91,
+    "normalised": 23.09
+   },
+   {
+    "day": "2025-02-20",
+    "observed": 42.18,
+    "normalised": 23.11
+   },
+   {
+    "day": "2025-02-21",
+    "observed": 36.65,
+    "normalised": 23.11
+   },
+   {
+    "day": "2025-02-22",
+    "observed": 15.86,
+    "normalised": 23.11
+   },
+   {
+    "day": "2025-02-23",
+    "observed": 26.83,
+    "normalised": 23.01
+   },
+   {
+    "day": "2025-02-24",
+    "observed": 33.65,
+    "normalised": 23.01
+   },
+   {
+    "day": "2025-02-25",
+    "observed": 18.48,
+    "normalised": 23.01
+   },
+   {
+    "day": "2025-02-26",
+    "observed": 35.83,
+    "normalised": 23.05
+   },
+   {
+    "day": "2025-02-27",
+    "observed": 46.96,
+    "normalised": 23.05
+   },
+   {
+    "day": "2025-02-28",
+    "observed": 24.3,
+    "normalised": 23.05
+   },
+   {
+    "day": "2025-03-01",
+    "observed": 13.59,
+    "normalised": 22.59
+   },
+   {
+    "day": "2025-03-02",
+    "observed": 13.04,
+    "normalised": 22.59
+   },
+   {
+    "day": "2025-03-03",
+    "observed": 23.7,
+    "normalised": 22.59
+   },
+   {
+    "day": "2025-03-04",
+    "observed": 24.81,
+    "normalised": 22.68
+   },
+   {
+    "day": "2025-03-05",
+    "observed": 27.09,
+    "normalised": 22.68
+   },
+   {
+    "day": "2025-03-06",
+    "observed": 29.0,
+    "normalised": 22.68
+   },
+   {
+    "day": "2025-03-07",
+    "observed": 28.3,
+    "normalised": 22.48
+   },
+   {
+    "day": "2025-03-08",
+    "observed": 13.48,
+    "normalised": 22.48
+   },
+   {
+    "day": "2025-03-09",
+    "observed": 14.22,
+    "normalised": 22.48
+   },
+   {
+    "day": "2025-03-10",
+    "observed": 20.17,
+    "normalised": 22.34
+   },
+   {
+    "day": "2025-03-11",
+    "observed": 26.48,
+    "normalised": 22.34
+   },
+   {
+    "day": "2025-03-12",
+    "observed": 23.9,
+    "normalised": 22.34
+   },
+   {
+    "day": "2025-03-13",
+    "observed": 23.61,
+    "normalised": 21.83
+   },
+   {
+    "day": "2025-03-14",
+    "observed": 13.04,
+    "normalised": 21.83
+   },
+   {
+    "day": "2025-03-15",
+    "observed": 24.35,
+    "normalised": 21.83
+   },
+   {
+    "day": "2025-03-16",
+    "observed": 14.91,
+    "normalised": 21.63
+   },
+   {
+    "day": "2025-03-17",
+    "observed": 25.78,
+    "normalised": 21.63
+   },
+   {
+    "day": "2025-03-18",
+    "observed": 23.09,
+    "normalised": 21.63
+   },
+   {
+    "day": "2025-03-19",
+    "observed": 15.59,
+    "normalised": 21.56
+   },
+   {
+    "day": "2025-03-20",
+    "observed": 18.78,
+    "normalised": 21.56
+   },
+   {
+    "day": "2025-03-21",
+    "observed": 14.17,
+    "normalised": 21.56
+   },
+   {
+    "day": "2025-03-22",
+    "observed": 8.91,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-03-23",
+    "observed": 12.83,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-03-24",
+    "observed": 24.43,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-03-25",
+    "observed": 20.48,
+    "normalised": 21.51
+   },
+   {
+    "day": "2025-03-26",
+    "observed": 21.83,
+    "normalised": 21.51
+   },
+   {
+    "day": "2025-03-27",
+    "observed": 21.22,
+    "normalised": 21.51
+   },
+   {
+    "day": "2025-03-28",
+    "observed": 23.33,
+    "normalised": 21.5
+   },
+   {
+    "day": "2025-03-29",
+    "observed": 22.26,
+    "normalised": 21.5
+   },
+   {
+    "day": "2025-03-30",
+    "observed": 16.96,
+    "normalised": 21.5
+   },
+   {
+    "day": "2025-03-31",
+    "observed": 32.78,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-01",
+    "observed": 31.86,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-02",
+    "observed": 19.55,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-03",
+    "observed": 22.0,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-04",
+    "observed": 19.43,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-05",
+    "observed": 13.52,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-06",
+    "observed": 22.3,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-07",
+    "observed": 26.82,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-08",
+    "observed": 28.14,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-09",
+    "observed": 29.0,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-10",
+    "observed": 22.32,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-11",
+    "observed": 17.65,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-04-12",
+    "observed": 17.91,
+    "normalised": 21.33
+   },
+   {
+    "day": "2025-04-13",
+    "observed": 15.83,
+    "normalised": 21.33
+   },
+   {
+    "day": "2025-04-14",
+    "observed": 16.78,
+    "normalised": 21.33
+   },
+   {
+    "day": "2025-04-15",
+    "observed": 9.48,
+    "normalised": 21.26
+   },
+   {
+    "day": "2025-04-16",
+    "observed": 8.36,
+    "normalised": 21.26
+   },
+   {
+    "day": "2025-04-17",
+    "observed": 6.7,
+    "normalised": 21.26
+   },
+   {
+    "day": "2025-04-18",
+    "observed": 8.74,
+    "normalised": 21.26
+   },
+   {
+    "day": "2025-04-19",
+    "observed": 4.3,
+    "normalised": 21.26
+   },
+   {
+    "day": "2025-04-20",
+    "observed": 6.35,
+    "normalised": 21.26
+   },
+   {
+    "day": "2025-04-21",
+    "observed": 14.09,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-04-22",
+    "observed": 16.73,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-04-23",
+    "observed": 23.48,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-04-24",
+    "observed": 28.18,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-04-25",
+    "observed": 23.52,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-04-26",
+    "observed": 8.48,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-04-27",
+    "observed": 8.43,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-04-29",
+    "observed": 10.57,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-04-30",
+    "observed": 12.48,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-05-01",
+    "observed": 10.39,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-05-02",
+    "observed": 10.96,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-05-03",
+    "observed": 11.57,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-05-04",
+    "observed": 7.13,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-05-05",
+    "observed": 17.91,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-05-06",
+    "observed": 13.78,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-05-07",
+    "observed": 13.04,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-05-08",
+    "observed": 19.39,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-05-09",
+    "observed": 15.43,
+    "normalised": 21.23
+   },
+   {
+    "day": "2025-05-10",
+    "observed": 15.35,
+    "normalised": 21.26
+   },
+   {
+    "day": "2025-05-11",
+    "observed": 7.26,
+    "normalised": 21.26
+   },
+   {
+    "day": "2025-05-12",
+    "observed": 17.3,
+    "normalised": 21.26
+   },
+   {
+    "day": "2025-05-13",
+    "observed": 15.65,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-14",
+    "observed": 20.35,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-15",
+    "observed": 11.7,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-16",
+    "observed": 17.04,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-17",
+    "observed": 15.96,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-18",
+    "observed": 15.39,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-19",
+    "observed": 9.83,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-20",
+    "observed": 15.43,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-21",
+    "observed": 15.87,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-22",
+    "observed": 10.23,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-23",
+    "observed": 9.32,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-24",
+    "observed": 10.87,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-25",
+    "observed": 16.26,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-26",
+    "observed": 16.96,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-27",
+    "observed": 16.43,
+    "normalised": 21.27
+   },
+   {
+    "day": "2025-05-28",
+    "observed": 23.52,
+    "normalised": 21.38
+   },
+   {
+    "day": "2025-05-29",
+    "observed": 22.78,
+    "normalised": 21.38
+   },
+   {
+    "day": "2025-05-30",
+    "observed": 26.39,
+    "normalised": 21.38
+   },
+   {
+    "day": "2025-05-31",
+    "observed": 13.48,
+    "normalised": 21.38
+   },
+   {
+    "day": "2025-06-01",
+    "observed": 12.43,
+    "normalised": 21.38
+   },
+   {
+    "day": "2025-06-02",
+    "observed": 15.87,
+    "normalised": 21.38
+   },
+   {
+    "day": "2025-06-03",
+    "observed": 12.13,
+    "normalised": 21.41
+   },
+   {
+    "day": "2025-06-04",
+    "observed": 13.27,
+    "normalised": 21.41
+   },
+   {
+    "day": "2025-06-05",
+    "observed": 15.86,
+    "normalised": 21.41
+   },
+   {
+    "day": "2025-06-06",
+    "observed": 19.48,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-06-07",
+    "observed": 16.13,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-06-08",
+    "observed": 15.35,
+    "normalised": 21.44
+   },
+   {
+    "day": "2025-06-09",
+    "observed": 19.74,
+    "normalised": 21.45
+   },
+   {
+    "day": "2025-06-10",
+    "observed": 21.35,
+    "normalised": 21.45
+   },
+   {
+    "day": "2025-06-11",
+    "observed": 17.74,
+    "normalised": 21.45
+   },
+   {
+    "day": "2025-06-12",
+    "observed": 20.04,
+    "normalised": 21.54
+   },
+   {
+    "day": "2025-06-13",
+    "observed": 24.91,
+    "normalised": 21.54
+   },
+   {
+    "day": "2025-06-14",
+    "observed": 22.26,
+    "normalised": 21.54
+   },
+   {
+    "day": "2025-06-15",
+    "observed": 15.35,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-06-16",
+    "observed": 14.48,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-06-17",
+    "observed": 29.65,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-06-18",
+    "observed": 25.18,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-06-19",
+    "observed": 24.7,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-06-20",
+    "observed": 17.17,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-06-21",
+    "observed": 15.22,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-06-22",
+    "observed": 11.87,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-06-23",
+    "observed": 16.95,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-06-24",
+    "observed": 17.36,
+    "normalised": 21.57
+   },
+   {
+    "day": "2025-06-25",
+    "observed": 14.26,
+    "normalised": 21.57
+   },
+   {
+    "day": "2025-06-26",
+    "observed": 21.77,
+    "normalised": 21.57
+   },
+   {
+    "day": "2025-06-27",
+    "observed": 29.77,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-06-28",
+    "observed": 25.57,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-06-29",
+    "observed": 14.57,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-06-30",
+    "observed": 16.3,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-01",
+    "observed": 19.61,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-02",
+    "observed": 17.74,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-03",
+    "observed": 14.95,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-04",
+    "observed": 18.77,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-05",
+    "observed": 12.43,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-06",
+    "observed": 13.35,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-07",
+    "observed": 11.7,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-08",
+    "observed": 11.52,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-09",
+    "observed": 13.57,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-10",
+    "observed": 18.57,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-11",
+    "observed": 11.22,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-12",
+    "observed": 6.65,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-13",
+    "observed": 8.96,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-14",
+    "observed": 21.32,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-15",
+    "observed": 20.74,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-16",
+    "observed": 17.09,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-17",
+    "observed": 28.17,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-18",
+    "observed": 17.0,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-19",
+    "observed": 6.87,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-20",
+    "observed": 5.13,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-21",
+    "observed": 13.74,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-22",
+    "observed": 19.96,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-23",
+    "observed": 25.91,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-24",
+    "observed": 6.7,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-25",
+    "observed": 6.61,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-26",
+    "observed": 7.61,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-27",
+    "observed": 9.74,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-28",
+    "observed": 10.96,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-29",
+    "observed": 7.65,
+    "normalised": 21.58
+   },
+   {
+    "day": "2025-07-30",
+    "observed": 13.78,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-07-31",
+    "observed": 16.35,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-01",
+    "observed": 14.48,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-02",
+    "observed": 16.35,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-03",
+    "observed": 9.09,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-04",
+    "observed": 18.13,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-05",
+    "observed": 25.13,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-06",
+    "observed": 15.52,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-07",
+    "observed": 32.65,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-08",
+    "observed": 23.22,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-09",
+    "observed": 19.96,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-10",
+    "observed": 11.0,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-11",
+    "observed": 16.96,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-12",
+    "observed": 16.87,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-13",
+    "observed": 17.95,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-14",
+    "observed": 19.26,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-15",
+    "observed": 16.83,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-16",
+    "observed": 23.22,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-17",
+    "observed": 14.78,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-18",
+    "observed": 22.39,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-19",
+    "observed": 16.57,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-20",
+    "observed": 11.39,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-21",
+    "observed": 12.09,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-22",
+    "observed": 10.22,
+    "normalised": 21.61
+   },
+   {
+    "day": "2025-08-23",
+    "observed": 14.17,
+    "normalised": 21.62
+   },
+   {
+    "day": "2025-08-24",
+    "observed": 23.96,
+    "normalised": 21.62
+   },
+   {
+    "day": "2025-08-25",
+    "observed": 26.48,
+    "normalised": 21.62
+   },
+   {
+    "day": "2025-08-26",
+    "observed": 16.05,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-27",
+    "observed": 14.64,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-28",
+    "observed": 7.17,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-29",
+    "observed": 6.57,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-30",
+    "observed": 7.65,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-08-31",
+    "observed": 9.61,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-09-01",
+    "observed": 7.3,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-09-02",
+    "observed": 16.3,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-09-03",
+    "observed": 22.23,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-09-04",
+    "observed": 14.41,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-09-05",
+    "observed": 10.77,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-09-06",
+    "observed": 11.0,
+    "normalised": 21.59
+   },
+   {
+    "day": "2025-09-07",
+    "observed": 9.87,
+    "normalised": 21.6
+   },
+   {
+    "day": "2025-09-08",
+    "observed": 17.65,
+    "normalised": 21.6
+   },
+   {
+    "day": "2025-09-09",
+    "observed": 12.41,
+    "normalised": 21.6
+   },
+   {
+    "day": "2025-09-10",
+    "observed": 13.55,
+    "normalised": 21.6
+   },
+   {
+    "day": "2025-09-11",
+    "observed": 12.43,
+    "normalised": 21.6
+   },
+   {
+    "day": "2025-09-12",
+    "observed": 18.52,
+    "normalised": 21.6
+   },
+   {
+    "day": "2025-09-13",
+    "observed": 20.48,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-14",
+    "observed": 22.96,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-15",
+    "observed": 34.78,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-16",
+    "observed": 31.09,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-17",
+    "observed": 34.32,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-18",
+    "observed": 39.32,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-19",
+    "observed": 29.04,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-20",
+    "observed": 18.7,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-21",
+    "observed": 8.26,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-22",
+    "observed": 10.87,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-23",
+    "observed": 11.48,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-24",
+    "observed": 17.96,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-25",
+    "observed": 23.0,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-26",
+    "observed": 29.0,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-27",
+    "observed": 31.83,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-09-28",
+    "observed": 18.7,
+    "normalised": 21.64
+   },
+   {
+    "day": "2025-09-29",
+    "observed": 8.7,
+    "normalised": 21.64
+   },
+   {
+    "day": "2025-09-30",
+    "observed": 16.3,
+    "normalised": 21.64
+   },
+   {
+    "day": "2025-10-01",
+    "observed": 33.17,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-10-02",
+    "observed": 32.0,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-10-03",
+    "observed": 36.22,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-10-04",
+    "observed": 34.83,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-10-05",
+    "observed": 10.48,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-10-06",
+    "observed": 25.96,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-10-07",
+    "observed": 39.0,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-08",
+    "observed": 33.91,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-09",
+    "observed": 13.36,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-10",
+    "observed": 12.0,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-10-11",
+    "observed": 10.39,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-10-12",
+    "observed": 12.74,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-10-13",
+    "observed": 21.13,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-14",
+    "observed": 33.91,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-15",
+    "observed": 35.5,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-16",
+    "observed": 29.05,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-17",
+    "observed": 31.83,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-18",
+    "observed": 32.96,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-19",
+    "observed": 28.43,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-20",
+    "observed": 11.26,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-21",
+    "observed": 13.0,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-22",
+    "observed": 10.09,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-23",
+    "observed": 9.74,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-24",
+    "observed": 13.7,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-10-25",
+    "observed": 9.26,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-10-26",
+    "observed": 9.83,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-10-27",
+    "observed": 39.91,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-10-28",
+    "observed": 48.18,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-10-29",
+    "observed": 37.13,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-10-30",
+    "observed": 24.5,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-10-31",
+    "observed": 38.3,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-11-01",
+    "observed": 16.26,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-11-02",
+    "observed": 12.83,
+    "normalised": 21.66
+   },
+   {
+    "day": "2025-11-03",
+    "observed": 36.83,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-11-04",
+    "observed": 42.78,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-11-05",
+    "observed": 29.18,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-11-06",
+    "observed": 13.26,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-11-07",
+    "observed": 18.22,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-11-08",
+    "observed": 15.39,
+    "normalised": 21.65
+   },
+   {
+    "day": "2025-11-09",
+    "observed": 31.87,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-11-10",
+    "observed": 33.87,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-11-11",
+    "observed": 39.17,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-11-12",
+    "observed": 34.74,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-11-13",
+    "observed": 36.18,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-11-14",
+    "observed": 16.52,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-11-15",
+    "observed": 14.91,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-11-16",
+    "observed": 12.74,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-11-17",
+    "observed": 31.61,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-11-18",
+    "observed": 34.67,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-11-19",
+    "observed": 32.68,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-11-20",
+    "observed": 35.87,
+    "normalised": 21.68
+   },
+   {
+    "day": "2025-11-21",
+    "observed": 22.64,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-11-22",
+    "observed": 40.82,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-11-23",
+    "observed": 24.78,
+    "normalised": 21.67
+   },
+   {
+    "day": "2025-11-24",
+    "observed": 11.35,
+    "normalised": 21.64
+   },
+   {
+    "day": "2025-11-25",
+    "observed": 20.26,
+    "normalised": 21.64
+   },
+   {
+    "day": "2025-11-26",
+    "observed": 31.91,
+    "normalised": 21.64
+   },
+   {
+    "day": "2025-11-27",
+    "observed": 53.52,
+    "normalised": 21.64
+   },
+   {
+    "day": "2025-11-28",
+    "observed": 52.65,
+    "normalised": 21.64
+   },
+   {
+    "day": "2025-11-29",
+    "observed": 36.87,
+    "normalised": 21.64
+   },
+   {
+    "day": "2025-11-30",
+    "observed": 19.09,
+    "normalised": 21.56
+   },
+   {
+    "day": "2025-12-01",
+    "observed": 35.48,
+    "normalised": 21.56
+   },
+   {
+    "day": "2025-12-02",
+    "observed": 32.7,
+    "normalised": 21.56
+   },
+   {
+    "day": "2025-12-03",
+    "observed": 21.78,
+    "normalised": 21.54
+   },
+   {
+    "day": "2025-12-04",
+    "observed": 15.78,
+    "normalised": 21.54
+   },
+   {
+    "day": "2025-12-05",
+    "observed": 20.23,
+    "normalised": 21.54
+   },
+   {
+    "day": "2025-12-06",
+    "observed": 10.39,
+    "normalised": 21.52
+   },
+   {
+    "day": "2025-12-07",
+    "observed": 19.13,
+    "normalised": 21.52
+   },
+   {
+    "day": "2025-12-08",
+    "observed": 36.96,
+    "normalised": 21.52
+   },
+   {
+    "day": "2025-12-09",
+    "observed": 47.48,
+    "normalised": 21.54
+   },
+   {
+    "day": "2025-12-10",
+    "observed": 45.65,
+    "normalised": 21.54
+   },
+   {
+    "day": "2025-12-11",
+    "observed": 36.04,
+    "normalised": 21.54
+   },
+   {
+    "day": "2025-12-12",
+    "observed": 37.09,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-12-13",
+    "observed": 25.32,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-12-14",
+    "observed": 25.23,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-12-15",
+    "observed": 34.0,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-12-16",
+    "observed": 23.61,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-12-17",
+    "observed": 24.74,
+    "normalised": 21.55
+   },
+   {
+    "day": "2025-12-18",
+    "observed": 38.04,
+    "normalised": 21.57
+   },
+   {
+    "day": "2025-12-19",
+    "observed": 40.26,
+    "normalised": 21.57
+   },
+   {
+    "day": "2025-12-20",
+    "observed": 25.3,
+    "normalised": 21.57
+   },
+   {
+    "day": "2025-12-21",
+    "observed": 17.87,
+    "normalised": 21.53
+   },
+   {
+    "day": "2025-12-22",
+    "observed": 23.04,
+    "normalised": 21.53
+   },
+   {
+    "day": "2025-12-23",
+    "observed": 34.13,
+    "normalised": 21.53
+   },
+   {
+    "day": "2025-12-24",
+    "observed": 26.52,
+    "normalised": 21.53
+   },
+   {
+    "day": "2025-12-25",
+    "observed": 15.65,
+    "normalised": 21.53
+   },
+   {
+    "day": "2025-12-26",
+    "observed": 31.35,
+    "normalised": 21.53
+   },
+   {
+    "day": "2025-12-27",
+    "observed": 28.09,
+    "normalised": 21.56
+   },
+   {
+    "day": "2025-12-28",
+    "observed": 19.87,
+    "normalised": 21.56
+   },
+   {
+    "day": "2025-12-29",
+    "observed": 31.65,
+    "normalised": 21.56
+   },
+   {
+    "day": "2025-12-30",
+    "observed": 47.87,
+    "normalised": 21.56
+   },
+   {
+    "day": "2025-12-31",
+    "observed": 42.52,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-01",
+    "observed": 32.86,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-02",
+    "observed": 32.13,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-01-03",
+    "observed": 26.17,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-01-04",
+    "observed": 19.61,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-01-05",
+    "observed": 14.74,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-06",
+    "observed": 19.61,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-07",
+    "observed": 39.26,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-08",
+    "observed": 23.22,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-01-09",
+    "observed": 10.39,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-01-10",
+    "observed": 18.61,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-01-11",
+    "observed": 43.0,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-12",
+    "observed": 43.96,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-13",
+    "observed": 40.17,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-14",
+    "observed": 31.52,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-01-15",
+    "observed": 35.65,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-01-16",
+    "observed": 24.74,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-01-17",
+    "observed": 23.26,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-01-18",
+    "observed": 20.83,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-01-19",
+    "observed": 34.59,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-01-20",
+    "observed": 44.32,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-21",
+    "observed": 35.22,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-22",
+    "observed": 14.39,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-01-23",
+    "observed": 19.3,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-01-24",
+    "observed": 10.7,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-01-25",
+    "observed": 7.65,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-01-26",
+    "observed": 23.04,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-01-27",
+    "observed": 15.23,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-01-28",
+    "observed": 16.59,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-01-29",
+    "observed": 20.82,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-01-30",
+    "observed": 13.57,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-01-31",
+    "observed": 9.48,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-01",
+    "observed": 23.13,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-02",
+    "observed": 15.7,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-03",
+    "observed": 17.78,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-04",
+    "observed": 16.39,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-05",
+    "observed": 13.86,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-06",
+    "observed": 14.55,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-07",
+    "observed": 19.17,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-08",
+    "observed": 9.0,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-09",
+    "observed": 16.91,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-10",
+    "observed": 11.3,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-11",
+    "observed": 11.0,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-12",
+    "observed": 12.04,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-13",
+    "observed": 12.83,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-14",
+    "observed": 14.87,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-15",
+    "observed": 15.35,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-16",
+    "observed": 14.3,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-17",
+    "observed": 14.78,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-18",
+    "observed": 12.78,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-02-19",
+    "observed": 12.78,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-02-20",
+    "observed": 47.7,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-02-21",
+    "observed": 38.87,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-02-22",
+    "observed": 38.96,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-02-23",
+    "observed": 50.18,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-02-24",
+    "observed": 44.48,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-02-25",
+    "observed": 39.57,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-02-26",
+    "observed": 38.43,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-02-27",
+    "observed": 34.09,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-02-28",
+    "observed": 17.57,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-01",
+    "observed": 16.39,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-02",
+    "observed": 16.45,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-03",
+    "observed": 15.32,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-04",
+    "observed": 17.48,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-05",
+    "observed": 18.14,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-06",
+    "observed": 14.7,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-07",
+    "observed": 15.17,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-08",
+    "observed": 15.73,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-09",
+    "observed": 24.87,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-10",
+    "observed": 22.82,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-11",
+    "observed": 37.57,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-12",
+    "observed": 28.39,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-13",
+    "observed": 30.09,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-14",
+    "observed": 7.57,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-03-15",
+    "observed": 8.87,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-16",
+    "observed": 31.09,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-17",
+    "observed": 34.52,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-18",
+    "observed": 35.77,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-19",
+    "observed": 19.57,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-20",
+    "observed": 21.35,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-21",
+    "observed": 19.78,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-22",
+    "observed": 24.87,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-23",
+    "observed": 16.13,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-24",
+    "observed": 26.86,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-25",
+    "observed": 31.36,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-26",
+    "observed": 11.36,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-27",
+    "observed": 12.43,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-03-28",
+    "observed": 9.65,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-03-29",
+    "observed": 5.65,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-03-30",
+    "observed": 14.83,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-03-31",
+    "observed": 9.48,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-04-01",
+    "observed": 7.26,
+    "normalised": 21.54
+   },
+   {
+    "day": "2026-04-02",
+    "observed": 10.91,
+    "normalised": 21.51
+   },
+   {
+    "day": "2026-04-03",
+    "observed": 12.17,
+    "normalised": 21.51
+   },
+   {
+    "day": "2026-04-04",
+    "observed": 16.48,
+    "normalised": 21.51
+   },
+   {
+    "day": "2026-04-05",
+    "observed": 25.0,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-04-06",
+    "observed": 19.35,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-04-07",
+    "observed": 19.09,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-04-08",
+    "observed": 16.35,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-09",
+    "observed": 25.3,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-10",
+    "observed": 21.48,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-11",
+    "observed": 22.91,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-12",
+    "observed": 7.74,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-13",
+    "observed": 12.48,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-14",
+    "observed": 15.57,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-04-15",
+    "observed": 24.17,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-04-16",
+    "observed": 25.09,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-04-17",
+    "observed": 28.87,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-04-18",
+    "observed": 24.65,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-04-19",
+    "observed": 12.74,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-04-20",
+    "observed": 24.96,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-04-21",
+    "observed": 28.52,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-04-22",
+    "observed": 17.78,
+    "normalised": 21.57
+   },
+   {
+    "day": "2026-04-23",
+    "observed": 18.87,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-24",
+    "observed": 16.26,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-25",
+    "observed": 11.52,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-26",
+    "observed": 9.0,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-27",
+    "observed": 18.22,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-28",
+    "observed": 14.39,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-29",
+    "observed": 13.48,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-04-30",
+    "observed": 15.45,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-01",
+    "observed": 13.96,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-02",
+    "observed": 10.43,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-03",
+    "observed": 12.17,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-04",
+    "observed": 12.3,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-05",
+    "observed": 10.87,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-06",
+    "observed": 17.91,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-07",
+    "observed": 21.0,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-08",
+    "observed": 23.26,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-09",
+    "observed": 12.35,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-10",
+    "observed": 8.09,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-11",
+    "observed": 14.74,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-12",
+    "observed": 20.87,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-13",
+    "observed": 12.04,
+    "normalised": 21.56
+   },
+   {
+    "day": "2026-05-14",
+    "observed": 10.87,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-15",
+    "observed": 6.87,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-16",
+    "observed": 11.09,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-17",
+    "observed": 12.09,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-18",
+    "observed": 17.82,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-19",
+    "observed": 16.59,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-20",
+    "observed": 26.0,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-21",
+    "observed": 25.14,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-22",
+    "observed": 22.7,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-23",
+    "observed": 15.39,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-24",
+    "observed": 10.65,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-25",
+    "observed": 13.27,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-26",
+    "observed": 19.78,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-27",
+    "observed": 25.57,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-28",
+    "observed": 23.57,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-29",
+    "observed": 28.26,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-30",
+    "observed": 21.04,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-05-31",
+    "observed": 12.0,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-06-01",
+    "observed": 15.18,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-06-02",
+    "observed": 12.68,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-06-03",
+    "observed": 12.48,
+    "normalised": 21.55
+   },
+   {
+    "day": "2026-06-04",
+    "observed": 10.39,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-06-05",
+    "observed": 9.78,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-06-06",
+    "observed": 13.91,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-06-07",
+    "observed": 19.0,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-06-08",
+    "observed": 12.65,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-06-09",
+    "observed": 11.17,
+    "normalised": 21.53
+   },
+   {
+    "day": "2026-06-10",
+    "observed": 10.83,
+    "normalised": 21.52
+   },
+   {
+    "day": "2026-06-11",
+    "observed": 12.13,
+    "normalised": 21.52
+   },
+   {
+    "day": "2026-06-12",
+    "observed": 11.26,
+    "normalised": 21.52
+   },
+   {
+    "day": "2026-06-13",
+    "observed": 9.52,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-14",
+    "observed": 10.3,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-15",
+    "observed": 16.43,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-16",
+    "observed": 15.04,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-17",
+    "observed": 17.52,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-18",
+    "observed": 15.3,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-19",
+    "observed": 15.43,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-20",
+    "observed": 9.35,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-21",
+    "observed": 7.74,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-22",
+    "observed": 13.96,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-23",
+    "observed": 17.52,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-24",
+    "observed": 15.83,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-25",
+    "observed": 10.39,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-26",
+    "observed": 14.0,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-27",
+    "observed": 17.3,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-28",
+    "observed": 16.04,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-29",
+    "observed": 14.1,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-06-30",
+    "observed": 19.19,
+    "normalised": 21.49
+   },
+   {
+    "day": "2026-07-01",
+    "observed": 11.96,
+    "normalised": 21.46
+   },
+   {
+    "day": "2026-07-02",
+    "observed": 8.17,
+    "normalised": 21.46
+   },
+   {
+    "day": "2026-07-03",
+    "observed": 16.87,
+    "normalised": 21.46
+   },
+   {
+    "day": "2026-07-04",
+    "observed": 11.0,
+    "normalised": 21.44
+   },
+   {
+    "day": "2026-07-05",
+    "observed": 11.65,
+    "normalised": 21.44
+   },
+   {
+    "day": "2026-07-06",
+    "observed": 21.17,
+    "normalised": 21.44
+   },
+   {
+    "day": "2026-07-07",
+    "observed": 27.09,
+    "normalised": 21.44
+   },
+   {
+    "day": "2026-07-08",
+    "observed": 23.09,
+    "normalised": 21.44
+   },
+   {
+    "day": "2026-07-09",
+    "observed": 28.68,
+    "normalised": 21.44
+   },
+   {
+    "day": "2026-07-10",
+    "observed": 14.22,
+    "normalised": 21.34
+   },
+   {
+    "day": "2026-07-11",
+    "observed": 11.87,
+    "normalised": 21.34
+   },
+   {
+    "day": "2026-07-12",
+    "observed": 6.39,
+    "normalised": 21.34
+   },
+   {
+    "day": "2026-07-13",
+    "observed": 11.48,
+    "normalised": 21.34
+   },
+   {
+    "day": "2026-07-14",
+    "observed": 19.22,
+    "normalised": 21.34
+   },
+   {
+    "day": "2026-07-15",
+    "observed": 18.3,
+    "normalised": 21.34
+   },
+   {
+    "day": "2026-07-16",
+    "observed": 16.57,
+    "normalised": 21.32
+   },
+   {
+    "day": "2026-07-17",
+    "observed": 14.48,
+    "normalised": 21.32
+   },
+   {
+    "day": "2026-07-18",
+    "observed": 17.17,
+    "normalised": 21.32
+   },
+   {
+    "day": "2026-07-19",
+    "observed": 15.17,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-20",
+    "observed": 25.04,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-21",
+    "observed": 25.83,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-22",
+    "observed": 30.27,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-23",
+    "observed": 22.09,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-24",
+    "observed": 16.26,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-25",
+    "observed": 8.17,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-26",
+    "observed": 6.82,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-27",
+    "observed": 15.09,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-28",
+    "observed": 29.3,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-29",
+    "observed": 27.52,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-30",
+    "observed": 25.39,
+    "normalised": 21.33
+   },
+   {
+    "day": "2026-07-31",
+    "observed": 15.04,
+    "normalised": 21.32
+   },
+   {
+    "day": "2026-08-01",
+    "observed": 19.87,
+    "normalised": 21.32
+   },
+   {
+    "day": "2026-08-02",
+    "observed": 13.96,
+    "normalised": 21.32
+   },
+   {
+    "day": "2026-08-03",
+    "observed": 8.09,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-04",
+    "observed": 9.09,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-05",
+    "observed": 14.13,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-06",
+    "observed": 19.65,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-07",
+    "observed": 14.22,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-08",
+    "observed": 14.09,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-09",
+    "observed": 12.48,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-10",
+    "observed": 19.55,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-11",
+    "observed": 18.57,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-12",
+    "observed": 26.09,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-13",
+    "observed": 19.95,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-14",
+    "observed": 14.52,
+    "normalised": 21.19
+   },
+   {
+    "day": "2026-08-15",
+    "observed": 15.26,
+    "normalised": 21.2
+   },
+   {
+    "day": "2026-08-16",
+    "observed": 14.39,
+    "normalised": 21.2
+   },
+   {
+    "day": "2026-08-17",
+    "observed": 20.17,
+    "normalised": 21.2
+   },
+   {
+    "day": "2026-08-18",
+    "observed": 15.7,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-19",
+    "observed": 18.91,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-20",
+    "observed": 7.91,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-21",
+    "observed": 9.91,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-22",
+    "observed": 8.52,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-23",
+    "observed": 6.61,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-24",
+    "observed": 6.55,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-25",
+    "observed": 7.61,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-26",
+    "observed": 15.91,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-27",
+    "observed": 6.57,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-28",
+    "observed": 11.26,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-29",
+    "observed": 15.78,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-30",
+    "observed": 21.74,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-08-31",
+    "observed": 19.09,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-09-01",
+    "observed": 22.04,
+    "normalised": 21.21
+   },
+   {
+    "day": "2026-09-02",
+    "observed": 31.7,
+    "normalised": 21.25
+   },
+   {
+    "day": "2026-09-03",
+    "observed": 28.57,
+    "normalised": 21.25
+   },
+   {
+    "day": "2026-09-04",
+    "observed": 39.74,
+    "normalised": 21.25
+   },
+   {
+    "day": "2026-09-05",
+    "observed": 18.57,
+    "normalised": 21.25
+   },
+   {
+    "day": "2026-09-06",
+    "observed": 18.04,
+    "normalised": 21.25
+   },
+   {
+    "day": "2026-09-07",
+    "observed": 24.61,
+    "normalised": 21.25
+   },
+   {
+    "day": "2026-09-08",
+    "observed": 24.74,
+    "normalised": 21.25
+   },
+   {
+    "day": "2026-09-09",
+    "observed": 8.86,
+    "normalised": 21.25
+   },
+   {
+    "day": "2026-09-10",
+    "observed": 21.23,
+    "normalised": 21.25
+   },
+   {
+    "day": "2026-09-11",
+    "observed": 31.64,
+    "normalised": 21.27
+   },
+   {
+    "day": "2026-09-12",
+    "observed": 21.68,
+    "normalised": 21.27
+   },
+   {
+    "day": "2026-09-13",
+    "observed": 21.23,
+    "normalised": 21.27
+   },
+   {
+    "day": "2026-09-14",
+    "observed": 35.4,
+    "normalised": 21.29
+   },
+   {
+    "day": "2026-09-15",
+    "observed": 35.86,
+    "normalised": 21.29
+   },
+   {
+    "day": "2026-09-16",
+    "observed": 11.5,
+    "normalised": 21.29
+   },
+   {
+    "day": "2026-09-17",
+    "observed": 11.65,
+    "normalised": 21.29
+   },
+   {
+    "day": "2026-09-18",
+    "observed": 18.09,
+    "normalised": 21.29
+   },
+   {
+    "day": "2026-09-19",
+    "observed": 17.65,
+    "normalised": 21.29
+   },
+   {
+    "day": "2026-09-20",
+    "observed": 22.48,
+    "normalised": 21.29
+   },
+   {
+    "day": "2026-09-21",
+    "observed": 36.36,
+    "normalised": 21.29
+   },
+   {
+    "day": "2026-09-22",
+    "observed": 35.57,
+    "normalised": 21.29
+   },
+   {
+    "day": "2026-09-23",
+    "observed": 36.22,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-09-24",
+    "observed": 38.83,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-09-25",
+    "observed": 32.13,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-09-26",
+    "observed": 34.35,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-09-27",
+    "observed": 17.43,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-09-28",
+    "observed": 20.04,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-09-29",
+    "observed": 24.74,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-09-30",
+    "observed": 30.0,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-01",
+    "observed": 16.65,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-02",
+    "observed": 14.39,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-03",
+    "observed": 19.26,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-04",
+    "observed": 19.17,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-05",
+    "observed": 22.17,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-06",
+    "observed": 25.48,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-07",
+    "observed": 17.0,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-08",
+    "observed": 10.52,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-09",
+    "observed": 28.0,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-10",
+    "observed": 30.3,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-11",
+    "observed": 31.7,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-12",
+    "observed": 30.65,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-13",
+    "observed": 41.17,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-14",
+    "observed": 25.57,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-15",
+    "observed": 27.36,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-16",
+    "observed": 34.13,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-17",
+    "observed": 13.26,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-18",
+    "observed": 6.22,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-19",
+    "observed": 17.09,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-20",
+    "observed": 21.0,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-21",
+    "observed": 25.05,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-22",
+    "observed": 25.95,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-23",
+    "observed": 22.57,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-24",
+    "observed": 26.09,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-25",
+    "observed": 35.87,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-26",
+    "observed": 48.65,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-27",
+    "observed": 45.39,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-28",
+    "observed": 39.65,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-29",
+    "observed": 46.48,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-30",
+    "observed": 52.48,
+    "normalised": 21.31
+   },
+   {
+    "day": "2026-10-31",
+    "observed": 36.09,
+    "normalised": 21.31
+   }
+  ]
+ },
+ "stations": [
+  {
+   "station_code": 4,
+   "station_name": "Plaza de España",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 24.9,
+    "observed_to": 21.7,
+    "normalised_from": 24.1,
+    "normalised_to": 21.3,
+    "observed_change_pct": -12.7,
+    "normalised_change_pct": -11.6,
+    "weather_contribution_pts": -1.1
+   }
+  },
+  {
+   "station_code": 8,
+   "station_name": "Escuelas Aguirre",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 25.7,
+    "observed_to": 19.1,
+    "normalised_from": 26.0,
+    "normalised_to": 21.5,
+    "observed_change_pct": -25.6,
+    "normalised_change_pct": -17.3,
+    "weather_contribution_pts": -8.3
+   }
+  },
+  {
+   "station_code": 11,
+   "station_name": "Ramón y Cajal",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 23.3,
+    "observed_to": 22.3,
+    "normalised_from": 24.1,
+    "normalised_to": 23.9,
+    "observed_change_pct": -4.0,
+    "normalised_change_pct": -0.8,
+    "weather_contribution_pts": -3.3
+   }
+  },
+  {
+   "station_code": 16,
+   "station_name": "Arturo Soria",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 20.1,
+    "observed_to": 22.1,
+    "normalised_from": 21.1,
+    "normalised_to": 23.5,
+    "observed_change_pct": 9.8,
+    "normalised_change_pct": 11.1,
+    "weather_contribution_pts": -1.3
+   }
+  },
+  {
+   "station_code": 17,
+   "station_name": "Villaverde",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 27.2,
+    "observed_to": 24.5,
+    "normalised_from": 26.9,
+    "normalised_to": 24.5,
+    "observed_change_pct": -9.7,
+    "normalised_change_pct": -8.9,
+    "weather_contribution_pts": -0.8
+   }
+  },
+  {
+   "station_code": 18,
+   "station_name": "Farolillo",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 22.7,
+    "observed_to": 20.8,
+    "normalised_from": 23.3,
+    "normalised_to": 22.2,
+    "observed_change_pct": -8.3,
+    "normalised_change_pct": -4.8,
+    "weather_contribution_pts": -3.5
+   }
+  },
+  {
+   "station_code": 24,
+   "station_name": "Casa de Campo",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 13.7,
+    "observed_to": 10.6,
+    "normalised_from": 14.4,
+    "normalised_to": 12.7,
+    "observed_change_pct": -22.9,
+    "normalised_change_pct": -12.0,
+    "weather_contribution_pts": -10.9
+   }
+  },
+  {
+   "station_code": 27,
+   "station_name": "Barajas Pueblo",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 28.1,
+    "observed_to": 27.1,
+    "normalised_from": 28.5,
+    "normalised_to": 28.1,
+    "observed_change_pct": -3.8,
+    "normalised_change_pct": -1.1,
+    "weather_contribution_pts": -2.7
+   }
+  },
+  {
+   "station_code": 35,
+   "station_name": "Plaza del Carmen",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 22.0,
+    "observed_to": 21.6,
+    "normalised_from": 23.5,
+    "normalised_to": 23.4,
+    "observed_change_pct": -1.8,
+    "normalised_change_pct": -0.2,
+    "weather_contribution_pts": -1.6
+   }
+  },
+  {
+   "station_code": 36,
+   "station_name": "Moratalaz",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 21.8,
+    "observed_to": 19.2,
+    "normalised_from": 22.7,
+    "normalised_to": 21.6,
+    "observed_change_pct": -11.9,
+    "normalised_change_pct": -4.7,
+    "weather_contribution_pts": -7.2
+   }
+  },
+  {
+   "station_code": 38,
+   "station_name": "Cuatro Caminos",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 21.3,
+    "observed_to": 20.9,
+    "normalised_from": 22.7,
+    "normalised_to": 22.7,
+    "observed_change_pct": -2.0,
+    "normalised_change_pct": 0.1,
+    "weather_contribution_pts": -2.1
+   }
+  },
+  {
+   "station_code": 39,
+   "station_name": "Barrio del Pilar",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 22.4,
+    "observed_to": 20.1,
+    "normalised_from": 23.0,
+    "normalised_to": 21.5,
+    "observed_change_pct": -10.2,
+    "normalised_change_pct": -6.4,
+    "weather_contribution_pts": -3.8
+   }
+  },
+  {
+   "station_code": 40,
+   "station_name": "Vallecas",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 23.4,
+    "observed_to": 21.5,
+    "normalised_from": 24.0,
+    "normalised_to": 23.3,
+    "observed_change_pct": -8.3,
+    "normalised_change_pct": -3.1,
+    "weather_contribution_pts": -5.2
+   }
+  },
+  {
+   "station_code": 47,
+   "station_name": "Méndez Álvaro",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 19.1,
+    "observed_to": 21.7,
+    "normalised_from": 20.5,
+    "normalised_to": 22.7,
+    "observed_change_pct": 13.6,
+    "normalised_change_pct": 10.7,
+    "weather_contribution_pts": 2.9
+   }
+  },
+  {
+   "station_code": 48,
+   "station_name": "Castellana",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 18.4,
+    "observed_to": 16.9,
+    "normalised_from": 19.6,
+    "normalised_to": 19.3,
+    "observed_change_pct": -7.9,
+    "normalised_change_pct": -1.5,
+    "weather_contribution_pts": -6.5
+   }
+  },
+  {
+   "station_code": 49,
+   "station_name": "Parque del Retiro",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 16.3,
+    "observed_to": 16.0,
+    "normalised_from": 17.5,
+    "normalised_to": 17.9,
+    "observed_change_pct": -2.0,
+    "normalised_change_pct": 2.1,
+    "weather_contribution_pts": -4.1
+   }
+  },
+  {
+   "station_code": 50,
+   "station_name": "Plaza Castilla",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 21.3,
+    "observed_to": 19.8,
+    "normalised_from": 21.8,
+    "normalised_to": 20.8,
+    "observed_change_pct": -7.2,
+    "normalised_change_pct": -4.7,
+    "weather_contribution_pts": -2.4
+   }
+  },
+  {
+   "station_code": 54,
+   "station_name": "Ensanche de Vallecas",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 25.1,
+    "observed_to": 23.0,
+    "normalised_from": 25.4,
+    "normalised_to": 24.4,
+    "observed_change_pct": -8.5,
+    "normalised_change_pct": -4.1,
+    "weather_contribution_pts": -4.4
+   }
+  },
+  {
+   "station_code": 56,
+   "station_name": "Plaza Elíptica",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 31.3,
+    "observed_to": 30.9,
+    "normalised_from": 31.2,
+    "normalised_to": 30.6,
+    "observed_change_pct": -1.3,
+    "normalised_change_pct": -1.8,
+    "weather_contribution_pts": 0.5
+   }
+  },
+  {
+   "station_code": 57,
+   "station_name": "Sanchinarro",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 16.9,
+    "observed_to": 16.1,
+    "normalised_from": 18.2,
+    "normalised_to": 18.0,
+    "observed_change_pct": -4.9,
+    "normalised_change_pct": -1.4,
+    "weather_contribution_pts": -3.6
+   }
+  },
+  {
+   "station_code": 58,
+   "station_name": "El Pardo",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 8.5,
+    "observed_to": 9.5,
+    "normalised_from": 9.3,
+    "normalised_to": 10.1,
+    "observed_change_pct": 11.9,
+    "normalised_change_pct": 8.5,
+    "weather_contribution_pts": 3.4
+   }
+  },
+  {
+   "station_code": 59,
+   "station_name": "Juan Carlos I",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 18.9,
+    "observed_to": 17.9,
+    "normalised_from": 19.9,
+    "normalised_to": 19.7,
+    "observed_change_pct": -5.2,
+    "normalised_change_pct": -1.4,
+    "weather_contribution_pts": -3.8
+   }
+  },
+  {
+   "station_code": 60,
+   "station_name": "Tres Olivos",
+   "comparison": {
+    "from_year": 2025,
+    "to_year": 2026,
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "observed_from": 16.6,
+    "observed_to": 16.7,
+    "normalised_from": 18.1,
+    "normalised_to": 18.7,
+    "observed_change_pct": 0.1,
+    "normalised_change_pct": 3.0,
+    "weather_contribution_pts": -2.9
+   }
+  }
+ ]
+}

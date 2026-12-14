@@ -34,7 +34,21 @@ Estimates run from 9.5 (El Pardo) to 29.2 (Casco Histórico de Vallecas); 40 of 
 
 ## 3. Weather or progress? (deweathering)
 
-Not run yet: it needs the hourly weather (`aire weather`). The method is built and tested on synthetic data (`src/aire/analysis/deweather.py`).
+Weather: ERA5 reanalysis (Copernicus), via the Open-Meteo archive API. Modelled days: 2025-01-01 to 2026-10-31. Typical weather is drawn from 4,177 days with complete weather between 2015-01-02 and 2026-12-08.
+
+City-wide model, scored on months it never saw: R² 0.82 with weather, 0.06 without, so weather explains about **76%** of the day-to-day variation in NO₂ (mean error 3.4 µg/m³).
+
+What moves NO₂ on a typical day (mean absolute SHAP value, µg/m³): mixing height (5.5), weekday and holidays (1.7), temperature (1.5), wind speed (1.3).
+
+| 2025 → 2026 (months 1, 2, 3, 4, 5, 6, 7, 8, 9, 10) | City-wide NO₂ |
+|---|---|
+| As measured | 21.3 → 20.0 µg/m³ (**-5.9%**) |
+| Weather removed | 22.0 → 21.4 µg/m³ (**-2.5%**) |
+| Weather's part of the change | -3.4 points |
+
+Re-fitted 10 times with different random seeds, the weather-removed change ranged from -2.5% to -2.0%.
+
+With under three years of air data, the trend term can't fully separate a real change from an unusual season; treat the weather-removed change as approximate until the 2015–2024 history is loaded.
 
 ## 4. Did Madrid Central cut NO₂?
 
