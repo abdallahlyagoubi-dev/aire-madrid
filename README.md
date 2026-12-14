@@ -39,6 +39,13 @@ south-east. 40 of 128 neighbourhoods are estimated within the 2030 limit.
 
 ![The neighbourhood map: each of Madrid's 128 neighbourhoods coloured by its estimated NO₂, with a card for the selected one](docs/neighbourhoods.png)
 
+Weather explains about 76% of NO₂'s day-to-day swings. The biggest factor is the height of
+the air layer over the city: on days when that lid sits at 200 m, NO₂ runs about
+15 µg/m³ above a typical day. From January–October 2025 to the same months of 2026,
+city-wide NO₂ fell 5.9% as measured but only about 2% to 2.5% with the weather taken out,
+so more than half of the fall was weather. With under two years of data that remaining
+change is approximate: almost all of it comes from January and February 2025.
+
 ## How it works
 
 ```mermaid
@@ -138,8 +145,7 @@ free guesses: "tomorrow equals today" and "same weekday last week".
 
 - [x] Ingestion, warehouse, data tests, compliance analysis, dashboard, "ask the data"
 - [x] Neighbourhood estimates, with the method chosen by validation
-- [x] Weather pipeline and deweathering (built and tested)
-- [ ] Publish the deweathering results once the weather download has run
+- [x] Weather pipeline and deweathering
 - [ ] Load the 2015–2024 history, then publish the Madrid Central and forecast results
       (both are built and unit-tested and only need the data)
 - [ ] Score the "ask the data" layer on the full evaluation set

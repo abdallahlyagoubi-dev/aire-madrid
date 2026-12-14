@@ -719,11 +719,14 @@ elif section == "Limits":
 
 # --- Weather --------------------------------------------------------------------------
 elif section == "Weather":
-    heading("Weather or progress?",
-            "Wind, rain and the height of the air layer over the city move NO₂ as much as "
-            "traffic does. A model learns those effects and takes them out, which leaves the "
-            "change that people made.")
     dw = report("deweather")
+    share = dw["city"]["metrics"]["weather_share"] if dw else None
+    heading("Weather or progress?",
+            (f"Weather explains about {share:.0%} of NO₂'s day-to-day swings in Madrid. "
+             if share else "Wind, rain and the height of the air layer over the city move "
+             "NO₂ from day to day. ")
+            + "A model learns those effects and takes them out, which leaves the change that "
+            "people made.")
     if not dw:
         st.markdown(
             """<div class="panel"><h3>Arrives with the weather data</h3>
@@ -745,6 +748,10 @@ much was the sky.</li>
         c, m = city["comparison"], city["metrics"]
         if c:
             span_txt = f"{c['from_year']} to {c['to_year']}, {month_span(c['months'])}"
+            lo_r, hi_r = c.get("normalised_change_range", [c["normalised_change_pct"]] * 2)
+            rerun_txt = (f"{signed(lo_r)}% to {signed(hi_r)}% across {c['n_runs']} model runs"
+                         if "n_runs" in c else
+                         f"{c['normalised_from']:.1f} to {c['normalised_to']:.1f} µg/m³")
             st.markdown(
                 f'<div class="stats">'
                 f'<div><span class="lbl">As measured</span>'
@@ -752,8 +759,7 @@ much was the sky.</li>
                 f'<span class="sub">{span_txt}</span></div>'
                 f'<div><span class="lbl">With weather removed</span>'
                 f'<span class="big">{signed(c["normalised_change_pct"])}%</span>'
-                f'<span class="sub">{c["normalised_from"]:.1f} to {c["normalised_to"]:.1f} µg/m³'
-                f"</span></div>"
+                f'<span class="sub">{rerun_txt}</span></div>'
                 f'<div><span class="lbl">Weather\'s part of the change</span>'
                 f'<span class="big">{signed(c["weather_contribution_pts"])}</span>'
                 f'<span class="sub">percentage points</span></div></div>',
@@ -787,10 +793,10 @@ much was the sky.</li>
             return style(f, 340, hover="closest")
 
         c1, c2 = st.columns(2, gap="large")
-        c1.plotly_chart(curve(city["wind_curve"], "Wind clears it", "Average wind (m/s)", HAZE[2]),
-                        width="stretch", config=PLOT_CONFIG)
-        c2.plotly_chart(curve(city["mixing_curve"], "A low lid traps it",
+        c1.plotly_chart(curve(city["mixing_curve"], "A low lid traps it",
                               "Height of the mixed air layer (m)", HAZE[2]),
+                        width="stretch", config=PLOT_CONFIG)
+        c2.plotly_chart(curve(city["wind_curve"], "Wind clears it", "Average wind (m/s)", HAZE[2]),
                         width="stretch", config=PLOT_CONFIG)
 
         drivers_df = pd.DataFrame(city["drivers"]).head(7).iloc[::-1]
@@ -814,7 +820,12 @@ much was the sky.</li>
             f"variation in city-wide NO₂; without weather, {without}. "
             f"Its typical error is {m['mae']:.1f} µg/m³ a day. The weather comes from ERA5, a "
             "reconstruction of past weather on a 25 km grid, so it describes the city as a "
-            "whole, not individual streets.</p><p>Weather: generated using Copernicus Climate "
+            "whole, not individual streets.</p>"
+            + ("<p>With under three years of air data, the model can't fully tell a real "
+               "change from an unusual season, so treat the weather-free change as "
+               "approximate until the 2015–2024 history is loaded.</p>"
+               if city.get("short_record") else "")
+            + "<p>Weather: generated using Copernicus Climate "
             "Change Service information (ERA5), via Open-Meteo.</p></div>",
             unsafe_allow_html=True,
         )
