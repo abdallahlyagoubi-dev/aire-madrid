@@ -33,17 +33,13 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from aire import config
+from aire.theme import FONT, HAIRLINE, HAZE, MUTED, NIGHT, RAISED, SKY, TEXT, ZONES, haze
 from aire.warehouse import open_published
+from aire.webmap import legend, neighbourhood_map
 
-# --- Design tokens --------------------------------------------------------------------
-NIGHT, RAISED, HAIRLINE = "#0E1A26", "#132433", "#22364A"
-TEXT, MUTED, SKY = "#EDF1F4", "#9AACBB", "#7CC4F0"
-# Concentration: cool and dim when clean, warm and bright when polluted (monotonic lightness).
-HAZE = ["#4F7A93", "#8E9479", "#C9A35F", "#EBA24A", "#FFC27A"]
+# --- Design tokens (the rest are shared with the generated map HTML in aire.theme) -----
 HAZE_SCALE = [[i / (len(HAZE) - 1), c] for i, c in enumerate(HAZE)]
-ZONES = ["#123049", "#1E3340", "#33372F", "#4B3B24"]  # clean → over the legal limit
 TYPE_COLORS = {"urban traffic": "#3987e5", "urban background": "#d95926", "suburban": "#199e70"}
-FONT = "Archivo, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
 REPO_URL = "https://github.com/abdallahlyagoubi-dev/aire-madrid"
 MAX_QUESTIONS_PER_SESSION = 15  # protects the free LLM quota on a public deployment
 STANDARD_LABELS = {
@@ -51,7 +47,8 @@ STANDARD_LABELS = {
     "eu_2030": "EU limit from 2030",
     "who_2021": "WHO guideline",
 }
-SECTIONS = ["Stations", "Limits", "Madrid Central", "Forecast", "Ask the data"]
+SECTIONS = ["Neighbourhoods", "Stations", "Limits", "Weather", "Madrid Central", "Forecast",
+            "Ask the data"]
 
 st.set_page_config(page_title="How clean is Madrid's air?", page_icon="🌫️", layout="wide")
 
@@ -163,6 +160,72 @@ p.dek {{ color: {MUTED}; font-size: 1.05rem; line-height: 1.55; max-width: 68ch;
 .foot a {{ color: {SKY}; text-decoration: none; }}
 div[data-testid="stMetricValue"] {{ font-variant-numeric: tabular-nums; font-weight: 600; }}
 .stTextInput input {{ font-size: 1.1rem; padding: 14px 16px; border-radius: 12px; }}
+
+/* Neighbourhood card */
+.ncard {{ background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 16px; padding: 24px 26px; }}
+.ncard .nname {{ display: flex; align-items: center; gap: 10px; color: {TEXT}; font-size: 1.45rem;
+  font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; }}
+.ncard .sw {{ flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; }}
+.ncard .nval {{ display: flex; align-items: baseline; gap: 10px; margin: 0.9rem 0 0.25rem; }}
+.ncard .num {{ color: {TEXT}; font-size: 3.6rem; font-weight: 650; letter-spacing: -0.035em;
+  line-height: 0.95; font-variant-numeric: tabular-nums; }}
+.ncard .unit {{ color: {MUTED}; font-size: 0.95rem; }}
+.ncard p {{ color: {MUTED}; line-height: 1.55; margin: 0.5rem 0 0; }}
+.ncard p strong {{ color: {TEXT}; font-weight: 600; font-variant-numeric: tabular-nums; }}
+.ncard .nlead {{ color: {TEXT}; font-size: 1.12rem; line-height: 1.5; margin: 0; }}
+.ncard .nhint {{ font-size: 0.86rem; margin-top: 1.1rem; }}
+.ncard .nverdict {{ color: {TEXT}; margin-top: 1.1rem; }}
+.ntrack {{ position: relative; height: 44px; margin: 1.3rem 0 0.2rem; }}
+.ntrack .rail {{ position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px;
+  background: {HAIRLINE}; }}
+.ntrack .range {{ position: absolute; top: 6px; height: 10px; border-radius: 5px;
+  background: rgba(237, 241, 244, 0.22); }}
+.ntrack .mark {{ position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px;
+  border-radius: 50%; border: 2px solid {NIGHT}; box-shadow: 0 0 0 1.5px {TEXT}; }}
+.ntrack .tk {{ position: absolute; top: 24px; transform: translateX(-50%); color: {MUTED};
+  font-size: 0.74rem; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+.ntrack .tk::before {{ content: ""; position: absolute; left: 50%; top: -14px; width: 1px;
+  height: 8px; background: {MUTED}; }}
+.nfacts {{ list-style: none; padding: 0; margin: 1.1rem 0 0; border-top: 1px solid {HAIRLINE}; }}
+.nfacts li {{ display: flex; justify-content: space-between; gap: 16px; padding: 10px 0;
+  border-bottom: 1px solid {HAIRLINE}; color: {MUTED}; font-size: 0.9rem; margin: 0; }}
+.nfacts li b {{ color: {TEXT}; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }}
+
+/* Method scoreboard */
+.board {{ margin: 1rem 0 0.4rem; display: grid; grid-template-columns: minmax(150px, max-content) 1fr 3.2rem;
+  gap: 10px 14px; align-items: center; }}
+.board .row {{ display: contents; }}
+.board .m {{ color: {MUTED}; font-size: 0.9rem; }}
+.board .m.on {{ color: {TEXT}; font-weight: 600; }}
+.board .bar {{ height: 8px; border-radius: 4px; background: {HAIRLINE}; }}
+.board .bar.on {{ background: {TEXT}; }}
+.board .val {{ color: {MUTED}; font-size: 0.9rem; text-align: right; font-variant-numeric: tabular-nums; }}
+.board .val.on {{ color: {TEXT}; font-weight: 600; }}
+
+/* Stat strip */
+.stats {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0;
+  border-top: 1px solid {HAIRLINE}; border-bottom: 1px solid {HAIRLINE}; margin: 0.4rem 0 1.6rem; }}
+.stats > div {{ padding: 18px 20px 18px 0; }}
+.stats > div + div {{ padding-left: 20px; border-left: 1px solid {HAIRLINE}; }}
+.stats .lbl {{ display: block; color: {MUTED}; font-size: 0.9rem; }}
+.stats .big {{ display: block; color: {TEXT}; font-size: clamp(1.9rem, 4vw, 2.7rem); font-weight: 650;
+  letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 4px; }}
+.stats .sub {{ display: block; color: {MUTED}; font-size: 0.84rem; margin-top: 2px; }}
+@media (max-width: 640px) {{
+  .stats {{ grid-template-columns: 1fr; }}
+  .stats > div + div {{ padding-left: 0; border-left: none; border-top: 1px solid {HAIRLINE}; }}
+  .ncard .num {{ font-size: 3rem; }}
+  .board {{ display: block; }}
+  .board .row {{ display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-bottom: 12px; }}
+  .board .m {{ grid-row: 1; grid-column: 1; }}
+  .board .val {{ grid-row: 1; grid-column: 2; }}
+  .board .bar {{ grid-row: 2; grid-column: 1 / -1; }}
+  /* Seven sections don't fit one row on a phone: wrap them instead of hiding some. */
+  .st-key-section [data-testid="stButtonGroup"] > div {{ flex-wrap: wrap !important;
+    justify-content: center; border-radius: 22px; overflow-x: visible; }}
+  .st-key-section button {{ padding: 7px 13px !important; }}
+}}
+.note {{ color: {MUTED}; font-size: 0.92rem; line-height: 1.55; max-width: 68ch; }}
 </style>
 """,
     unsafe_allow_html=True,
@@ -337,6 +400,131 @@ def haze_scale_html(df: pd.DataFrame, lim: dict[str, float]) -> str:
             f'<div class="ticks">{ticks}</div></div>')
 
 
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
+          "September", "October", "November", "December"]
+
+
+def ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def signed(v: float, digits: int = 1) -> str:
+    """+3.2 / −3.2 with a real minus sign."""
+    return f"{v:+.{digits}f}".replace("-", "\u2212")
+
+
+def month_span(months: list[int]) -> str:
+    if months == list(range(months[0], months[-1] + 1)):
+        return MONTHS[months[0] - 1] if len(months) == 1 else \
+            f"{MONTHS[months[0] - 1]} to {MONTHS[months[-1] - 1]}"
+    return ", ".join(MONTHS[m - 1][:3] for m in months)
+
+
+def verdict(r: dict, lim: dict[str, float]) -> str:
+    who, eu30, eu08 = lim["who_2021"], lim["eu_2030"], lim["eu_2008"]
+    est, lo, hi = r["estimate"], r["low"], r["high"]
+    if hi <= who:
+        first = f"Within the WHO guideline of {who:g} µg/m³."
+    elif lo > eu30:
+        first = f"Above the EU limit that applies from 2030 ({eu30:g} µg/m³), even at the low end."
+    elif est > eu30:
+        first = (f"Probably above the EU limit that applies from 2030 ({eu30:g} µg/m³), "
+                 "though the range reaches below it.")
+    elif hi > eu30:
+        first = (f"Probably within the EU limit that applies from 2030 ({eu30:g} µg/m³), "
+                 "though the range reaches above it.")
+    else:
+        first = f"Within the EU limit that applies from 2030 ({eu30:g} µg/m³)."
+    second = f" Well within today's legal limit of {eu08:g}." if hi < eu08 else ""
+    return first + second
+
+
+METHOD_PHRASES = {
+    "network_mean": "the network average",
+    "gradient": "a city-wide gradient",
+    "gp": "a Gaussian process (kriging)",
+    "gradient_gp": "a gradient plus a Gaussian process",
+    "idw": "inverse-distance weighting",
+}
+
+
+def value(v: float) -> str:
+    """One decimal below 10 (9.5 isn't 10 when the WHO guideline is 10), none above."""
+    return f"{v:.1f}" if v < 10 else f"{v:.0f}"
+
+
+def color_range(lim: dict[str, float]) -> tuple[float, float]:
+    """The map's colour scale: from the WHO guideline (coolest) to as far above the 2030
+    limit as the guideline is below it, so the 2030 limit sits mid-ramp. Anchored on the
+    standards, not the data, so a colour means the same thing every year."""
+    return lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
+
+
+def neighbourhood_card(y: dict, chosen: str | None, lim: dict[str, float]) -> str:
+    rows = sorted(y["barrios"], key=lambda r: r["estimate"])
+    n = len(rows)
+    if not chosen:
+        lo_b, hi_b = rows[0], rows[-1]
+        within = sum(r["estimate"] <= lim["eu_2030"] for r in rows)
+        who = sum(r["estimate"] <= lim["who_2021"] for r in rows)
+        g = y.get("gradient")
+        grad = (f"<p>Heading {g['rises_towards']}, it rises by about "
+                f"<strong>{g['per_km']:.1f} µg/m³</strong> for every kilometre.</p>" if g else "")
+        who_txt = (f", and <strong>{who}</strong> within the WHO guideline of "
+                   f"{lim['who_2021']:g}" if who else
+                   f"; none is within the WHO guideline of {lim['who_2021']:g}")
+        return (f'<div class="ncard"><p class="nlead">Across {n} neighbourhoods, estimated NO₂ '
+                f"runs from <strong>{value(lo_b['estimate'])}</strong> in "
+                f"{html.escape(lo_b['name'])} to <strong>{value(hi_b['estimate'])}</strong> µg/m³ in "
+                f"{html.escape(hi_b['name'])}.</p>{grad}"
+                f"<p><strong>{within} of {n}</strong> are estimated within the EU limit that "
+                f"applies from 2030 ({lim['eu_2030']:g} µg/m³){who_txt}.</p>"
+                f'<p class="nhint">Pick a neighbourhood above, or hover over the map.</p></div>')
+    r = next(x for x in rows if x["name"] == chosen)
+    stations = {s["station_name"]: s for s in y["stations"]}
+    near = stations.get(r["nearest_station"])
+    top = max(lim["eu_2008"], r["high"] + 2)
+
+    def at(v: float) -> float:
+        return max(0.0, min(v, top)) / top * 100
+
+    ticks = "".join(f'<span class="tk" style="left:{at(v):.2f}%">{v:g}</span>'
+                    for v in (lim["who_2021"], lim["eu_2030"], lim["eu_2008"]))
+    track = (f'<div class="ntrack" aria-hidden="true"><div class="rail"></div>'
+             f'<div class="range" style="left:{at(r["low"]):.2f}%;'
+             f'width:{at(r["high"]) - at(r["low"]):.2f}%"></div>'
+             f'<div class="mark" style="left:{at(r["estimate"]):.2f}%;'
+             f'background:{haze(r["estimate"], *color_range(lim))}">'
+             f"</div>{ticks}</div>")
+    rank = "The cleanest" if r["rank"] == 1 else f"{ordinal(r['rank'])} cleanest"
+    measured = (f"<li><span>Measured there in {y['year']}</span><b>{near['value']:.1f} µg/m³"
+                f"{' (roadside)' if near['station_type'] == 'urban traffic' else ''}</b></li>"
+                if near else "")
+    return (f'<div class="ncard"><div class="nname"><span class="sw" style="background:'
+            f'{haze(r["estimate"], *color_range(lim))}"></span>{html.escape(r["name"])}</div>'
+            f'<div class="nval"><span class="num">{value(r["estimate"])}</span>'
+            f'<span class="unit">µg/m³ NO₂, {y["year"]} average</span></div>'
+            f"<p>Likely between <strong>{value(r['low'])}</strong> and <strong>{value(r['high'])}"
+            f"</strong> on a typical street away from main roads.</p>{track}"
+            f'<ul class="nfacts"><li><span>Compared with the city</span><b>{rank} of {n}</b></li>'
+            f"<li><span>Nearest station</span><b>{html.escape(r['nearest_station'])}, "
+            f"{r['nearest_km']:.1f} km</b></li>{measured}</ul>"
+            f'<p class="nverdict">{verdict(r, lim)}</p></div>')
+
+
+def method_board(y: dict) -> str:
+    scores = sorted(y["scores"], key=lambda r: r["mae"])
+    worst = max(r["mae"] for r in scores)
+    rows = []
+    for r in scores:
+        on = " on" if r["method"] == y["method"] else ""
+        rows.append(f'<div class="row" role="listitem"><span class="m{on}">{html.escape(r["label"])}'
+                    f'</span><span class="bar{on}" style="width:{r["mae"] / worst * 100:.1f}%"></span>'
+                    f'<span class="val{on}">{r["mae"]:.1f}</span></div>')
+    return f'<div class="board" role="list">{"".join(rows)}</div>'
+
+
 # --- Top bar and hero -----------------------------------------------------------------
 st.markdown(
     f'<div class="topbar"><span class="wordmark">Madrid air</span><span>'
@@ -373,8 +561,8 @@ else:
                 unsafe_allow_html=True)
 
 st.markdown('<div class="section-gap"></div>', unsafe_allow_html=True)
-section = st.segmented_control("Section", SECTIONS, default="Stations",
-                               label_visibility="collapsed", key="section") or "Stations"
+section = st.segmented_control("Section", SECTIONS, default=SECTIONS[0],
+                               label_visibility="collapsed", key="section") or SECTIONS[0]
 
 
 def heading(title: str, dek: str) -> None:
@@ -382,8 +570,62 @@ def heading(title: str, dek: str) -> None:
                 unsafe_allow_html=True)
 
 
+# --- Neighbourhoods -------------------------------------------------------------------
+if section == "Neighbourhoods":
+    nbh = report("neighbourhoods")
+    if not nbh:
+        heading("Your neighbourhood", "An estimate of NO₂ for each of Madrid's neighbourhoods.")
+        st.markdown('<div class="panel"><h3>Not run yet</h3><p>The estimates need at least one '
+                    "complete year of station data. Run <code>aire analyze</code>.</p></div>",
+                    unsafe_allow_html=True)
+    else:
+        years = sorted(nbh["years"])
+        year = years[-1]
+        if len(years) > 1:
+            year = st.segmented_control("Year", years, default=year, key="nyear",
+                                        label_visibility="collapsed") or year
+        y = nbh["years"][year]
+        lim = limits("NO2")
+        heading("Your neighbourhood",
+                f"An estimate of {year} NO₂ for each of Madrid's {len(y['barrios'])} "
+                f"neighbourhoods, built from the {len(y['stations'])} stations with a full "
+                "year of data. It describes a typical street away from main roads.")
+        names = sorted((b["name"] for b in y["barrios"]), key=str.casefold)
+        left, right = st.columns([3, 2], gap="large")
+        with right:
+            chosen = st.selectbox("Find a neighbourhood", names, index=None, key="barrio",
+                                  placeholder="Find a neighbourhood", label_visibility="collapsed")
+            st.markdown(neighbourhood_card(y, chosen, lim), unsafe_allow_html=True)
+        with left:
+            lo, hi = color_range(lim)
+            st.markdown(neighbourhood_map(barrios(), y["barrios"], y["stations"], selected=chosen,
+                                          lo=lo, hi=hi, year=year) + legend(lo, hi),
+                        unsafe_allow_html=True)
+        best = next(r for r in y["scores"] if r["method"] == y["method"])
+        others = sorted((r for r in y["scores"] if r["method"] != y["method"]), key=lambda r: r["mae"])
+        flexible = [r for r in y["scores"] if r["method"] in ("gp", "gradient_gp")]
+        humbler = (" The more flexible Gaussian-process methods (kriging) did worse with this few "
+                   "stations." if flexible and best not in flexible
+                   and all(r["mae"] > best["mae"] for r in flexible) else "")
+        st.markdown(
+            f'<div class="section-gap" style="height:2.5rem"></div><div class="panel">'
+            f"<h3>How the map was made</h3>"
+            f"<p>{len(y['stations'])} stations can't measure {len(y['barrios'])} neighbourhoods, "
+            "so the gaps are filled in by a model. Several ways of doing that were tested by "
+            "hiding each station in turn and predicting it from the others. The most accurate "
+            f"draws the map: <strong>{METHOD_PHRASES[best['method']]}</strong>, typically "
+            f"{best['mae']:.1f} µg/m³ off; the next best, {METHOD_PHRASES[others[0]['method']]}, was "
+            f"{others[0]['mae']:.1f} off.{humbler}</p>{method_board(y)}"
+            f"<p>Typical error when predicting a hidden station, µg/m³ (shorter is better). "
+            f"The likely ranges caught the hidden station {best['coverage']:.0%} of the time, "
+            f"against 90% intended. Roadside stations read about "
+            f"{y['roadside_increment']:.0f} µg/m³ above the streets around them, so they're "
+            "adjusted before mapping.</p></div>",
+            unsafe_allow_html=True,
+        )
+
 # --- Stations -------------------------------------------------------------------------
-if section == "Stations":
+elif section == "Stations":
     heading("Station by station",
             "Annual averages for each of the city's monitoring stations, and how the "
             "city-wide level moves day to day.")
@@ -475,6 +717,108 @@ elif section == "Limits":
         fig.update_layout(title=f"{pol}, {what}: blue is within the limit, amber is over it")
         st.plotly_chart(style(fig, 680, hover="closest"), width="stretch", config=PLOT_CONFIG)
 
+# --- Weather --------------------------------------------------------------------------
+elif section == "Weather":
+    heading("Weather or progress?",
+            "Wind, rain and the height of the air layer over the city move NO₂ as much as "
+            "traffic does. A model learns those effects and takes them out, which leaves the "
+            "change that people made.")
+    dw = report("deweather")
+    if not dw:
+        st.markdown(
+            """<div class="panel"><h3>Arrives with the weather data</h3>
+<p>The method is built and tested; it needs hourly weather for the same years as the air
+data. Here is how it works:</p>
+<ol>
+<li>A model learns daily NO₂ from that day's weather (wind, the height of the air layer over
+the city, temperature, rain, humidity, sunshine), the calendar and the date.</li>
+<li>For every day, it predicts NO₂ again two hundred times, each time with the weather of a
+different day drawn at random from the whole record. The average is that day's NO₂ under
+typical weather.</li>
+<li>Comparing years on that weather-free line shows how much of a change was people, and how
+much was the sky.</li>
+</ol></div>""",
+            unsafe_allow_html=True,
+        )
+    else:
+        city = dw["city"]
+        c, m = city["comparison"], city["metrics"]
+        if c:
+            span_txt = f"{c['from_year']} to {c['to_year']}, {month_span(c['months'])}"
+            st.markdown(
+                f'<div class="stats">'
+                f'<div><span class="lbl">As measured</span>'
+                f'<span class="big">{signed(c["observed_change_pct"])}%</span>'
+                f'<span class="sub">{span_txt}</span></div>'
+                f'<div><span class="lbl">With weather removed</span>'
+                f'<span class="big">{signed(c["normalised_change_pct"])}%</span>'
+                f'<span class="sub">{c["normalised_from"]:.1f} to {c["normalised_to"]:.1f} µg/m³'
+                f"</span></div>"
+                f'<div><span class="lbl">Weather\'s part of the change</span>'
+                f'<span class="big">{signed(c["weather_contribution_pts"])}</span>'
+                f'<span class="sub">percentage points</span></div></div>',
+                unsafe_allow_html=True,
+            )
+        monthly_df = pd.DataFrame(city["monthly"])
+        monthly_df = monthly_df[monthly_df.n_days >= 20]
+        monthly_df["month"] = pd.to_datetime(monthly_df["month"])
+        fig = go.Figure()
+        fig.add_scatter(x=monthly_df.month, y=monthly_df.observed, name="As measured",
+                        mode="lines", line=dict(color=MUTED, width=1.6))
+        fig.add_scatter(x=monthly_df.month, y=monthly_df.normalised, name="With weather removed",
+                        mode="lines", line=dict(color=TEXT, width=2.6))
+        fig.update_layout(title="City-wide NO₂ by month (µg/m³)")
+        st.plotly_chart(style(fig, 400), width="stretch", config=PLOT_CONFIG)
+
+        def curve(points: list[dict], title: str, xlabel: str, color: str) -> go.Figure:
+            d = pd.DataFrame(points)
+            f = go.Figure()
+            f.add_scatter(x=pd.concat([d.x, d.x[::-1]]), y=pd.concat([d.hi, d.lo[::-1]]),
+                          fill="toself", fillcolor="rgba(237,241,244,0.08)", line=dict(width=0),
+                          hoverinfo="skip", showlegend=False)
+            f.add_scatter(x=d.x, y=d.effect, mode="lines+markers", showlegend=False,
+                          line=dict(color=color, width=2.4), marker=dict(size=6, color=color),
+                          hovertemplate=f"{xlabel} %{{x:.0f}}: %{{y:+.1f}} µg/m³<extra></extra>")
+            f.add_hline(y=0, line_width=1, line_color=MUTED, line_dash="dot")
+            f.update_layout(title=title)
+            f.update_xaxes(title=dict(text=xlabel, font=dict(color=MUTED, size=12)))
+            f.update_yaxes(title=dict(text="µg/m³ above or below a typical day",
+                                      font=dict(color=MUTED, size=12)))
+            return style(f, 340, hover="closest")
+
+        c1, c2 = st.columns(2, gap="large")
+        c1.plotly_chart(curve(city["wind_curve"], "Wind clears it", "Average wind (m/s)", HAZE[2]),
+                        width="stretch", config=PLOT_CONFIG)
+        c2.plotly_chart(curve(city["mixing_curve"], "A low lid traps it",
+                              "Height of the mixed air layer (m)", HAZE[2]),
+                        width="stretch", config=PLOT_CONFIG)
+
+        drivers_df = pd.DataFrame(city["drivers"]).head(7).iloc[::-1]
+        fig = go.Figure()
+        for is_weather, name, color in ((True, "Weather", TEXT),
+                                        (False, "Calendar and long-term trend", "#4A6074")):
+            d = drivers_df[(drivers_df.kind == "weather") == is_weather]
+            fig.add_bar(x=d.ugm3, y=d.driver, orientation="h", name=name, width=0.55,
+                        marker=dict(color=color),
+                        hovertemplate="%{y}: %{x:.1f} µg/m³<extra></extra>")
+        fig.update_layout(title="What moves NO₂ on a typical day (µg/m³)")
+        fig.update_yaxes(showgrid=False, tickfont=dict(color=TEXT), categoryorder="array",
+                         categoryarray=drivers_df.driver.tolist())
+        fig.update_xaxes(showgrid=True, gridcolor=HAIRLINE)
+        st.plotly_chart(style(fig, 360, hover="closest"), width="stretch", config=PLOT_CONFIG)
+        without = (f"{m['r2_without_weather']:.0%}" if m["r2_without_weather"] > 0.005
+                   else "almost none")
+        st.markdown(
+            f'<div class="panel"><h3>How sure is this?</h3><p>The model was scored on whole '
+            f"months it never saw. With weather it explains {m['r2']:.0%} of the day-to-day "
+            f"variation in city-wide NO₂; without weather, {without}. "
+            f"Its typical error is {m['mae']:.1f} µg/m³ a day. The weather comes from ERA5, a "
+            "reconstruction of past weather on a 25 km grid, so it describes the city as a "
+            "whole, not individual streets.</p><p>Weather: generated using Copernicus Climate "
+            "Change Service information (ERA5), via Open-Meteo.</p></div>",
+            unsafe_allow_html=True,
+        )
+
 # --- Madrid Central -------------------------------------------------------------------
 elif section == "Madrid Central":
     heading("Did Madrid Central work?",
@@ -510,6 +854,12 @@ unusual or just noise.</li>
         c2.metric("Chance it's noise (placebo test)", f"{s['placebo_p_value']:.2f}")
         c3.metric("Naive before/after", f"{s['naive_carmen_change_pct']:+.1f}%",
                   f"other stations {s['naive_network_change_pct']:+.1f}%", delta_color="off")
+        if s.get("deweathered_effect_ugm3") is not None:
+            st.markdown(
+                f'<p class="note">With the weather taken out first (see Weather), the estimate '
+                f"is {signed(s['deweathered_effect_ugm3'])} µg/m³ "
+                f"({signed(s['deweathered_effect_pct'])}%), placebo p = "
+                f"{s['deweathered_placebo_p_value']:.2f}.</p>", unsafe_allow_html=True)
         series = pd.DataFrame(mc["series"])
         series["month"] = pd.to_datetime(series["month"])
         fig = go.Figure()
