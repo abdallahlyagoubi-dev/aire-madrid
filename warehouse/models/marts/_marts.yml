@@ -123,3 +123,39 @@ models:
                 values: ["annual_mean", "daily_mean"]
       - name: passes
         description: Null when the year is not assessable (insufficient data capture).
+
+  - name: fct_weather_daily
+    description: >
+      Daily Madrid weather (ERA5 reanalysis via Open-Meteo), on the air-quality data's
+      local days. Used to remove the effect of weather from NO2.
+    config:
+      tags: ["weather"]
+    columns:
+      - name: measured_on
+        tests: [unique, not_null]
+      - name: n_hours
+        description: Hours behind the day (23 or 25 on the days clocks change).
+        tests:
+          - accepted_range:
+              arguments:
+                min_value: 20
+                max_value: 25
+      - name: temperature_mean_c
+        tests:
+          - accepted_range:
+              arguments:
+                min_value: -15
+                max_value: 40
+      - name: wind_speed_mean_ms
+        tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 30
+      - name: boundary_layer_mean_m
+        description: Mean height of the mixed layer, the "lid" over the city.
+        tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 6000

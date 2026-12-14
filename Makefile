@@ -1,4 +1,4 @@
-.PHONY: setup ingest download build analyze publish app test lint all clean
+.PHONY: setup ingest download weather build analyze publish app test lint all clean
 
 PY ?= python
 INBOX ?= data/inbox
@@ -12,10 +12,13 @@ ingest:           ## ingest daily CSVs you downloaded into data/inbox
 download:         ## download from datos.madrid.es and ingest
 	aire ingest --download
 
+weather:          ## fetch hourly ERA5 weather from Open-Meteo
+	aire weather
+
 build:            ## dbt seeds + models + data tests
 	aire build
 
-analyze:          ## trends, Madrid Central study, forecast backtest -> reports/
+analyze:          ## trends, neighbourhoods, deweathering, Madrid Central, forecast -> reports/
 	aire analyze
 
 publish:          ## export marts to data/published for the dashboard
@@ -30,7 +33,7 @@ test:             ## unit + end-to-end tests
 lint:
 	ruff check src tests app
 
-all: ingest build analyze publish
+all: ingest weather build analyze publish
 
 clean:
 	rm -rf data/raw data/bronze data/warehouse.duckdb warehouse/target warehouse/logs

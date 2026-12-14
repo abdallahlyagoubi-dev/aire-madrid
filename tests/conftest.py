@@ -17,6 +17,8 @@ def tmp_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", data)
     monkeypatch.setattr(config, "RAW_DIR", data / "raw" / "air_quality_daily")
     monkeypatch.setattr(config, "BRONZE_DIR", data / "bronze" / "air_quality_daily")
+    monkeypatch.setattr(config, "WEATHER_RAW_DIR", data / "raw" / "weather")
+    monkeypatch.setattr(config, "WEATHER_BRONZE_DIR", data / "bronze" / "weather_hourly")
     monkeypatch.setattr(config, "MANIFEST_PATH", data / "raw" / "manifest.json")
     monkeypatch.setattr(config, "WAREHOUSE_PATH", data / "warehouse.duckdb")
     monkeypatch.setattr(config, "PUBLISHED_DIR", tmp_path / "published")

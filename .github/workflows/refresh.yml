@@ -1,7 +1,8 @@
 name: Monthly refresh
 
 # The city republishes the current-year file once a month. On the 5th of each month:
-# download it, rebuild the warehouse (all data tests must pass), re-run the analyses,
+# download it and the latest weather, rebuild the warehouse (all data tests must pass),
+# re-run the analyses,
 # and commit the refreshed published marts and reports if anything changed.
 #
 # Historical years must already be ingested once by hand (see README): this job only
@@ -42,6 +43,9 @@ jobs:
 
       - name: Download and ingest
         run: aire ingest --download
+
+      - name: Fetch hourly weather (ERA5 via Open-Meteo)
+        run: aire weather
 
       - name: Build warehouse and run data tests
         run: aire build

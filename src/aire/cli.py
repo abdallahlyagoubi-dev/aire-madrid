@@ -2,12 +2,13 @@
 
     aire ingest --from-dir ~/Downloads/aire   # files downloaded by hand
     aire ingest --download                    # fetch from datos.madrid.es
+    aire weather                              # fetch hourly ERA5 weather (Open-Meteo)
     aire build                                # dbt seeds + models + tests
-    aire analyze                              # trends, Madrid Central, forecast
+    aire analyze                              # trends, neighbourhoods, weather, ...
     aire publish                              # export marts for the dashboard
     aire ask "Which station had the highest NO2 in 2024?"
     aire eval-llm                             # score the LLM layer on evals/questions.yml
-    aire all --from-dir ...                   # ingest + build + analyze + publish
+    aire all --from-dir ...                   # ingest + weather + build + analyze + publish
 """
 
 from __future__ import annotations
@@ -33,6 +34,13 @@ def _ingest(args) -> None:
         print(f"{r.status:>9}  {r.source_id}  {r.rows:>8} rows  years={r.years}")
 
 
+def _weather(args) -> None:
+    from aire.weather import download_and_ingest
+
+    for r in download_and_ingest(force=getattr(args, "force", False)):
+        print(f"{r.status:>9}  {r.source_id}  {r.hours:>6} hours")
+
+
 def _build(_args) -> None:
     from aire.warehouse import run_dbt
 
@@ -41,13 +49,15 @@ def _build(_args) -> None:
 
 def _analyze(_args) -> None:
     from aire import forecast
-    from aire.analysis import madrid_central, trends
+    from aire.analysis import deweather, madrid_central, neighbourhoods, trends
     from aire.config import FIGURES_DIR
     from aire.report import write_findings
     from aire.warehouse import connect
 
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-    analyses = {"trends": trends.run, "madrid_central": madrid_central.run,
+    # Deweathering runs before Madrid Central, which uses it as a robustness check.
+    analyses = {"trends": trends.run, "neighbourhoods": neighbourhoods.run,
+                "deweather": deweather.run, "madrid_central": madrid_central.run,
                 "forecast": forecast.run}
     with connect() as con:
         for name, run in analyses.items():
@@ -83,7 +93,13 @@ def _eval_llm(_args) -> None:
 
 
 def _all(args) -> None:
+    import requests
+
     _ingest(args)
+    try:
+        _weather(args)
+    except requests.RequestException as exc:  # weather is optional: the rest still runs
+        print(f"weather: skipped ({exc})")
     _build(args)
     _analyze(args)
     _publish(args)
@@ -102,8 +118,10 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--force", action="store_true", help="Re-download immutable years too")
 
     add_ingest_args(sub.add_parser("ingest", help="Land raw files and write bronze Parquet"))
+    p_weather = sub.add_parser("weather", help="Fetch hourly ERA5 weather from Open-Meteo")
+    p_weather.add_argument("--force", action="store_true", help="Re-fetch closed years too")
     sub.add_parser("build", help="Run dbt build (seeds, models, tests)")
-    sub.add_parser("analyze", help="Run trends, Madrid Central and forecast analyses")
+    sub.add_parser("analyze", help="Run every analysis the data supports")
     sub.add_parser("publish", help="Export marts to data/published for the dashboard")
     p_ask = sub.add_parser("ask", help="Ask a question about the data in plain English")
     p_ask.add_argument("question", nargs="+")
@@ -111,8 +129,8 @@ def main(argv: list[str] | None = None) -> None:
     add_ingest_args(sub.add_parser("all", help="ingest + build + analyze + publish"))
 
     args = parser.parse_args(argv)
-    handlers = {"ingest": _ingest, "build": _build, "analyze": _analyze, "publish": _publish,
-                "ask": _ask, "eval-llm": _eval_llm, "all": _all}
+    handlers = {"ingest": _ingest, "weather": _weather, "build": _build, "analyze": _analyze,
+                "publish": _publish, "ask": _ask, "eval-llm": _eval_llm, "all": _all}
     handlers[args.command](args)
 
 
