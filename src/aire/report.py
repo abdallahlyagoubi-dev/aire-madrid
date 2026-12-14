@@ -147,7 +147,9 @@ def _deweather_section(d: dict) -> list[str]:
     lines = [
         "## 3. Weather or progress? (deweathering)",
         "",
-        f"Weather: {d['weather_source']}, {d['period'][0]} to {d['period'][1]}.",
+        f"Weather: {d['weather_source']}. Modelled days: {d['period'][0]} to {d['period'][1]}. "
+        f"Typical weather is drawn from {d['weather_pool']['n_days']:,} days with complete "
+        f"weather between {d['weather_pool']['first']} and {d['weather_pool']['last']}.",
         "",
         f"City-wide model, scored on months it never saw: R² {m['r2']:.2f} with weather, "
         f"{m['r2_without_weather']:.2f} without, so weather explains about "
@@ -168,7 +170,15 @@ def _deweather_section(d: dict) -> list[str]:
             f"(**{c['normalised_change_pct']:+.1f}%**) |",
             f"| Weather's part of the change | {c['weather_contribution_pts']:+.1f} points |",
             "",
+            f"Re-fitted {c['n_runs']} times with different random seeds, the weather-removed "
+            f"change ranged from {c['normalised_change_range'][0]:+.1f}% to "
+            f"{c['normalised_change_range'][1]:+.1f}%.",
+            "",
         ]
+    if d["city"].get("short_record"):
+        lines += ["With under three years of air data, the trend term can't fully separate a "
+                  "real change from an unusual season; treat the weather-removed change as "
+                  "approximate until the 2015–2024 history is loaded.", ""]
     return lines
 
 
