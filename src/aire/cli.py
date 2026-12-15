@@ -96,9 +96,11 @@ def _all(args) -> None:
     import requests
 
     _ingest(args)
+    from aire.weather import RateLimited
+
     try:
         _weather(args)
-    except requests.RequestException as exc:  # weather is optional: the rest still runs
+    except (requests.RequestException, RateLimited) as exc:  # optional: the rest still runs
         print(f"weather: skipped ({exc})")
     _build(args)
     _analyze(args)
