@@ -105,8 +105,19 @@ def fetch_year(year: int, *, today: date | None = None, timeout: int = 120) -> s
     if end < start:
         raise ValueError(f"no ERA5 data for {year} yet")
     for attempt in range(1, RETRIES + 1):
-        resp = requests.get(API_URL, params=request_params(start, end), timeout=timeout,
-                            headers={"User-Agent": USER_AGENT})
+        try:
+            resp = requests.get(API_URL, params=request_params(start, end), timeout=timeout,
+                                headers={"User-Agent": USER_AGENT})
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            # A dropped or stalled connection (seen on GitHub's runners) is retried like a
+            # 5xx; only the last attempt gives up.
+            if attempt == RETRIES:
+                raise
+            wait = 15 * 2 ** (attempt - 1)
+            log.warning("Open-Meteo connection failed for %d (%s); retry %d/%d in %ds",
+                        year, type(exc).__name__, attempt, RETRIES - 1, wait)
+            time.sleep(wait)
+            continue
         # The free API is rate-limited: on 429 (or a server hiccup) wait, as asked, and retry.
         if resp.status_code == 429 and (_retry_after(resp, cap=None) or 0) > MAX_WAIT:
             # The daily quota is spent: waiting minutes won't help, so say so at once.

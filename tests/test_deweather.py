@@ -238,3 +238,27 @@ def test_long_term_compares_whole_years_only():
     assert (lt["from_year"], lt["to_year"]) == (2015, 2025)  # 2026 isn't whole yet
     assert lt["observed_change_pct"] == pytest.approx(-33.3, abs=0.1)
     assert lt["normalised_change_pct"] == pytest.approx(-25.0, abs=0.1)
+
+
+
+def test_weather_retries_a_dropped_connection(monkeypatch):
+    from aire import weather
+
+    calls = []
+
+    class Resp:
+        status_code, headers, text = 200, {}, "ok"
+
+        def raise_for_status(self):
+            pass
+
+    def flaky_get(*a, **k):
+        calls.append(1)
+        if len(calls) < 3:
+            raise weather.requests.Timeout("read timed out")
+        return Resp()
+
+    monkeypatch.setattr(weather.requests, "get", flaky_get)
+    monkeypatch.setattr(weather.time, "sleep", lambda s: None)
+    assert weather.fetch_year(2025, today=__import__("datetime").date(2026, 6, 1)) == "ok"
+    assert len(calls) == 3
