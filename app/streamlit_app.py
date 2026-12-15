@@ -438,6 +438,77 @@ def signed(v: float, digits: int = 1) -> str:
     return f"{v:+.{digits}f}".replace("-", "\u2212")
 
 
+POLLUTANT_LABELS = {"NO2": "NO₂", "PM10": "PM10", "PM2.5": "PM2.5"}
+# Weather section: amber is the weather's influence, white what's left without it.
+WEATHER_AMBER, WEATHER_FREE, CALENDAR_SLATE = "#EBA24A", "#F4F7FA", "#6E8CA6"
+# Within the limit is blue and over it is amber, with a hard switch at the limit itself:
+# 19 and 22 must never look alike when one passes and the other fails. Each side gets
+# deeper the further a station is from the limit (up to twice the limit).
+WITHIN_FAR, WITHIN_NEAR = "#3B82B5", "#25415A"
+OVER_NEAR, OVER_FAR = "#5E4426", "#C47D2F"
+MISSING = "#152435"
+
+
+def compliance_heading(pol: str, metric: str, std: str, limit: float) -> str:
+    what = "annual average" if metric == "annual_mean" else "days above the daily limit"
+    unit = "µg/m³" if metric == "annual_mean" else "days a year allowed"
+    sw = ('<i style="display:inline-block;width:11px;height:11px;border-radius:3px;'
+          'margin-right:6px;vertical-align:-1px;background:{}"></i>')
+    return (
+        f'<p style="color:{TEXT};font-size:1rem;font-weight:600;margin:1.2rem 0 0.35rem">'
+        f"{POLLUTANT_LABELS.get(pol, pol)}, {what}, against the "
+        f"{STANDARD_LABELS[std]} ({limit:g} {unit})</p>"
+        f'<p style="color:{MUTED};font-size:0.84rem;margin:0 0 0.2rem;display:flex;'
+        f'flex-wrap:wrap;gap:4px 18px">'
+        f"<span>{sw.format(WITHIN_FAR)}Within the limit</span>"
+        f"<span>{sw.format(OVER_FAR)}Over the limit</span>"
+        f"<span>Stronger colour: further from the limit</span>"
+        f"<span>– no complete year of data</span></p>"
+    )
+
+
+def cell_label(v: float, limit: float) -> str:
+    """Whole numbers, except where rounding would hide which side of the limit a value is
+    on (20.3 over a limit of 20 must not read "20", like a 19.8 that passes)."""
+    if np.isnan(v):
+        return ""
+    return f"{v:.1f}" if round(v) == round(limit) and v != limit else f"{v:.0f}"
+
+
+def compliance_heatmap(comp_df: pd.DataFrame, grid: pd.DataFrame, metric: str,
+                       limit: float) -> go.Figure:
+    passes = comp_df.pivot(index="station_name", columns="year", values="passes")
+    passes = passes.reindex(index=grid.index, columns=grid.columns)
+    values = grid.to_numpy(dtype=float)
+    missing = np.isnan(values)
+    # Colour position: value / limit on [0, 2]; anything that passes stays below 1, so a
+    # value exactly at the limit (which passes) is blue.
+    ratio = np.clip(values / max(float(limit), 1.0), 0, 2)
+    ratio = np.where(passes.to_numpy(dtype=bool) & ~missing, np.minimum(ratio, 0.999), ratio)
+    ratio = np.where(~passes.to_numpy(dtype=bool) & ~missing, np.maximum(ratio, 1.001), ratio)
+    x = [str(c) for c in grid.columns]
+    unit = "µg/m³" if metric == "annual_mean" else "days"
+    fig = go.Figure()
+    fig.add_trace(go.Heatmap(  # missing years: a quiet cell with a dash
+        z=np.where(missing, 1.0, np.nan), x=x, y=grid.index, showscale=False,
+        colorscale=[[0, MISSING], [1, MISSING]], xgap=3, ygap=3,
+        text=np.where(missing, "–", ""), texttemplate="%{text}",
+        textfont=dict(color=MUTED, size=12),
+        hovertemplate="%{y}, %{x}: no complete year of data<extra></extra>"))
+    fig.add_trace(go.Heatmap(
+        z=np.where(missing, np.nan, ratio), x=x, y=grid.index, zmin=0, zmax=2,
+        showscale=False, xgap=3, ygap=3,
+        colorscale=[[0, WITHIN_FAR], [0.5, WITHIN_NEAR], [0.5, OVER_NEAR], [1, OVER_FAR]],
+        customdata=values, text=[[cell_label(v, limit) for v in row] for row in values],
+        texttemplate="%{text}", textfont=dict(color=TEXT, size=12),
+        hovertemplate=f"%{{y}}, %{{x}}: %{{customdata:.1f}} {unit}<extra></extra>"))
+    fig.update_xaxes(type="category", side="top", tickfont=dict(color=MUTED))
+    fig.update_yaxes(autorange="reversed", showgrid=False, tickfont=dict(color=TEXT))
+    fig = style(fig, 680, hover="closest")
+    fig.update_layout(margin=dict(l=4, r=4, t=28, b=8))
+    return fig
+
+
 def weather_part_note(points: float) -> str:
     """What the sign of (measured change - weather-free change) means, in words."""
     if abs(points) < 0.5:
@@ -750,19 +821,9 @@ elif section == "Limits":
                   f"{int(passing.loc[latest, 'sum'])} of {int(passing.loc[latest, 'count'])}")
         unit = "µg/m³" if metric == "annual_mean" else "days allowed"
         c2.metric("Limit", f"{limit:g} {unit}")
-        # Diverging around the limit: blue under it, amber over it, neutral at it.
-        fig = go.Figure(go.Heatmap(
-            z=grid.values, x=[str(c) for c in grid.columns], y=grid.index,
-            colorscale=[[0, "#2E6A92"], [0.5, "#2A3440"], [1, "#C07A2E"]], zmid=float(limit),
-            text=np.round(grid.values, 0), texttemplate="%{text:.0f}",
-            textfont=dict(color=TEXT, size=12), xgap=3, ygap=3,
-            colorbar=dict(thickness=8, outlinewidth=0, tickfont=dict(color=MUTED)),
-            hovertemplate="%{y}, %{x}: %{z:.1f}<extra></extra>"))
-        fig.update_xaxes(type="category", side="top")
-        fig.update_yaxes(autorange="reversed", showgrid=False, tickfont=dict(color=TEXT))
-        what = "annual average" if metric == "annual_mean" else "days above the daily limit"
-        fig.update_layout(title=f"{pol}, {what}: blue is within the limit, amber is over it")
-        st.plotly_chart(style(fig, 680, hover="closest"), width="stretch", config=PLOT_CONFIG)
+        st.markdown(compliance_heading(pol, metric, std, limit), unsafe_allow_html=True)
+        st.plotly_chart(compliance_heatmap(comp_df, grid, metric, limit), width="stretch",
+                        config=PLOT_CONFIG)
 
 # --- Weather --------------------------------------------------------------------------
 elif section == "Weather":
@@ -839,22 +900,40 @@ much was the sky.</li>
         monthly_df = pd.DataFrame(city["monthly"])
         monthly_df = monthly_df[monthly_df.n_days >= 20]
         monthly_df["month"] = pd.to_datetime(monthly_df["month"])
+        # In this section amber is the weather's influence and white is what's left once
+        # it's taken out: the measured line swings with the seasons, the white line is the
+        # level people set.
         fig = go.Figure()
-        fig.add_scatter(x=monthly_df.month, y=monthly_df.observed, name="As measured",
-                        mode="lines", line=dict(color=MUTED, width=1.6))
+        fig.add_scatter(x=monthly_df.month, y=monthly_df.observed,
+                        name="As measured, weather included", mode="lines",
+                        line=dict(color="rgba(235,162,74,0.92)", width=1.8),
+                        hovertemplate="%{y:.1f} µg/m³")
+        fig.add_scatter(x=monthly_df.month, y=monthly_df.normalised, mode="lines",
+                        line=dict(color="rgba(244,247,250,0.13)", width=11, shape="spline"),
+                        hoverinfo="skip", showlegend=False)  # a soft glow under the line
         fig.add_scatter(x=monthly_df.month, y=monthly_df.normalised, name="With weather removed",
-                        mode="lines", line=dict(color=TEXT, width=2.6))
+                        mode="lines", line=dict(color=WEATHER_FREE, width=3, shape="spline"),
+                        hovertemplate="%{y:.1f} µg/m³")
+        for when, label in (("2018-12-01", "Madrid Central"), ("2020-03-14", "Lockdown")):
+            t = pd.Timestamp(when)
+            if monthly_df.month.min() <= t <= monthly_df.month.max():
+                fig.add_shape(type="line", x0=t, x1=t, y0=0, y1=1, yref="paper",
+                              line=dict(color="#4A6074", width=1, dash="dot"))
+                fig.add_annotation(x=t, y=1, yref="paper", text=label, showarrow=False,
+                                   xanchor="left", yanchor="top", xshift=5,
+                                   font=dict(color=MUTED, size=11))
         fig.update_layout(title="City-wide NO₂ by month (µg/m³)")
-        st.plotly_chart(style(fig, 400), width="stretch", config=PLOT_CONFIG)
+        st.plotly_chart(style(fig, 420), width="stretch", config=PLOT_CONFIG)
 
         def curve(points: list[dict], title: str, xlabel: str, color: str) -> go.Figure:
             d = pd.DataFrame(points)
             f = go.Figure()
             f.add_scatter(x=pd.concat([d.x, d.x[::-1]]), y=pd.concat([d.hi, d.lo[::-1]]),
-                          fill="toself", fillcolor="rgba(237,241,244,0.08)", line=dict(width=0),
+                          fill="toself", fillcolor="rgba(235,162,74,0.16)", line=dict(width=0),
                           hoverinfo="skip", showlegend=False)
             f.add_scatter(x=d.x, y=d.effect, mode="lines+markers", showlegend=False,
-                          line=dict(color=color, width=2.4), marker=dict(size=6, color=color),
+                          line=dict(color=color, width=2.6, shape="spline", smoothing=0.6),
+                          marker=dict(size=7, color=color, line=dict(color=NIGHT, width=1.5)),
                           hovertemplate=f"{xlabel} %{{x:.0f}}: %{{y:+.1f}} µg/m³<extra></extra>")
             f.add_hline(y=0, line_width=1, line_color=MUTED, line_dash="dot")
             f.update_layout(title=title)
@@ -865,23 +944,27 @@ much was the sky.</li>
 
         c1, c2 = st.columns(2, gap="large")
         c1.plotly_chart(curve(city["mixing_curve"], "A low lid traps it",
-                              "Height of the mixed air layer (m)", HAZE[2]),
+                              "Height of the mixed air layer (m)", WEATHER_AMBER),
                         width="stretch", config=PLOT_CONFIG)
-        c2.plotly_chart(curve(city["wind_curve"], "Wind clears it", "Average wind (m/s)", HAZE[2]),
+        c2.plotly_chart(curve(city["wind_curve"], "Wind clears it", "Average wind (m/s)",
+                              WEATHER_AMBER),
                         width="stretch", config=PLOT_CONFIG)
 
         drivers_df = pd.DataFrame(city["drivers"]).head(7).iloc[::-1]
         fig = go.Figure()
-        for is_weather, name, color in ((True, "Weather", TEXT),
-                                        (False, "Calendar and long-term trend", "#4A6074")):
+        for is_weather, name, color in ((True, "Weather", WEATHER_AMBER),
+                                        (False, "Calendar and long-term trend", CALENDAR_SLATE)):
             d = drivers_df[(drivers_df.kind == "weather") == is_weather]
-            fig.add_bar(x=d.ugm3, y=d.driver, orientation="h", name=name, width=0.55,
-                        marker=dict(color=color),
+            fig.add_bar(x=d.ugm3, y=d.driver, orientation="h", name=name, width=0.6,
+                        marker=dict(color=color), text=[f"{v:.1f}" for v in d.ugm3],
+                        textposition="outside", textfont=dict(color=TEXT, size=12),
+                        cliponaxis=False,
                         hovertemplate="%{y}: %{x:.1f} µg/m³<extra></extra>")
-        fig.update_layout(title="What moves NO₂ on a typical day (µg/m³)")
+        fig.update_layout(title="What moves NO₂ on a typical day (µg/m³)", barcornerradius=4)
         fig.update_yaxes(showgrid=False, tickfont=dict(color=TEXT), categoryorder="array",
                          categoryarray=drivers_df.driver.tolist())
-        fig.update_xaxes(showgrid=True, gridcolor=HAIRLINE)
+        fig.update_xaxes(showgrid=True, gridcolor=HAIRLINE,
+                         range=[0, float(drivers_df.ugm3.max()) * 1.12])
         st.plotly_chart(style(fig, 360, hover="closest"), width="stretch", config=PLOT_CONFIG)
         without = (f"{m['r2_without_weather']:.0%}" if m["r2_without_weather"] > 0.005
                    else "almost none")
