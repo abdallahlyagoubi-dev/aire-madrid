@@ -99,8 +99,12 @@ models:
               arguments:
                 min_value: 0
                 max_value: 1
+      - name: year_is_over
+        description: The data reaches 31 December of this year.
       - name: meets_data_capture
-        description: Coverage >= data_capture_threshold (85%). Only these years are judged against limits.
+        description: >
+          Coverage >= data_capture_threshold (85%) and the year is over. Only these years
+          are judged against limits.
 
   - name: mart_annual_compliance
     description: >

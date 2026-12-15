@@ -83,3 +83,34 @@ def test_weather_models_build_and_average_wind_as_a_vector(tmp_data, tmp_path):
     assert len(w) == 3 and (w.n_hours == 24).all()
     assert (w.wind_v_ms < -2.9).all() and (w.wind_u_ms.abs() < 0.01).all()
     assert (w.rain_hours == 4).all()
+
+
+def test_a_year_in_progress_is_never_judged(tmp_data, tmp_path):
+    """Eleven months clear the 85% capture rule, but a year without its December isn't
+    complete: the missing winter month would make the annual average look cleaner."""
+    import calendar
+
+    import duckdb
+
+    lines = SAMPLE_FILE.read_text().splitlines()
+    header, jan = lines[0], [line for line in lines[1:] if ';"01";' in line]
+    rows = []
+    for month in range(1, 12):  # January to November
+        days = calendar.monthrange(2025, month)[1]
+        for line in jan:
+            f = line.split(";")
+            f[6] = f'"{month:02d}"'
+            for d in range(days + 1, 32):  # impossible dates are zero and flagged N
+                f[7 + 2 * (d - 1)], f[8 + 2 * (d - 1)] = '"0"', '"N"'
+            rows.append(";".join(f))
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    (inbox / SAMPLE_FILE.name).write_text("\n".join([header, *rows]) + "\n")
+    ingest_directory(inbox)
+    run_dbt("build")
+
+    con = duckdb.connect(str(config.WAREHOUSE_PATH), read_only=True)
+    coverage, over, judged = con.execute(
+        "select coverage, year_is_over, meets_data_capture from mart_annual_station "
+        "where station_code = 35 and pollutant = 'NO2'").fetchone()
+    assert coverage > 0.85 and not over and not judged
