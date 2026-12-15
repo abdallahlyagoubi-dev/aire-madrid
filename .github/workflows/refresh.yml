@@ -1,21 +1,30 @@
 name: Monthly refresh
 
-# The city republishes the current-year file once a month. On the 5th of each month:
-# download it and the latest weather, rebuild the warehouse (all data tests must pass),
-# re-run the analyses,
-# and commit the refreshed published marts and reports if anything changed.
+# Keeps the site current with no one at the keyboard. Once a month:
 #
-# Historical years must already be ingested once by hand (see README): this job only
-# re-downloads the files marked `mutable: true` in config/sources.yml, plus any
-# immutable file listed there with a URL.
+# 1. ask the Madrid portal's API where each daily file lives, download the ones that can
+#    change (the current year), and rebuild any month the daily files are missing from
+#    the hourly archive (each rebuild is checked first; see config/sources.yml);
+# 2. fetch the latest hourly weather (ERA5 via Open-Meteo);
+# 3. rebuild the warehouse (all data tests must pass), re-run the analyses, publish;
+# 4. commit the refreshed tables and reports. The site redeploys from the commit.
+#
+# Raw files, the bronze layer and the checksum manifest are cached between runs, so a
+# closed year the city silently revises stops the job (GitHub emails the owner) instead
+# of quietly changing published history. Weather is allowed to fail (the free API has a
+# daily quota): the run then keeps the previous weather and says so in the log.
+#
+# The city republished the current-year file on 13 December 2026; the 18th leaves room
+# for a late month.
 
 on:
-  # Manual only for now. Re-enable the schedule once config/sources.yml lists every yearly
-  # file: the job rebuilds from what it can download, so with only the current-year file
-  # listed it would replace the published history with the current year alone.
-  # schedule:
-  #   - cron: "17 6 5 * *"
+  schedule:
+    - cron: "17 6 18 * *"
   workflow_dispatch:
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -23,6 +32,7 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +55,7 @@ jobs:
         run: aire ingest --download
 
       - name: Fetch hourly weather (ERA5 via Open-Meteo)
+        continue-on-error: true
         run: aire weather
 
       - name: Build warehouse and run data tests
