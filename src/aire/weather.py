@@ -29,7 +29,7 @@ from aire.ingest import IntegrityError, load_manifest, save_manifest, sha256
 log = logging.getLogger(__name__)
 
 API_URL = "https://archive-api.open-meteo.com/v1/archive"
-FIRST_YEAR = 2015
+FIRST_YEAR = 2014
 ERA5_DELAY_DAYS = 6
 HOURLY = [
     "temperature_2m",

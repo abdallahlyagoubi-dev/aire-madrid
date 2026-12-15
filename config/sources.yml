@@ -5,12 +5,29 @@
 # so it is marked mutable and re-downloaded on each refresh. Closed years are immutable:
 # once ingested, their checksum must never change. If it does, ingestion stops and tells
 # you, because a silently revised historical file is something you want to know about.
+#
+# Each file must hold only the years it is published as, and no two files may be the same
+# file: both are checked on ingest. Resource ids come from the portal's CKAN API
+# (package_show), where the description of each says which year it is.
 
 dataset:
   package: 201410-0-calidad-aire-diario
+  api_url: "https://datos.madrid.es/api/3/action/package_show?id={package}"
   url_template: "https://datos.madrid.es/dataset/{package}/resource/{resource}/download/{resource}.csv"
 
 resources:
+  - {id: 201410-29-calidad-aire-diario-csv, years: [2014]}
+  - {id: 201410-27-calidad-aire-diario-csv, years: [2015]}
+  - {id: 201410-26-calidad-aire-diario-csv, years: [2016]}
+  - {id: 201410-25-calidad-aire-diario-csv, years: [2017]}
+  - {id: 201410-20-calidad-aire-diario-csv, years: [2018]}
+  - {id: 201410-17-calidad-aire-diario-csv, years: [2019]}
+  - {id: 201410-14-calidad-aire-diario-csv, years: [2020]}
+  - {id: 201410-10-calidad-aire-diario-csv, years: [2021]}
+  - {id: 201410-72-calidad-aire-diario-csv, years: [2022]}
+  - {id: 201410-5-calidad-aire-diario-csv, years: [2023]}
+  - {id: 201410-4-calidad-aire-diario-csv, years: [2024]}
   - id: 201410-2-calidad-aire-diario-csv
-    description: "2025 onwards (updated monthly)"
+    description: "2025 onwards (republished monthly)"
+    years: [2025, 2026, 2027]
     mutable: true
