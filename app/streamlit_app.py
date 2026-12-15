@@ -63,8 +63,11 @@ html, body, .stApp, .stMarkdown, .stText, button, input, textarea, label, p, li,
 [data-testid="stWidgetLabel"] *, .stButton button, .stSelectbox * {{ font-family: {FONT} !important; }}
 .stApp {{ background: {NIGHT}; }}
 .block-container {{ max-width: 1120px; padding-top: 1.2rem; padding-bottom: 5rem; }}
-header[data-testid="stHeader"] {{ background: transparent; height: 0; }}
-[data-testid="stToolbar"], footer {{ display: none; }}
+/* Streamlit's own header isn't used. Hidden outright: newer versions ignore a zero height
+   and leave an invisible 60px layer over the top of the page that swallows clicks on the
+   links and, in some states, shows as a grey bar. */
+header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
+[data-testid="stStatusWidget"], [data-testid="stToolbar"], footer {{ display: none !important; }}
 
 /* Top bar */
 .topbar {{ display: flex; justify-content: space-between; align-items: center;
