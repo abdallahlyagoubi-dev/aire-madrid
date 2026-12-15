@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import io
 import logging
+import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
@@ -31,6 +32,12 @@ log = logging.getLogger(__name__)
 API_URL = "https://archive-api.open-meteo.com/v1/archive"
 FIRST_YEAR = 2014
 ERA5_DELAY_DAYS = 6
+# ERA5's newest months are preliminary ("ERA5T") and are replaced by the final data about
+# two to three months later, so a year only counts as closed (immutable) this long after
+# it ends. Closing it sooner would turn every routine revision into an integrity error.
+ERA5_FINAL_DAYS = 100
+RETRIES = 5
+MAX_WAIT = 300  # seconds; a provider asking for longer gets a clear error instead
 HOURLY = [
     "temperature_2m",
     "relative_humidity_2m",
@@ -97,10 +104,36 @@ def fetch_year(year: int, *, today: date | None = None, timeout: int = 120) -> s
     end = min(date(year, 12, 31), today - timedelta(days=ERA5_DELAY_DAYS))
     if end < start:
         raise ValueError(f"no ERA5 data for {year} yet")
-    resp = requests.get(API_URL, params=request_params(start, end), timeout=timeout,
-                        headers={"User-Agent": USER_AGENT})
-    resp.raise_for_status()
-    return resp.text
+    for attempt in range(1, RETRIES + 1):
+        resp = requests.get(API_URL, params=request_params(start, end), timeout=timeout,
+                            headers={"User-Agent": USER_AGENT})
+        # The free API is rate-limited: on 429 (or a server hiccup) wait, as asked, and retry.
+        if resp.status_code == 429 and (_retry_after(resp, cap=None) or 0) > MAX_WAIT:
+            # The daily quota is spent: waiting minutes won't help, so say so at once.
+            hours = _retry_after(resp, cap=None) / 3600
+            raise RateLimited(f"Open-Meteo's daily request limit is used up; it resets in about "
+                              f"{hours:.0f} hours. Nothing was written.")
+        if resp.status_code in (429, 500, 502, 503, 504) and attempt < RETRIES:
+            wait = _retry_after(resp) or 15 * 2 ** (attempt - 1)
+            log.warning("Open-Meteo answered %d for %d; retry %d/%d in %ds",
+                        resp.status_code, year, attempt, RETRIES - 1, wait)
+            time.sleep(wait)
+            continue
+        resp.raise_for_status()
+        return resp.text
+    raise RuntimeError("unreachable")  # pragma: no cover
+
+
+class RateLimited(RuntimeError):
+    """The provider's quota is spent for longer than it's worth waiting."""
+
+
+def _retry_after(resp: requests.Response, cap: int | None = MAX_WAIT) -> int | None:
+    try:
+        seconds = int(resp.headers.get("Retry-After", ""))
+    except ValueError:
+        return None
+    return seconds if cap is None else min(seconds, cap)
 
 
 def ingest_text(text: str, year: int, *, mutable: bool, url: str = API_URL) -> WeatherResult:
@@ -141,16 +174,20 @@ def download_and_ingest(*, today: date | None = None, force: bool = False) -> li
     today = today or date.today()
     last_year = (today - timedelta(days=ERA5_DELAY_DAYS)).year
     manifest = load_manifest()
-    results = []
+    results, fetched = [], {}
     for year in range(FIRST_YEAR, last_year + 1):
         sid = source_id(year)
-        # A year is closed once ERA5 covers all of it.
-        closed = date(year, 12, 31) <= today - timedelta(days=ERA5_DELAY_DAYS)
+        # A year is closed once ERA5's final (not preliminary) data covers all of it.
+        closed = date(year, 12, 31) <= today - timedelta(days=ERA5_FINAL_DAYS)
         if closed and sid in manifest and not manifest[sid].get("mutable", True) and not force:
             results.append(WeatherResult(sid, "unchanged", manifest[sid]["hours"]))
             continue
         log.info("Fetching ERA5 weather for %d", year)
-        results.append(ingest_text(fetch_year(year, today=today), year, mutable=not closed))
+        fetched[year] = (fetch_year(year, today=today), closed)
+    # All or nothing: only once every year has arrived is anything written, so a run cut
+    # short by the provider never leaves a patchwork of years behind.
+    for year, (text, closed) in fetched.items():
+        results.append(ingest_text(text, year, mutable=not closed))
     return results
 
 

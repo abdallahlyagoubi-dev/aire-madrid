@@ -154,3 +154,87 @@ def test_madrid_central_reads_the_deweathered_panel(tmp_path):
     assert sorted(panel.columns) == ["35", "8"]  # a year-long outage can't be filled
     assert len(panel) == len(months) and panel["35"].eq(28.0).all()
     assert mc.load_deweathered_panel(tmp_path / "missing.csv") is None
+
+
+
+def test_weather_retries_when_rate_limited(monkeypatch):
+    from aire import weather
+
+    calls = []
+
+    class Resp:
+        def __init__(self, code):
+            self.status_code, self.headers, self.text = code, {"Retry-After": "1"}, "ok"
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise weather.requests.HTTPError(str(self.status_code))
+
+    def fake_get(*a, **k):
+        calls.append(1)
+        return Resp(429 if len(calls) < 3 else 200)
+
+    monkeypatch.setattr(weather.requests, "get", fake_get)
+    monkeypatch.setattr(weather.time, "sleep", lambda s: None)
+    assert weather.fetch_year(2025, today=__import__("datetime").date(2026, 6, 1)) == "ok"
+    assert len(calls) == 3
+
+
+def test_a_weather_year_closes_only_once_era5_is_final(monkeypatch, tmp_data):
+    from datetime import date
+
+    from aire import weather
+
+    seen = {}
+    monkeypatch.setattr(weather, "fetch_year", lambda year, today: OPEN_METEO_CSV)
+    monkeypatch.setattr(weather, "ingest_text",
+                        lambda text, year, mutable: seen.setdefault(year, mutable) and None
+                        or weather.WeatherResult(str(year), "ingested", 2))
+    monkeypatch.setattr(weather, "FIRST_YEAR", 2025)
+    weather.download_and_ingest(today=date(2026, 1, 20))
+    assert seen[2025] is True  # December 2025 is still preliminary in January
+    seen.clear()
+    weather.download_and_ingest(today=date(2026, 5, 1))
+    assert seen[2025] is False
+
+
+
+def test_a_spent_daily_quota_fails_at_once(monkeypatch):
+    from aire import weather
+
+    class Resp:
+        status_code, headers, text = 429, {"Retry-After": "29810"}, ""
+
+    monkeypatch.setattr(weather.requests, "get", lambda *a, **k: Resp())
+    monkeypatch.setattr(weather.time, "sleep", lambda s: pytest.fail("should not wait"))
+    with pytest.raises(weather.RateLimited, match="resets in about 8 hours"):
+        weather.fetch_year(2025, today=__import__("datetime").date(2026, 6, 1))
+
+
+def test_weather_writes_nothing_unless_every_year_arrives(monkeypatch, tmp_data):
+    from datetime import date
+
+    from aire import weather
+
+    def fetch(year, today):
+        if year == 2026:
+            raise weather.RateLimited("quota")
+        return OPEN_METEO_CSV
+
+    monkeypatch.setattr(weather, "fetch_year", fetch)
+    monkeypatch.setattr(weather, "FIRST_YEAR", 2025)
+    with pytest.raises(weather.RateLimited):
+        weather.download_and_ingest(today=date(2026, 6, 1))
+    assert not weather.has_bronze()
+
+
+
+def test_long_term_compares_whole_years_only():
+    idx = pd.date_range("2015-01-01", "2026-11-01", freq="MS")
+    t = pd.DataFrame({"observed": 30.0, "normalised": 28.0, "n_days": 30}, index=idx)
+    t.loc[t.index.year == 2025, ["observed", "normalised"]] = [20.0, 21.0]
+    t.loc["2016-03-01", "n_days"] = 4  # 2016 has a broken month: still fine, it's not an end
+    lt = dw.compare_long_term(t)
+    assert (lt["from_year"], lt["to_year"]) == (2015, 2025)  # 2026 isn't whole yet
+    assert lt["observed_change_pct"] == pytest.approx(-33.3, abs=0.1)
+    assert lt["normalised_change_pct"] == pytest.approx(-25.0, abs=0.1)

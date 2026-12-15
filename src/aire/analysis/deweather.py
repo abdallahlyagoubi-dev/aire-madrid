@@ -229,6 +229,28 @@ def compare_years(month_table: pd.DataFrame) -> dict | None:
     }
 
 
+def compare_long_term(month_table: pd.DataFrame) -> dict | None:
+    """The first full year against the last: every month present in both (with
+    MIN_DAYS_PER_MONTH days), so the two annual averages describe whole years."""
+    full = month_table[month_table.n_days >= MIN_DAYS_PER_MONTH]
+    complete = sorted(y for y, g in full.groupby(full.index.year) if len(g) == 12)
+    if len(complete) < 3:
+        return None
+    first, last = complete[0], complete[-1]
+    a, b = full[full.index.year == first], full[full.index.year == last]
+    obs = (b.observed.mean() / a.observed.mean() - 1) * 100
+    norm = (b.normalised.mean() / a.normalised.mean() - 1) * 100
+    return {
+        "from_year": int(first), "to_year": int(last),
+        "observed_from": round(float(a.observed.mean()), 1),
+        "observed_to": round(float(b.observed.mean()), 1),
+        "normalised_from": round(float(a.normalised.mean()), 1),
+        "normalised_to": round(float(b.normalised.mean()), 1),
+        "observed_change_pct": round(float(obs), 1),
+        "normalised_change_pct": round(float(norm), 1),
+    }
+
+
 # --- Run ----------------------------------------------------------------------------------
 def deweather_series(y: pd.Series, weather: pd.DataFrame, typical: pd.DataFrame,
                      *, score: bool = True, seed: int = SEED) -> dict:
@@ -308,6 +330,7 @@ def run(con, out_dir: Path | None = None) -> dict:
         "city": {
             "metrics": city["metrics"],
             "comparison": comparison,
+            "long_term": compare_long_term(city_month),
             "short_record": city["metrics"]["n_days"] < SHORT_RECORD_DAYS,
             "drivers": drivers(city["model"], city["x"]).round(2).to_dict(orient="records"),
             "wind_curve": effect_curve(city["model"], city["x"], "Wind speed", "wind_speed_mean_ms"),
