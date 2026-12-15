@@ -69,12 +69,40 @@ html, body, .stApp, .stMarkdown, .stText, button, input, textarea, label, p, li,
 header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
 [data-testid="stStatusWidget"], [data-testid="stToolbar"], footer {{ display: none !important; }}
 
-/* Top bar */
-.topbar {{ display: flex; justify-content: space-between; align-items: center;
-  padding: 6px 0 14px; border-bottom: 1px solid {HAIRLINE}; margin-bottom: 4.5rem; }}
-.wordmark {{ font-weight: 600; letter-spacing: -0.01em; color: {TEXT}; font-size: 1rem; }}
-.topbar a {{ color: {MUTED}; text-decoration: none; font-size: 0.92rem; margin-left: 22px; }}
-.topbar a:hover {{ color: {TEXT}; }}
+/* Top bar: a mark that holds the whole scale (clear sky to haze), the date the data
+   reaches (it refreshes itself monthly), and a horizon line with haze glowing on it. */
+.topbar {{ display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 8px 0 18px; }}
+.brand {{ display: inline-flex; align-items: center; gap: 11px; color: {TEXT}; font-size: 1.04rem;
+  font-weight: 650; letter-spacing: -0.015em; }}
+.brand .mark {{ width: 20px; height: 20px; border-radius: 50%; flex: 0 0 auto;
+  background: linear-gradient(160deg, #5E92B4 8%, {HAZE[1]} 45%, {HAZE[3]} 78%, {HAZE[4]} 96%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 0 16px rgba(255, 194, 122, 0.30); }}
+.topnav {{ display: inline-flex; align-items: center; gap: 22px; }}
+.fresh {{ display: inline-flex; align-items: center; gap: 8px; color: {MUTED}; font-size: 0.82rem;
+  font-variant-numeric: tabular-nums; }}
+.fresh i {{ width: 6px; height: 6px; border-radius: 50%; background: {HAZE[4]};
+  box-shadow: 0 0 8px rgba(255, 194, 122, 0.7); }}
+.topnav a {{ display: inline-flex; align-items: center; line-height: 1.2; color: {MUTED};
+  text-decoration: none; font-size: 0.92rem; transition: color 120ms; }}
+.fresh {{ line-height: 1.2; }}
+.topnav a:hover {{ color: {TEXT}; }}
+.topnav a.codebtn {{ display: inline-flex; align-items: center; gap: 7px; color: {TEXT};
+  border: 1px solid {HAIRLINE}; border-radius: 999px; padding: 6px 14px 6px 12px;
+  background: rgba(255, 255, 255, 0.025); transition: border-color 120ms, color 120ms; }}
+.topnav a.codebtn:hover {{ color: {SKY}; border-color: {SKY}; }}
+.topnav a.codebtn svg {{ width: 15px; height: 15px; }}
+.horizon {{ position: relative; height: 1px; margin-bottom: 4.5rem;
+  background: linear-gradient(90deg, rgba(34, 54, 74, 0) 0%, {HAIRLINE} 12%,
+    rgba(235, 162, 74, 0.55) 50%, {HAIRLINE} 88%, rgba(34, 54, 74, 0) 100%); }}
+.horizon::after {{ content: ""; position: absolute; left: 25%; right: 25%; top: -7px; height: 14px;
+  background: radial-gradient(ellipse at center, rgba(235, 162, 74, 0.20), transparent 70%);
+  pointer-events: none; }}
+@media (max-width: 640px) {{
+  .fresh {{ display: none; }}
+  .topnav {{ gap: 14px; }}
+  .horizon {{ margin-bottom: 2.8rem; }}
+}}
 
 /* Hero */
 .hero {{ text-align: center; max-width: 820px; margin: 0 auto; }}
@@ -655,14 +683,21 @@ def method_board(y: dict) -> str:
 
 
 # --- Top bar and hero -----------------------------------------------------------------
+span = q("select min(measured_on) as f, max(measured_on) as l from fct_daily_measurement")
+CODE_ICON = ('<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" '
+             'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+             '<path d="M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4"/></svg>')
 st.markdown(
-    f'<div class="topbar"><span class="wordmark">Madrid air</span><span>'
-    f'<a href="{REPO_URL}#how-it-works">How it works</a>'
-    f'<a href="{REPO_URL}">Code</a></span></div>',
+    f'<div class="topbar"><span class="brand"><span class="mark" aria-hidden="true"></span>'
+    f"Madrid air</span>"
+    f'<nav class="topnav"><span class="fresh" title="Refreshed every month from the city\'s '
+    f'open-data portal"><i></i>Data to {span.l[0]:%B %Y}</span>'
+    f'<a href="{REPO_URL}#how-it-works" target="_blank" rel="noopener">How it works</a>'
+    f'<a class="codebtn" href="{REPO_URL}" target="_blank" rel="noopener">{CODE_ICON}Code</a>'
+    f'</nav></div><div class="horizon"></div>',
     unsafe_allow_html=True,
 )
 
-span = q("select min(measured_on) as f, max(measured_on) as l from fct_daily_measurement")
 hero_year = latest_complete_year("NO2")
 if hero_year:
     comp = q("""select standard, count(*) filter (where passes) as p,
