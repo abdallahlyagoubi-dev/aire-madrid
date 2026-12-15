@@ -70,15 +70,26 @@ def save_manifest(manifest: dict) -> None:
 
 
 def ingest_file(
-    path: Path, source_id: str | None = None, *, mutable: bool = True, url: str | None = None
+    path: Path, source_id: str | None = None, *, mutable: bool = True, url: str | None = None,
+    years: list[int] | None = None,
 ) -> IngestResult:
-    """Copy one raw file into raw/, parse it and write bronze/<source_id>.parquet."""
+    """Copy one raw file into raw/, parse it and write bronze/<source_id>.parquet.
+
+    ``years``: the years this resource is published as. The file's own dates must fall
+    in them, and it must not be byte-for-byte the same file as another resource: open
+    data portals do sometimes publish one year's file under another year's name.
+    """
     path = Path(path)
     source_id = source_id or source_id_from_filename(path)
     checksum = sha256(path)
     manifest = load_manifest()
     previous = manifest.get(source_id)
     bronze_path = config.BRONZE_DIR / f"{source_id}.parquet"
+    twin = next((sid for sid, m in manifest.items()
+                 if sid != source_id and m.get("sha256") == checksum), None)
+    if twin:
+        raise IntegrityError(f"{source_id} is the same file as {twin} (identical checksum): "
+                             "one file has been published, or downloaded, under two names.")
 
     if previous and previous["sha256"] == checksum and bronze_path.exists():
         log.info("%s unchanged, skipping", source_id)
@@ -96,6 +107,10 @@ def ingest_file(
         shutil.copyfile(path, raw_copy)
 
     long, report = parse_daily_file(raw_copy)
+    if years is not None and not set(report.years) <= set(years):
+        raw_copy.unlink()
+        raise IntegrityError(f"{source_id} is published as {sorted(years)} but holds data for "
+                             f"{sorted(report.years)}.")
     ingested_at = datetime.now(UTC).replace(microsecond=0)
     long["source_id"] = source_id
     long["source_sha256"] = checksum

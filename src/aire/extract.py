@@ -21,7 +21,26 @@ def load_sources(path: Path = config.SOURCES_FILE) -> dict:
     return yaml.safe_load(path.read_text())
 
 
-def resource_url(sources: dict, resource_id: str) -> str:
+def resource_urls(sources: dict, *, timeout: int = 30) -> dict[str, str]:
+    """Ask the portal's CKAN API where each file lives today.
+
+    The addresses can't be guessed: the current-year file is republished monthly under a
+    new, timestamped name. Falls back to the documented pattern if the API is down.
+    """
+    ds = sources["dataset"]
+    try:
+        resp = requests.get(ds["api_url"].format(package=ds["package"]), timeout=timeout,
+                            headers={"User-Agent": USER_AGENT})
+        resp.raise_for_status()
+        return {r["id"]: r["url"] for r in resp.json()["result"]["resources"]}
+    except (requests.RequestException, KeyError, ValueError) as exc:
+        log.warning("CKAN API unavailable (%s); using the URL pattern instead", exc)
+        return {}
+
+
+def resource_url(sources: dict, resource_id: str, urls: dict[str, str] | None = None) -> str:
+    if urls and resource_id in urls:
+        return urls[resource_id]
     ds = sources["dataset"]
     return ds["url_template"].format(package=ds["package"], resource=resource_id)
 
@@ -57,14 +76,15 @@ def download_and_ingest(*, force: bool = False) -> list[IngestResult]:
     """
     sources = load_sources()
     manifest = load_manifest()
+    urls = resource_urls(sources)
     results = []
     for res in sources["resources"]:
         rid, mutable = res["id"], bool(res.get("mutable", False))
         if rid in manifest and not mutable and not force:
             log.info("%s already ingested and immutable, skipping download", rid)
             continue
-        url = resource_url(sources, rid)
+        url = resource_url(sources, rid, urls)
         log.info("Downloading %s", url)
         path = download(url, config.RAW_DIR / "_downloads" / f"{rid}.csv")
-        results.append(ingest_file(path, rid, mutable=mutable, url=url))
+        results.append(ingest_file(path, rid, mutable=mutable, url=url, years=res.get("years")))
     return results
