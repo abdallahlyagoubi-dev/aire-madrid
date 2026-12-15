@@ -3,8 +3,8 @@
 [![CI](https://github.com/abdallahlyagoubi-dev/aire-madrid/actions/workflows/ci.yml/badge.svg)](https://github.com/abdallahlyagoubi-dev/aire-madrid/actions/workflows/ci.yml)
 [![Live dashboard](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://aire-madrid.streamlit.app)
 
-An end-to-end data project on the official readings from Madrid's 24 air-quality
-monitoring stations. It covers:
+An end-to-end data project on the official daily readings from Madrid's 24 air-quality
+monitoring stations, January 2014 to today, refreshed automatically every month. It covers:
 
 - ingestion that checks every file before accepting it
 - a tested dbt + DuckDB warehouse
@@ -21,7 +21,15 @@ monitoring stations. It covers:
 
 ![The dashboard: every monitoring station placed on bands from "meets the WHO guideline" to "over the legal limit"](docs/screenshot.png)
 
-## What the data says (2025)
+## What the data says
+
+**NO₂ fell by about a third in eleven years, and it wasn't the weather.** At the same 23
+stations, the annual average dropped from 35.0 µg/m³ in 2014 to 22.5 in 2025. With the
+weather taken out, city-wide NO₂ still fell 43% between 2015 and 2025 (45% as measured).
+In 2014–2016 no neighbourhood was estimated within the EU limit that applies from 2030;
+in 2025, 40 of 128 were.
+
+### 2025, station by station
 
 | Pollutant | Stations judged | Network average | Meet today's EU limit | Meet the 2030 EU limit | Meet the WHO guideline |
 |---|---|---|---|---|---|
@@ -39,12 +47,21 @@ south-east. 40 of 128 neighbourhoods are estimated within the 2030 limit.
 
 ![The neighbourhood map: each of Madrid's 128 neighbourhoods coloured by its estimated NO₂, with a card for the selected one](docs/neighbourhoods.png)
 
-Weather explains about 76% of NO₂'s day-to-day swings. The biggest factor is the height of
-the air layer over the city: on days when that lid sits at 200 m, NO₂ runs about
-15 µg/m³ above a typical day. From January–October 2025 to the same months of 2026,
-city-wide NO₂ fell 5.9% as measured but only about 2% to 2.5% with the weather taken out,
-so more than half of the fall was weather. With under two years of data that remaining
-change is approximate: almost all of it comes from January and February 2025.
+### Weather, Madrid Central, tomorrow
+
+- **Weather** explains about half of NO₂'s day-to-day swings on top of the calendar and
+  the long-term trend. The biggest factor is the height of the air layer over the city:
+  when that lid sits at 200 m, NO₂ runs about 20 µg/m³ above a typical day. Over the
+  latest year (January–November 2025 to 2026), NO₂ fell 6.9% as measured but only 2.4%
+  with the weather removed.
+- **Madrid Central** cut NO₂ at Plaza del Carmen by about 4.3 µg/m³ (−10%) against its
+  synthetic comparison group. The estimate holds with the weather removed (−10.7%),
+  without nearby stations (−13.9%) and in a difference-in-differences cross-check
+  (−16%), and a fake start date shows nothing (+0.1). But the placebo test ranks Plaza
+  del Carmen 2nd of 24 stations (p = 0.08): consistent and sizeable, suggestive rather
+  than conclusive. With 24 stations, no result could score better than p = 0.04.
+- **Tomorrow's NO₂:** LightGBM beats "tomorrow equals today" by 10.6% (mean error 6.7
+  against 7.5 µg/m³) over 2022–2025, each year predicted by a model that never saw it.
 
 ## How it works
 
@@ -146,10 +163,11 @@ free guesses: "tomorrow equals today" and "same weekday last week".
 - [x] Ingestion, warehouse, data tests, compliance analysis, dashboard, "ask the data"
 - [x] Neighbourhood estimates, with the method chosen by validation
 - [x] Weather pipeline and deweathering
-- [ ] Load the 2015–2024 history, then publish the Madrid Central and forecast results
-      (both are built and unit-tested and only need the data)
+- [x] The 2014–2026 history, the Madrid Central study and the forecast backtest
+- [x] A monthly refresh on GitHub Actions (air quality and weather), with no one at the
+      keyboard
 - [ ] Score the "ask the data" layer on the full evaluation set
-- [ ] Re-enable the monthly refresh once every yearly file is listed in `config/sources.yml`
+- [ ] Weather in the forecast
 - [ ] v2: hourly data, for the hourly NO₂ limit and Madrid's traffic-protocol triggers
 
 ## Limitations
@@ -160,7 +178,11 @@ free guesses: "tomorrow equals today" and "same weekday last week".
   and subtracts nothing, so a station can fail here and pass officially, mainly for PM10.
 - **Daily data only.** The hourly NO₂ limit and ozone's 8-hour target are out of scope.
 - **One station inside the zone.** The Madrid Central result describes the centre of the
-  zone, not the whole city.
+  zone, not the whole city, and the placebo test can't do better than p = 0.04 with 24
+  stations.
+- **December 2024 is rebuilt.** The city's 2024 daily file stops on 30 November. That
+  month is rebuilt from the hourly archive with the city's own rule, after the same rule
+  reproduced November 2024 (95% of values identical, all within one rounding unit).
 - **The neighbourhood map is an estimate from 23 points.** It shows the city-wide
   gradient, not differences between streets, and its ranges are wide (about ±6 µg/m³).
 - **The weather grid is 25 km.** It describes the city's weather, not a street's.
@@ -182,7 +204,7 @@ make setup                     # pip install -e ".[dev]"
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
 make all                       # ingest → weather → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 82 tests, including an end-to-end run on real data
+make test                      # 95 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:

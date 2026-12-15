@@ -204,3 +204,42 @@ width. Hover works through one CSS `:has()` rule per neighbourhood, with no scri
 no iframe. The colour scale is anchored on the standards (the WHO guideline at the cool
 end, the 2030 limit in the middle), not on the data's range, so a colour means the same
 thing every year.
+
+## 17. A missing month is rebuilt, not ignored, and only after the rebuild proves itself
+
+The city's 2024 daily file stops on 30 November and its "2025 onwards" file starts in
+January, so December 2024 is missing. Dropping it would bias 2024 low: a winter month is
+NO₂'s worst. The hourly archive has December, so `gapfill.py` rebuilds it with the city's
+own rule (a day is valid with 18+ validated hours; its value is their mean, rounded as the
+daily files round that pollutant). The rule is trusted only after it reproduces a month
+where both exist: on November 2024, 95% of rebuilt values are identical and all are within
+one rounding unit (the city averages unrounded hourly readings and publishes rounded
+ones). Below the thresholds, nothing is written. An official daily value always beats a
+rebuilt one in staging.
+
+The same checks found nothing wrong elsewhere: the portal's 2015, 2016 and 2017 files have
+identical sizes (as do 2019 and 2020), which looked like one file published three times.
+Ingest now refuses a file identical to another year's, or holding dates outside its year;
+all twelve passed.
+
+## 18. A year still in progress is never "complete"
+
+The 85% capture rule alone let 2026 count as a complete year in November: eleven months
+clear 85%. But the missing month is December, so the annual average would have been biased
+low and the headline would have moved to an unfinished year. A year now needs 85% of its
+days *and* data reaching 31 December.
+
+## 19. The monthly refresh runs unattended, so failures are designed
+
+GitHub Actions runs `aire ingest --download`, `aire weather`, `aire build`, `aire analyze`
+and `aire publish` on the 18th of each month and commits what changed; the site redeploys
+from the commit.
+
+* **File addresses come from the portal's API**, because the current-year file is
+  republished under a new timestamped name each month.
+* **Raw files and the checksum manifest are cached between runs**, so a closed year the
+  city silently revises stops the job and emails the owner.
+* **Weather may fail without stopping the run.** The free weather API has a daily quota
+  (shared, from some networks). A spent quota fails at once rather than waiting hours, a
+  year whose ERA5 data is still preliminary stays open for 100 days, and weather is
+  written all-or-nothing, so a run cut short never leaves a patchwork of years.
