@@ -488,6 +488,17 @@ def color_range(lim: dict[str, float]) -> tuple[float, float]:
 def neighbourhood_card(y: dict, chosen: str | None, lim: dict[str, float]) -> str:
     rows = sorted(y["barrios"], key=lambda r: r["estimate"])
     n = len(rows)
+    if not chosen and y["method"] == "network_mean":
+        # No mapping method beat the plain average this year: every neighbourhood gets it.
+        within = rows[0]["estimate"] <= lim["eu_2030"]
+        return (f'<div class="ncard"><p class="nlead">In {y["year"]}, no way of mapping the '
+                "gaps between stations predicted a hidden station better than the plain "
+                f"network average, so every neighbourhood gets that average: "
+                f"<strong>{value(rows[0]['estimate'])} µg/m³</strong>.</p>"
+                f"<p>That's {'within' if within else 'above'} the EU limit that applies from "
+                f"2030 ({lim['eu_2030']:g} µg/m³). The station dots show how much places "
+                "really differed.</p>"
+                f'<p class="nhint">Pick a neighbourhood above, or another year.</p></div>')
     if not chosen:
         lo_b, hi_b = rows[0], rows[-1]
         within = sum(r["estimate"] <= lim["eu_2030"] for r in rows)
@@ -604,16 +615,19 @@ if section == "Neighbourhoods":
                     unsafe_allow_html=True)
     else:
         years = sorted(nbh["years"])
-        year = years[-1]
-        if len(years) > 1:
-            year = st.segmented_control("Year", years, default=year, key="nyear",
-                                        label_visibility="collapsed") or year
+        # Read the slider's value before drawing it, so the heading above it can name the year.
+        year = st.session_state.get("nyear", years[-1])
+        year = year if year in nbh["years"] else years[-1]
         y = nbh["years"][year]
         lim = limits("NO2")
         heading("Your neighbourhood",
                 f"An estimate of {year} NO₂ for each of Madrid's {len(y['barrios'])} "
                 f"neighbourhoods, built from the {len(y['stations'])} stations with a full "
                 "year of data. It describes a typical street away from main roads.")
+        if len(years) > 1:
+            slider_col, _ = st.columns([2, 3])
+            slider_col.select_slider(f"Year ({years[0]} to {years[-1]})", options=years,
+                                     value=years[-1], key="nyear")
         names = sorted((b["name"] for b in y["barrios"]), key=str.casefold)
         left, right = st.columns([3, 2], gap="large")
         with right:
@@ -769,13 +783,37 @@ much was the sky.</li>
         )
     else:
         city = dw["city"]
-        c, m = city["comparison"], city["metrics"]
+        c, m, lt = city["comparison"], city["metrics"], city.get("long_term")
         if c:
             span_txt = f"{c['from_year']} to {c['to_year']}, {month_span(c['months'])}"
             lo_r, hi_r = c.get("normalised_change_range", [c["normalised_change_pct"]] * 2)
             rerun_txt = (f"{signed(lo_r)}% to {signed(hi_r)}% across {c['n_runs']} model runs"
                          if "n_runs" in c else
                          f"{c['normalised_from']:.1f} to {c['normalised_to']:.1f} µg/m³")
+        if lt:
+            # The long run is the question that matters; the latest year goes underneath.
+            share = (lt["observed_change_pct"] - lt["normalised_change_pct"])
+            st.markdown(
+                f'<div class="stats">'
+                f'<div><span class="lbl">As measured, {lt["from_year"]} to {lt["to_year"]}</span>'
+                f'<span class="big">{signed(lt["observed_change_pct"], 0)}%</span>'
+                f'<span class="sub">{lt["observed_from"]:.1f} to {lt["observed_to"]:.1f} µg/m³'
+                f"</span></div>"
+                f'<div><span class="lbl">With weather removed</span>'
+                f'<span class="big">{signed(lt["normalised_change_pct"], 0)}%</span>'
+                f'<span class="sub">{lt["normalised_from"]:.1f} to {lt["normalised_to"]:.1f} µg/m³'
+                f"</span></div>"
+                f'<div><span class="lbl">Weather\'s part of the change</span>'
+                f'<span class="big">{signed(share, 0)}</span>'
+                f'<span class="sub">percentage points</span></div></div>',
+                unsafe_allow_html=True,
+            )
+            if c:
+                st.markdown(
+                    f'<p class="note">Latest year ({span_txt}): {signed(c["observed_change_pct"])}% '
+                    f"as measured, {signed(c['normalised_change_pct'])}% with weather removed "
+                    f"({rerun_txt}).</p>", unsafe_allow_html=True)
+        elif c:
             st.markdown(
                 f'<div class="stats">'
                 f'<div><span class="lbl">As measured</span>'
@@ -883,12 +921,26 @@ unusual or just noise.</li>
             st.warning(f"Before the zone, the comparison group missed Plaza del Carmen by "
                        f"{s['pre_fit_error_pct']:.0f}% of its level on average, so treat this "
                        "estimate with caution.")
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Estimated effect on NO₂", f"{s['mean_effect_ugm3']:+.1f} µg/m³",
-                  f"{s['mean_effect_pct']:+.1f}%", delta_color="inverse")
-        c2.metric("Chance it's noise (placebo test)", f"{s['placebo_p_value']:.2f}")
-        c3.metric("Naive before/after", f"{s['naive_carmen_change_pct']:+.1f}%",
-                  f"other stations {s['naive_network_change_pct']:+.1f}%", delta_color="off")
+        # A p-value isn't "the chance it's noise": it's how often a station picked at random
+        # shows a gap this large. Say what the test found, then what that's worth.
+        p = s["placebo_p_value"]
+        strength = ("clear at the usual 5% level" if p <= 0.05 else
+                    "suggestive, not conclusive" if p <= 0.10 else "not distinguishable from noise")
+        st.markdown(
+            f'<div class="stats">'
+            f'<div><span class="lbl">Estimated effect on NO₂</span>'
+            f'<span class="big">{signed(s["mean_effect_ugm3"])} µg/m³</span>'
+            f'<span class="sub">{signed(s["mean_effect_pct"])}% against the comparison group'
+            f"</span></div>"
+            f'<div><span class="lbl">Placebo test</span>'
+            f'<span class="big">{ordinal(s["placebo_rank"])} of {s["n_placebos"] + 1}</span>'
+            f'<span class="sub">stations by size of gap; p = {p:.2f}, {strength}</span></div>'
+            f'<div><span class="lbl">Naive before and after</span>'
+            f'<span class="big">{signed(s["naive_carmen_change_pct"])}%</span>'
+            f'<span class="sub">other stations {signed(s["naive_network_change_pct"])}% over the '
+            f"same months</span></div></div>",
+            unsafe_allow_html=True,
+        )
         if s.get("deweathered_effect_ugm3") is not None:
             st.markdown(
                 f'<p class="note">With the weather taken out first (see Weather), the estimate '
