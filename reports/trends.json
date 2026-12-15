@@ -1,10 +1,208 @@
 {
-  "first_year": 2025,
+  "first_year": 2014,
   "last_year": 2025,
   "no2_same_stations_n": 23,
-  "no2_network_mean_first": 22.5,
+  "no2_network_mean_first": 35.0,
   "no2_network_mean_last": 22.5,
   "no2_by_type": [
+    {
+      "year": 2014,
+      "station_type": "suburban",
+      "mean_value": 17.9,
+      "n_stations": 3
+    },
+    {
+      "year": 2014,
+      "station_type": "urban background",
+      "mean_value": 33.9,
+      "n_stations": 12
+    },
+    {
+      "year": 2014,
+      "station_type": "urban traffic",
+      "mean_value": 42.4,
+      "n_stations": 9
+    },
+    {
+      "year": 2015,
+      "station_type": "suburban",
+      "mean_value": 21.9,
+      "n_stations": 3
+    },
+    {
+      "year": 2015,
+      "station_type": "urban background",
+      "mean_value": 40.8,
+      "n_stations": 12
+    },
+    {
+      "year": 2015,
+      "station_type": "urban traffic",
+      "mean_value": 47.6,
+      "n_stations": 9
+    },
+    {
+      "year": 2016,
+      "station_type": "suburban",
+      "mean_value": 20.1,
+      "n_stations": 3
+    },
+    {
+      "year": 2016,
+      "station_type": "urban background",
+      "mean_value": 38.4,
+      "n_stations": 12
+    },
+    {
+      "year": 2016,
+      "station_type": "urban traffic",
+      "mean_value": 44.9,
+      "n_stations": 9
+    },
+    {
+      "year": 2017,
+      "station_type": "suburban",
+      "mean_value": 24.1,
+      "n_stations": 3
+    },
+    {
+      "year": 2017,
+      "station_type": "urban background",
+      "mean_value": 41.4,
+      "n_stations": 12
+    },
+    {
+      "year": 2017,
+      "station_type": "urban traffic",
+      "mean_value": 47.8,
+      "n_stations": 9
+    },
+    {
+      "year": 2018,
+      "station_type": "suburban",
+      "mean_value": 19.9,
+      "n_stations": 3
+    },
+    {
+      "year": 2018,
+      "station_type": "urban background",
+      "mean_value": 35.6,
+      "n_stations": 12
+    },
+    {
+      "year": 2018,
+      "station_type": "urban traffic",
+      "mean_value": 43.4,
+      "n_stations": 9
+    },
+    {
+      "year": 2019,
+      "station_type": "suburban",
+      "mean_value": 20.8,
+      "n_stations": 3
+    },
+    {
+      "year": 2019,
+      "station_type": "urban background",
+      "mean_value": 33.6,
+      "n_stations": 12
+    },
+    {
+      "year": 2019,
+      "station_type": "urban traffic",
+      "mean_value": 40.6,
+      "n_stations": 9
+    },
+    {
+      "year": 2020,
+      "station_type": "suburban",
+      "mean_value": 16.2,
+      "n_stations": 3
+    },
+    {
+      "year": 2020,
+      "station_type": "urban background",
+      "mean_value": 27.0,
+      "n_stations": 12
+    },
+    {
+      "year": 2020,
+      "station_type": "urban traffic",
+      "mean_value": 31.3,
+      "n_stations": 8
+    },
+    {
+      "year": 2021,
+      "station_type": "suburban",
+      "mean_value": 18.0,
+      "n_stations": 3
+    },
+    {
+      "year": 2021,
+      "station_type": "urban background",
+      "mean_value": 29.0,
+      "n_stations": 12
+    },
+    {
+      "year": 2021,
+      "station_type": "urban traffic",
+      "mean_value": 32.9,
+      "n_stations": 8
+    },
+    {
+      "year": 2022,
+      "station_type": "suburban",
+      "mean_value": 17.6,
+      "n_stations": 3
+    },
+    {
+      "year": 2022,
+      "station_type": "urban background",
+      "mean_value": 29.0,
+      "n_stations": 11
+    },
+    {
+      "year": 2022,
+      "station_type": "urban traffic",
+      "mean_value": 31.4,
+      "n_stations": 8
+    },
+    {
+      "year": 2023,
+      "station_type": "suburban",
+      "mean_value": 17.0,
+      "n_stations": 3
+    },
+    {
+      "year": 2023,
+      "station_type": "urban background",
+      "mean_value": 27.9,
+      "n_stations": 11
+    },
+    {
+      "year": 2023,
+      "station_type": "urban traffic",
+      "mean_value": 30.3,
+      "n_stations": 8
+    },
+    {
+      "year": 2024,
+      "station_type": "suburban",
+      "mean_value": 15.6,
+      "n_stations": 3
+    },
+    {
+      "year": 2024,
+      "station_type": "urban background",
+      "mean_value": 23.0,
+      "n_stations": 12
+    },
+    {
+      "year": 2024,
+      "station_type": "urban traffic",
+      "mean_value": 26.0,
+      "n_stations": 9
+    },
     {
       "year": 2025,
       "station_type": "suburban",
@@ -42,6 +240,402 @@
     }
   ],
   "compliance": [
+    {
+      "pollutant": "NO2",
+      "year": 2014,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 24,
+      "n_passing": 17
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2014,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 1
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2014,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 2
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2014,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 24,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2015,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 24,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2015,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 1
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2015,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 2
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2015,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 24,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2016,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 24,
+      "n_passing": 15
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2016,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 1
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2016,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2016,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 24,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2017,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 24,
+      "n_passing": 8
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2017,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 1
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2017,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 1
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2017,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 24,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2018,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 24,
+      "n_passing": 17
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2018,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 2
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2018,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 2
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2018,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 24,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2019,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 24,
+      "n_passing": 22
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2019,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 1
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2019,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 1
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2019,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 24,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2020,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 23,
+      "n_passing": 22
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2020,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 23,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2020,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 23,
+      "n_passing": 4
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2020,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 23,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2021,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 23,
+      "n_passing": 22
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2021,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 23,
+      "n_passing": 2
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2021,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 23,
+      "n_passing": 4
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2021,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 23,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2022,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 22,
+      "n_passing": 22
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2022,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 22,
+      "n_passing": 2
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2022,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 22,
+      "n_passing": 4
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2022,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 22,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2023,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 22,
+      "n_passing": 22
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2023,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 22,
+      "n_passing": 2
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2023,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 22,
+      "n_passing": 5
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2023,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 22,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2024,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 24,
+      "n_passing": 24
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2024,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 6
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2024,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 24,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "NO2",
+      "year": 2024,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 24,
+      "n_passing": 0
+    },
     {
       "pollutant": "NO2",
       "year": 2025,
@@ -113,6 +707,501 @@
       "standard_label": "WHO 2021 guideline",
       "n_assessable": 0,
       "n_passing": 0
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2014,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2014,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2014,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 8
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2014,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2014,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 12,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2015,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2015,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2015,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 5
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2015,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 9
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2015,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 12,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2016,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2016,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2016,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 9
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2016,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2016,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 12,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2017,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2017,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2017,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 8
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2017,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2017,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 12,
+      "n_passing": 1
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2018,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2018,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2018,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 9
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2018,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 11
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2018,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 12,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2019,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2019,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2019,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 13,
+      "n_passing": 9
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2019,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2019,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 13,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2020,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2020,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2020,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 13,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2020,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 13,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2020,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 13,
+      "n_passing": 4
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2021,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2021,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2021,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 13,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2021,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 13,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2021,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 13,
+      "n_passing": 1
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2022,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2022,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 12,
+      "n_passing": 12
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2022,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 4
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2022,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 12,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2022,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 12,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2023,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2023,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2023,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 13,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2023,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2023,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 13,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2024,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2024,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 13,
+      "n_passing": 13
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2024,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 13,
+      "n_passing": 7
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2024,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 13,
+      "n_passing": 11
+    },
+    {
+      "pollutant": "PM10",
+      "year": 2024,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 13,
+      "n_passing": 2
     },
     {
       "pollutant": "PM10",
@@ -202,6 +1291,402 @@
       "metric": "annual_mean",
       "standard_label": "WHO 2021 guideline",
       "n_assessable": 0,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2014,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 6,
+      "n_passing": 6
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2014,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 6,
+      "n_passing": 2
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2014,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 6,
+      "n_passing": 6
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2014,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 6,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2015,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 5,
+      "n_passing": 5
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2015,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 5,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2015,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 5,
+      "n_passing": 2
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2015,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 5,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2016,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 6,
+      "n_passing": 6
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2016,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 6,
+      "n_passing": 1
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2016,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 6,
+      "n_passing": 6
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2016,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 6,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2017,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 6,
+      "n_passing": 6
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2017,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 6,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2017,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 6,
+      "n_passing": 6
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2017,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 6,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2018,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 5,
+      "n_passing": 5
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2018,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 5,
+      "n_passing": 2
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2018,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 5,
+      "n_passing": 5
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2018,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 5,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2019,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 7,
+      "n_passing": 7
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2019,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 7,
+      "n_passing": 5
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2019,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 7,
+      "n_passing": 7
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2019,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 7,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2020,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 7,
+      "n_passing": 7
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2020,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 7,
+      "n_passing": 5
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2020,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 7,
+      "n_passing": 7
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2020,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 7,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2021,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 8,
+      "n_passing": 8
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2021,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 8,
+      "n_passing": 4
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2021,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 8,
+      "n_passing": 8
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2021,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 8,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2022,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 7,
+      "n_passing": 7
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2022,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 7,
+      "n_passing": 6
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2022,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 7,
+      "n_passing": 7
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2022,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 7,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2023,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 8,
+      "n_passing": 8
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2023,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 8,
+      "n_passing": 6
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2023,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 8,
+      "n_passing": 8
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2023,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 8,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2024,
+      "standard": "eu_2008",
+      "metric": "annual_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 8,
+      "n_passing": 8
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2024,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 8,
+      "n_passing": 7
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2024,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 8,
+      "n_passing": 8
+    },
+    {
+      "pollutant": "PM2.5",
+      "year": 2024,
+      "standard": "who_2021",
+      "metric": "annual_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 8,
       "n_passing": 0
     },
     {

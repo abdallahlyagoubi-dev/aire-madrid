@@ -1,0 +1,243 @@
+{
+  "test_years": [
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "training_starts": "2014-01-01",
+  "metrics": [
+    {
+      "test_year": 2022,
+      "model": "persistence",
+      "mae": 8.05,
+      "rmse": 10.87,
+      "skill_vs_persistence_pct": 0.0,
+      "mae_on_days_above_50": 12.23,
+      "exceedance_recall": 0.52,
+      "exceedance_precision": 0.51,
+      "n": 8443
+    },
+    {
+      "test_year": 2022,
+      "model": "seasonal_naive",
+      "mae": 11.05,
+      "rmse": 14.35,
+      "skill_vs_persistence_pct": -37.4,
+      "mae_on_days_above_50": 20.05,
+      "exceedance_recall": 0.33,
+      "exceedance_precision": 0.34,
+      "n": 8443
+    },
+    {
+      "test_year": 2022,
+      "model": "ridge",
+      "mae": 7.14,
+      "rmse": 9.48,
+      "skill_vs_persistence_pct": 11.3,
+      "mae_on_days_above_50": 11.34,
+      "exceedance_recall": 0.51,
+      "exceedance_precision": 0.6,
+      "n": 8443
+    },
+    {
+      "test_year": 2022,
+      "model": "lightgbm",
+      "mae": 6.99,
+      "rmse": 9.33,
+      "skill_vs_persistence_pct": 13.2,
+      "mae_on_days_above_50": 11.01,
+      "exceedance_recall": 0.54,
+      "exceedance_precision": 0.59,
+      "n": 8443
+    },
+    {
+      "test_year": 2023,
+      "model": "persistence",
+      "mae": 7.85,
+      "rmse": 10.7,
+      "skill_vs_persistence_pct": 0.0,
+      "mae_on_days_above_50": 11.79,
+      "exceedance_recall": 0.59,
+      "exceedance_precision": 0.58,
+      "n": 8379
+    },
+    {
+      "test_year": 2023,
+      "model": "seasonal_naive",
+      "mae": 11.41,
+      "rmse": 15.53,
+      "skill_vs_persistence_pct": -45.4,
+      "mae_on_days_above_50": 20.65,
+      "exceedance_recall": 0.3,
+      "exceedance_precision": 0.33,
+      "n": 8379
+    },
+    {
+      "test_year": 2023,
+      "model": "ridge",
+      "mae": 7.1,
+      "rmse": 9.38,
+      "skill_vs_persistence_pct": 9.5,
+      "mae_on_days_above_50": 11.54,
+      "exceedance_recall": 0.51,
+      "exceedance_precision": 0.7,
+      "n": 8379
+    },
+    {
+      "test_year": 2023,
+      "model": "lightgbm",
+      "mae": 7.18,
+      "rmse": 9.6,
+      "skill_vs_persistence_pct": 8.5,
+      "mae_on_days_above_50": 12.21,
+      "exceedance_recall": 0.49,
+      "exceedance_precision": 0.66,
+      "n": 8379
+    },
+    {
+      "test_year": 2024,
+      "model": "persistence",
+      "mae": 6.88,
+      "rmse": 9.28,
+      "skill_vs_persistence_pct": 0.0,
+      "mae_on_days_above_50": 12.38,
+      "exceedance_recall": 0.41,
+      "exceedance_precision": 0.41,
+      "n": 8657
+    },
+    {
+      "test_year": 2024,
+      "model": "seasonal_naive",
+      "mae": 11.09,
+      "rmse": 14.73,
+      "skill_vs_persistence_pct": -61.3,
+      "mae_on_days_above_50": 23.25,
+      "exceedance_recall": 0.2,
+      "exceedance_precision": 0.17,
+      "n": 8657
+    },
+    {
+      "test_year": 2024,
+      "model": "ridge",
+      "mae": 6.5,
+      "rmse": 8.52,
+      "skill_vs_persistence_pct": 5.4,
+      "mae_on_days_above_50": 11.1,
+      "exceedance_recall": 0.35,
+      "exceedance_precision": 0.46,
+      "n": 8657
+    },
+    {
+      "test_year": 2024,
+      "model": "lightgbm",
+      "mae": 6.36,
+      "rmse": 8.4,
+      "skill_vs_persistence_pct": 7.5,
+      "mae_on_days_above_50": 10.82,
+      "exceedance_recall": 0.35,
+      "exceedance_precision": 0.42,
+      "n": 8657
+    },
+    {
+      "test_year": 2025,
+      "model": "persistence",
+      "mae": 7.32,
+      "rmse": 9.87,
+      "skill_vs_persistence_pct": 0.0,
+      "mae_on_days_above_50": 14.0,
+      "exceedance_recall": 0.33,
+      "exceedance_precision": 0.33,
+      "n": 8137
+    },
+    {
+      "test_year": 2025,
+      "model": "seasonal_naive",
+      "mae": 10.64,
+      "rmse": 14.33,
+      "skill_vs_persistence_pct": -45.4,
+      "mae_on_days_above_50": 25.97,
+      "exceedance_recall": 0.14,
+      "exceedance_precision": 0.13,
+      "n": 8137
+    },
+    {
+      "test_year": 2025,
+      "model": "ridge",
+      "mae": 6.42,
+      "rmse": 8.39,
+      "skill_vs_persistence_pct": 12.3,
+      "mae_on_days_above_50": 13.17,
+      "exceedance_recall": 0.25,
+      "exceedance_precision": 0.5,
+      "n": 8137
+    },
+    {
+      "test_year": 2025,
+      "model": "lightgbm",
+      "mae": 6.37,
+      "rmse": 8.45,
+      "skill_vs_persistence_pct": 13.0,
+      "mae_on_days_above_50": 12.91,
+      "exceedance_recall": 0.3,
+      "exceedance_precision": 0.52,
+      "n": 8137
+    },
+    {
+      "test_year": "all",
+      "model": "persistence",
+      "mae": 7.52,
+      "rmse": 10.2,
+      "skill_vs_persistence_pct": 0.0,
+      "mae_on_days_above_50": 12.31,
+      "exceedance_recall": 0.5,
+      "exceedance_precision": 0.5,
+      "n": 33616
+    },
+    {
+      "test_year": "all",
+      "model": "seasonal_naive",
+      "mae": 11.05,
+      "rmse": 14.74,
+      "skill_vs_persistence_pct": -47.0,
+      "mae_on_days_above_50": 21.59,
+      "exceedance_recall": 0.27,
+      "exceedance_precision": 0.27,
+      "n": 33616
+    },
+    {
+      "test_year": "all",
+      "model": "ridge",
+      "mae": 6.79,
+      "rmse": 8.96,
+      "skill_vs_persistence_pct": 9.7,
+      "mae_on_days_above_50": 11.59,
+      "exceedance_recall": 0.45,
+      "exceedance_precision": 0.6,
+      "n": 33616
+    },
+    {
+      "test_year": "all",
+      "model": "lightgbm",
+      "mae": 6.72,
+      "rmse": 8.96,
+      "skill_vs_persistence_pct": 10.6,
+      "mae_on_days_above_50": 11.64,
+      "exceedance_recall": 0.46,
+      "exceedance_precision": 0.57,
+      "n": 33616
+    }
+  ],
+  "feature_importance_pct": {
+    "no2_t": 59.6,
+    "no_t": 8.1,
+    "no2_roll28": 5.9,
+    "city_no2_t": 4.8,
+    "target_dow": 4.0,
+    "no2_roll7": 3.5,
+    "city_no2_t1": 2.9,
+    "target_doy_sin": 2.4,
+    "city_no2_roll7": 2.3,
+    "target_doy_cos": 2.0
+  }
+}
