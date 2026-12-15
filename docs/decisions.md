@@ -172,7 +172,7 @@ failing, so the air-quality warehouse never depends on a second provider.
 
 One gap in the provider's data: ERA5 on Open-Meteo has no boundary-layer height for
 January to June 2024. Those days are left out of the pool of "typical weather" days
-rather than filled in; the pool still holds over 4,000 days from 2015 to 2026.
+rather than filled in; the pool still holds over 4,500 days from 2014 to 2026.
 
 ## 15. Deweathering: the method air-quality agencies use
 

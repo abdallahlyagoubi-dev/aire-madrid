@@ -438,6 +438,15 @@ def signed(v: float, digits: int = 1) -> str:
     return f"{v:+.{digits}f}".replace("-", "\u2212")
 
 
+def weather_part_note(points: float) -> str:
+    """What the sign of (measured change - weather-free change) means, in words."""
+    if abs(points) < 0.5:
+        return "percentage points: the weather made no real difference"
+    if points < 0:
+        return "percentage points of the fall were the weather"
+    return "percentage points: the weather hid part of the improvement"
+
+
 def month_span(months: list[int]) -> str:
     if months == list(range(months[0], months[-1] + 1)):
         return MONTHS[months[0] - 1] if len(months) == 1 else \
@@ -805,7 +814,7 @@ much was the sky.</li>
                 f"</span></div>"
                 f'<div><span class="lbl">Weather\'s part of the change</span>'
                 f'<span class="big">{signed(share, 0)}</span>'
-                f'<span class="sub">percentage points</span></div></div>',
+                f'<span class="sub">{weather_part_note(share)}</span></div></div>',
                 unsafe_allow_html=True,
             )
             if c:
