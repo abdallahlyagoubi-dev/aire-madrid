@@ -105,6 +105,12 @@ header[data-testid="stHeader"] {{ background: transparent; height: 0; }}
   border: 1px solid {HAIRLINE}; padding: 6px 10px; border-radius: 8px; font-size: 0.82rem;
   opacity: 0; transition: opacity 120ms; pointer-events: none; }}
 .dot:hover::after {{ opacity: 1; }}
+/* The hovered dot comes to the front, so its tooltip is never drawn under its neighbours,
+   and gets a ring, so it's clear which dot the label belongs to. */
+.dot:hover {{ z-index: 6; box-shadow: 0 0 0 2px {NIGHT}, 0 0 0 4px {TEXT},
+  0 0 18px rgba(255, 200, 130, 0.55); }}
+.dot.tip-left::after {{ left: -6px; transform: none; }}
+.dot.tip-right::after {{ left: auto; right: -6px; transform: none; }}
 .dot.label::before {{ content: attr(data-name); position: absolute; left: 20px; top: -3px;
   white-space: nowrap; color: {TEXT}; font-size: 0.82rem; }}
 .ticks {{ position: relative; height: 22px; margin-top: 6px; }}
@@ -411,8 +417,10 @@ def haze_scale_html(df: pd.DataFrame, lim: dict[str, float]) -> str:
         is_worst = i == len(ranked) - 1
         tip = html.escape(f"{r.station_name}, {r.mean_value:.1f} µg/m³")
         name = html.escape(r.station_name)
+        # Near either end, the tooltip opens inwards instead of being cut off.
+        side = " tip-left" if x < 12 else " tip-right" if x > 88 else ""
         dots.append(
-            f'<span class="dot{" label" if is_worst else ""}" data-tip="{tip}" '
+            f'<span class="dot{" label" if is_worst else ""}{side}" data-tip="{tip}" '
             f'data-name="{name}" style="left:{x:.2f}%;top:{y:.1f}%;--d:{120 + i * 35}ms"></span>')
     ticks = "".join(f'<span style="left:{t / top * 100:.2f}%">{t:g}</span>' for t in edges[1:4])
     summary = html.escape(
