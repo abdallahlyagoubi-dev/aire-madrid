@@ -472,7 +472,10 @@ def cell_label(v: float, limit: float) -> str:
     on (20.3 over a limit of 20 must not read "20", like a 19.8 that passes)."""
     if np.isnan(v):
         return ""
-    return f"{v:.1f}" if round(v) == round(limit) and v != limit else f"{v:.0f}"
+    if v == limit or round(v) != round(limit):
+        return f"{v:.0f}"
+    one = f"{v:.1f}"  # 39.99 would still read "40.0": then two decimals
+    return one if float(one) != limit else f"{v:.2f}"
 
 
 def compliance_heatmap(comp_df: pd.DataFrame, grid: pd.DataFrame, metric: str,
