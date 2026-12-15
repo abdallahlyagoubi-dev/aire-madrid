@@ -25,9 +25,10 @@ monitoring stations, January 2014 to today, refreshed automatically every month.
 
 **NO₂ fell by about a third in eleven years, and it wasn't the weather.** At the same 23
 stations, the annual average dropped from 35.0 µg/m³ in 2014 to 22.5 in 2025. With the
-weather taken out, city-wide NO₂ still fell 43% between 2015 and 2025 (45% as measured).
-In 2014–2016 no neighbourhood was estimated within the EU limit that applies from 2030;
-in 2025, 40 of 128 were.
+weather taken out, city-wide NO₂ fell even more, 41% against 36% as measured: 2014's
+weather was kind to air quality, so the measured fall understates the improvement. In
+2014–2016 no neighbourhood was estimated within the EU limit that applies from 2030; in
+2025, 40 of 128 were.
 
 ### 2025, station by station
 
@@ -51,15 +52,16 @@ south-east. 40 of 128 neighbourhoods are estimated within the 2030 limit.
 
 - **Weather** explains about half of NO₂'s day-to-day swings on top of the calendar and
   the long-term trend. The biggest factor is the height of the air layer over the city:
-  when that lid sits at 200 m, NO₂ runs about 20 µg/m³ above a typical day. Over the
-  latest year (January–November 2025 to 2026), NO₂ fell 6.9% as measured but only 2.4%
-  with the weather removed.
+  when that lid sits below about 150 m, NO₂ runs about 20 µg/m³ above a typical day.
+  Over the latest year (January–November 2025 to 2026), NO₂ fell 6.9% as measured but
+  only about 2% with the weather removed.
 - **Madrid Central** cut NO₂ at Plaza del Carmen by about 4.3 µg/m³ (−10%) against its
-  synthetic comparison group. The estimate holds with the weather removed (−10.7%),
-  without nearby stations (−13.9%) and in a difference-in-differences cross-check
-  (−16%), and a fake start date shows nothing (+0.1). But the placebo test ranks Plaza
-  del Carmen 2nd of 24 stations (p = 0.08): consistent and sizeable, suggestive rather
-  than conclusive. With 24 stations, no result could score better than p = 0.04.
+  synthetic comparison group. Every variant agrees on the direction and rough size:
+  −9% with the weather removed, −14% without nearby stations, −16% in a
+  difference-in-differences cross-check, and a fake start date shows nothing (+0.1). But
+  the placebo test can't rule out chance: Plaza del Carmen ranks 2nd of 24 stations
+  (p = 0.08), and p = 0.29 with the weather removed. Suggestive, not conclusive; with 24
+  stations, no result could score better than p = 0.04.
 - **Tomorrow's NO₂:** LightGBM beats "tomorrow equals today" by 10.6% (mean error 6.7
   against 7.5 µg/m³) over 2022–2025, each year predicted by a model that never saw it.
 
@@ -204,7 +206,7 @@ make setup                     # pip install -e ".[dev]"
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
 make all                       # ingest → weather → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 95 tests, including an end-to-end run on real data
+make test                      # 96 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:
