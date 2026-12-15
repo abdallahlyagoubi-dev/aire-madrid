@@ -28,8 +28,12 @@ def resource_urls(sources: dict, *, timeout: int = 30) -> dict[str, str]:
     new, timestamped name. Falls back to the documented pattern if the API is down.
     """
     ds = sources["dataset"]
+    return package_urls(ds["api_url"], ds["package"], timeout=timeout)
+
+
+def package_urls(api_url: str, package: str, *, timeout: int = 30) -> dict[str, str]:
     try:
-        resp = requests.get(ds["api_url"].format(package=ds["package"]), timeout=timeout,
+        resp = requests.get(api_url.format(package=package), timeout=timeout,
                             headers={"User-Agent": USER_AGENT})
         resp.raise_for_status()
         return {r["id"]: r["url"] for r in resp.json()["result"]["resources"]}
@@ -87,4 +91,22 @@ def download_and_ingest(*, force: bool = False) -> list[IngestResult]:
         log.info("Downloading %s", url)
         path = download(url, config.RAW_DIR / "_downloads" / f"{rid}.csv")
         results.append(ingest_file(path, rid, mutable=mutable, url=url, years=res.get("years")))
+    fill_gaps(sources, force=force)
     return results
+
+
+def fill_gaps(sources: dict, *, force: bool = False) -> None:
+    """Months missing from the daily files, rebuilt from the hourly archive (gapfill.py)."""
+    from aire import gapfill
+
+    manifest = load_manifest()
+    for spec in sources.get("gap_fills", []):
+        sid = f"{spec['resource']}--rebuilt-{spec['month']}"
+        if sid in manifest and (config.BRONZE_DIR / f"{sid}.parquet").exists() and not force:
+            log.info("%s already rebuilt, skipping", sid)
+            continue
+        urls = package_urls(sources["dataset"]["api_url"], spec["package"])
+        url = urls.get(spec["resource"]) or spec["url"]
+        log.info("Rebuilding %s from %s", spec["month"], url)
+        path = download(url, config.RAW_DIR / "_downloads" / f"{spec['resource']}.zip")
+        gapfill.fill(spec, path.read_bytes(), url=url)

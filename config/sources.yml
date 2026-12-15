@@ -31,3 +31,16 @@ resources:
     description: "2025 onwards (republished monthly)"
     years: [2025, 2026, 2027]
     mutable: true
+
+# Months missing from the daily files, rebuilt from the hourly archive with the city's
+# own rule (src/aire/gapfill.py). Each rebuild is first checked on a month where the
+# official daily values exist; if it doesn't reproduce them, nothing is written.
+gap_fills:
+  # The 2024 daily file stops on 30 November; "2025 onwards" starts in January.
+  - package: 201200-0-calidad-aire-horario
+    resource: 201200-0-calidad-aire-horario-zip
+    url: "https://datos.madrid.es/dataset/201200-0-calidad-aire-horario/resource/201200-0-calidad-aire-horario-zip/download/201200-0-calidad-aire-horario-zip.zip"
+    month: "2024-12"
+    member: Anio24/dic_mo24.csv
+    check_month: "2024-11"
+    check_member: Anio24/nov_mo24.csv
