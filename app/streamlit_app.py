@@ -922,11 +922,11 @@ def show_today() -> None:
                                 label_visibility="collapsed") or names[days.index(current)]
     shown = names.index(pick)
     station_scale(days, names, shown)
-    st.markdown('<p class="cap">Station by station</p>', unsafe_allow_html=True)
-    chart(station_chart(days[shown]))
-    st.markdown('<p class="note">Bars are the forecast; whiskers the range it fell within 8 times '
-                "in 10 when tested on past years. Roadside stations sit next to traffic and read "
-                "higher than the streets around them.</p>", unsafe_allow_html=True)
+    with st.expander("Station by station, with ranges"):  # folded: long on a phone
+        chart(station_chart(days[shown]))
+        st.markdown('<p class="note">Bars are the forecast; whiskers the range it fell within 8 '
+                    "times in 10 when tested on past years. Roadside stations sit next to traffic "
+                    "and read higher than the streets around them.</p>", unsafe_allow_html=True)
 
     fc = report("forecast")
     with st.expander("How good is the forecast?"):
