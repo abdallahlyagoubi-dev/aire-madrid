@@ -58,13 +58,16 @@ south-east. 40 of 128 neighbourhoods are estimated within the 2030 limit.
   only about 2% with the weather removed.
 - **Madrid Central** cut NO₂ at Plaza del Carmen by about 4.3 µg/m³ (−10%) against its
   synthetic comparison group. Every variant agrees on the direction and rough size:
-  −9% with the weather removed, −14% without nearby stations, −16% in a
+  −10% with the weather removed, −14% without nearby stations, −16% in a
   difference-in-differences cross-check, and a fake start date shows nothing (+0.1). But
   the placebo test can't rule out chance: Plaza del Carmen ranks 2nd of 24 stations
-  (p = 0.08), and p = 0.29 with the weather removed. Suggestive, not conclusive; with 24
+  (p = 0.08), and p = 0.17 with the weather removed. Suggestive, not conclusive; with 24
   stations, no result could score better than p = 0.04.
-- **Tomorrow's NO₂:** LightGBM beats "tomorrow equals today" by 10.6% (mean error 6.7
-  against 7.5 µg/m³) over 2022–2025, each year predicted by a model that never saw it.
+- **Today's and tomorrow's NO₂:** with the forecast day's weather, LightGBM is off by
+  4.6 µg/m³ on average for today and 5.3 for tomorrow over 2022–2025, beating "same as
+  yesterday" by 38% and 47%, and it catches 78% of days above the EU daily limit (60% of
+  its warnings right). Without the weather the gain was 11%. That test uses the weather
+  that happened; the live forecast's own track record is on the site.
 
 ## How it works
 
