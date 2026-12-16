@@ -12,6 +12,9 @@ const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const x = hex(a), y = hex(b);
   return '#' + x.map((v, i) => Math.round(lerp(v, y[i], t)).toString(16).padStart(2, '0')).join(''); };
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+// rain in an hour, as AEMET names it: light under 2 mm, moderate to 15, heavy to 30
+const rainWord = mm => (mm < 2 ? 'Light' : mm < 15 ? 'Moderate' : mm < 30 ? 'Heavy' : 'Very heavy');
+const rainK = mm => Math.min(Math.sqrt(mm / 6), 1);  // 0 to 1, how hard it rains, for drawing
 const compass = d => COMPASS[Math.round(((d % 360) + 360) % 360 / 45) % 8];
 
 function skyColor(e, cloud) {
@@ -53,7 +56,7 @@ function sky(component) {
   const hmax = Math.max(1200, Math.ceil(Math.max(...hours.map(h => h.m)) / 200) * 200 + 200);
   const yOf = m => ground - Math.min(m, hmax) / hmax * (skyH - 8);
   const xOf = i => L + (i + 0.5) * colW;
-  const H = 384;
+  const H = 446;
 
   const wrap = document.createElement('div'); wrap.className = 'wrap';
   const scroll = document.createElement('div'); scroll.className = 'scroll';
@@ -131,14 +134,22 @@ function sky(component) {
     }
   });
 
-  // rain, falling where it's forecast
+  // rain, falling where it's forecast: a soft curtain under the cloud, and streaks that get
+  // denser and longer the harder it rains
+  const curtain = el('linearGradient', { id: 'curtain', x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+  el('stop', { offset: 0, 'stop-color': '#9DC3E2', 'stop-opacity': 0 }, curtain);
+  el('stop', { offset: 0.35, 'stop-color': '#9DC3E2', 'stop-opacity': 0.2 }, curtain);
+  el('stop', { offset: 1, 'stop-color': '#9DC3E2', 'stop-opacity': 0.06 }, curtain);
   hours.forEach((h, i) => {
     if (h.p < 0.1) return;
-    const n = Math.min(3 + Math.round(h.p * 5), 14);
-    for (let k = 0; k < n; k++) {
-      const x = L + i * colW + rnd() * colW, y = top + 10 + rnd() * (skyH - 40);
-      el('line', { x1: x, y1: y, x2: x - 3, y2: y + 9, stroke: '#A9C4DA', 'stroke-width': 1.2,
-                   'stroke-linecap': 'round', opacity: 0.55 }, svg);
+    const k = rainK(h.p);
+    el('rect', { x: L + i * colW, y: top + 36, width: colW + 0.5, height: ground - top - 36,
+                 fill: 'url(#curtain)', opacity: 0.3 + 0.7 * k }, svg);
+    const n = Math.round(2 + k * 16), len = 7 + k * 8;
+    for (let j = 0; j < n; j++) {
+      const x = L + i * colW + rnd() * colW, y = top + 30 + rnd() * (skyH - 50);
+      el('line', { x1: x, y1: y, x2: x - len * 0.3, y2: y + len, stroke: '#B9D6EC',
+                   'stroke-width': 1 + 0.6 * k, 'stroke-linecap': 'round', opacity: 0.35 + 0.45 * k }, svg);
     }
   });
 
@@ -199,20 +210,61 @@ function sky(component) {
     el('text', { x: xOf(i), y: tY(h.t) - 7, class: 'lbl t', 'text-anchor': 'middle' }, svg, `${Math.round(h.t)}°`);
   });
 
+  // rain, hour by hour: a bar per hour, on a square-root scale so light rain still shows,
+  // with dashed guides at 2 mm (AEMET's line between light and moderate rain) and 6 mm
+  const rBase = 372, rRoom = 44, rMax = Math.max(6, ...hours.map(h => h.p));
+  const rY = mm => rBase - Math.sqrt(Math.min(mm, rMax) / rMax) * rRoom;
+  const rg = el('linearGradient', { id: 'raing', x1: 0, x2: 0, y1: rBase - rRoom, y2: rBase,
+                                     gradientUnits: 'userSpaceOnUse' }, defs);
+  el('stop', { offset: 0, 'stop-color': '#D3EAFB' }, rg);
+  el('stop', { offset: 1, 'stop-color': '#4A8CC2' }, rg);
+  const wet = hours.some(h => h.p >= 0.1);
+  if (wet) {
+    [2, 6].forEach(mm => {
+      el('line', { x1: L, x2: W - R, y1: rY(mm), y2: rY(mm), stroke: '#9DC3E2', 'stroke-dasharray': '2 5',
+                   opacity: 0.28 }, svg);
+      el('text', { x: W - R + 6, y: rY(mm) + 4, class: 'lbl' }, svg, `${mm} mm`);
+    });
+  }
+  el('line', { x1: L, x2: W - R, y1: rBase, y2: rBase, stroke: '#22364A' }, svg);
+  const bw = Math.max(colW * 0.64, 3);
+  hours.forEach((h, i) => {
+    if (h.p < 0.1) {
+      el('circle', { cx: xOf(i), cy: rBase - 1.5, r: 1.1, fill: '#2E4660' }, svg);
+      return;
+    }
+    const y = Math.min(rY(h.p), rBase - 3);
+    el('rect', { x: xOf(i) - bw / 2, y, width: bw, height: rBase - y, rx: Math.min(2.5, bw / 2),
+                 fill: 'url(#raing)', opacity: 0.55 + 0.45 * rainK(h.p) }, svg);
+  });
+  // the wettest hour of each shower, labelled
+  let lastLabel = -99;
+  hours.forEach((h, i) => {
+    if (h.p < 0.1) return;
+    const prev = i ? hours[i - 1].p : 0, next = i < N - 1 ? hours[i + 1].p : 0;
+    if (h.p < prev || h.p < next || i - lastLabel < 3) return;
+    lastLabel = i;
+    el('text', { x: xOf(i), y: Math.min(rY(h.p), rBase - 3) - 5, class: 'lbl r', 'text-anchor': 'middle' },
+       svg, h.p >= 10 ? `${Math.round(h.p)}` : h.p.toFixed(1));
+  });
+  if (!wet) el('text', { x: (L + W - R) / 2, y: rBase - 12, class: 'lbl', 'text-anchor': 'middle' },
+               svg, 'No rain in these two days');
+  el('text', { x: W - R + 6, y: rBase + 4, class: 'lbl' }, svg, 'rain');
+
   // wind: arrows point where the air goes, bigger when it blows harder
   hours.forEach((h, i) => {
     if (i % 3) return;
     const len = 7 + Math.min(h.w, 30) / 30 * 9, a = (h.d + 180) * Math.PI / 180;
-    const cx = xOf(i), cy = 330, dx = Math.sin(a) * len / 2, dy = -Math.cos(a) * len / 2;
+    const cx = xOf(i), cy = 400, dx = Math.sin(a) * len / 2, dy = -Math.cos(a) * len / 2;
     const col = h.w >= 15 ? '#EDF1F4' : '#9AACBB';
     el('line', { x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy, stroke: col, 'stroke-width': 1.6,
                  'stroke-linecap': 'round' }, svg);
     const hx = cx + dx, hy = cy + dy, ha = 0.55, hl = 5;
     el('path', { d: `M${hx} ${hy} L${hx - hl * Math.sin(a - ha)} ${hy + hl * Math.cos(a - ha)} M${hx} ${hy} L${hx - hl * Math.sin(a + ha)} ${hy + hl * Math.cos(a + ha)}`,
                  stroke: col, 'stroke-width': 1.6, fill: 'none', 'stroke-linecap': 'round' }, svg);
-    el('text', { x: cx, y: 352, class: 'lbl w', 'text-anchor': 'middle' }, svg, `${h.w}`);
+    el('text', { x: cx, y: 422, class: 'lbl w', 'text-anchor': 'middle' }, svg, `${h.w}`);
   });
-  el('text', { x: W - R + 6, y: 334, class: 'lbl' }, svg, 'km/h');
+  el('text', { x: W - R + 6, y: 404, class: 'lbl' }, svg, 'km/h');
   el('text', { x: W - R + 6, y: 304, class: 'lbl' }, svg, '°C');
 
   // time
@@ -241,7 +293,7 @@ function sky(component) {
       `<span class="big">${Math.round(h.t)}°C</span><br>` +
       `Wind ${h.w} km/h from the ${compass(h.d)}<br>` +
       `Air mixes up to <b>${h.m.toLocaleString('en')} m</b><br>` +
-      (h.p >= 0.1 ? `Rain ${h.p} mm` : 'No rain') + `, cloud ${h.c}%`;
+      (h.p >= 0.1 ? `${rainWord(h.p)} rain, <b>${h.p} mm</b>` : 'No rain') + `, cloud ${h.c}%`;
     const wr = wrap.getBoundingClientRect(), px = r.left - wr.left + xOf(i) / W * r.width;
     tip.style.left = Math.min(Math.max(px + 12, 4), wr.width - 210) + 'px';
     tip.style.top = '46px';

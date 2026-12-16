@@ -787,8 +787,9 @@ def sky_hours(live: dict, today: dt.date) -> None:
         f"Tonight it sinks to about {lows[0]:,} m, below the Cuatro Torres; by day the sun "
         "lifts it.")
     sky_view(payload, now_i, f"Weather and mixing height, hour by hour, {dates[0]} to {dates[-1]}")
-    st.markdown('<p class="note">Temperature in °C. Arrows show where the wind blows, in km/h. '
-                "Tap or hover any hour for its numbers.</p>", unsafe_allow_html=True)
+    st.markdown('<p class="note">Temperature in °C; rain in mm for each hour (under 2 mm is light '
+                "rain); arrows show where the wind blows, in km/h. Tap or hover any hour for its "
+                "numbers.</p>", unsafe_allow_html=True)
 
 
 def station_scale(days: list[dict], names: list[str], start: int) -> None:
