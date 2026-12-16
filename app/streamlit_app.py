@@ -601,6 +601,12 @@ def search_box(key: str, names: list[str], placeholder: str) -> None:
         st.caption("That address is outside the mapped neighbourhoods.")
 
 
+def pick_barrio(name: str) -> None:
+    """A tap on the map: '' clears the choice. Runs before the page reruns, so everything on
+    it, the map included, is drawn with the new choice."""
+    st.session_state["place"] = {"barrio": name} if name else None
+
+
 def chosen_barrio() -> str | None:
     place = st.session_state.get("place") or {}
     return place.get("barrio")
@@ -921,12 +927,9 @@ def show_map() -> None:
         name = chosen_barrio()
         pin = ((place["lon"], place["lat"]) if place and "label" in place and place.get("barrio")
                else None)
-        picked = touch_map(barrios(), y["barrios"], y["stations"], year=int(year), selected=name,
-                           pin=pin, lo=lim["who_2021"], hi=2 * lim["eu_2030"] - lim["who_2021"])
-        if picked is not None:
-            st.session_state["place"] = {"barrio": picked} if picked else None
-            name = picked or None
-            place = st.session_state["place"]
+        touch_map(barrios(), y["barrios"], y["stations"], year=int(year), selected=name,
+                  pin=pin, lo=lim["who_2021"], hi=2 * lim["eu_2030"] - lim["who_2021"],
+                  on_pick=pick_barrio)
         st.markdown(legend_html(lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"], lim),
                     unsafe_allow_html=True)
         st.selectbox("Year", years, key="map_year", format_func=lambda v: f"{v} average",
