@@ -234,10 +234,52 @@ def weather_summary(day: pd.Series, era5: pd.DataFrame) -> dict:
         "cloud_cover_pct": round(float(day.cloud_cover_mean_pct)),
         "mixing_mean_m": round(float(day.boundary_layer_mean_m)),
         "mixing_min_m": round(float(day.boundary_layer_min_m)),
+        "mixing_max_m": round(float(day.boundary_layer_max_m)),
+        "humidity_pct": round(float(day.humidity_mean_pct)),
+        "pressure_hpa": round(float(day.pressure_mean_hpa)),
         # Share of same-month days (2014 on) that were calmer / had a lower lid than this.
         "wind_rank": share_below("wind_speed_mean_ms"),
         "mixing_rank": share_below("boundary_layer_mean_m"),
     }
+
+
+# --- The day hour by hour, and the sun ----------------------------------------------------
+def sun_elevation(when: pd.DatetimeIndex, lat: float = ORIGIN[1], lon: float = ORIGIN[0]) -> np.ndarray:
+    """Solar elevation in degrees for local Madrid times (NOAA's approximation, to about a
+    minute: enough to shade the sky and name sunrise and sunset)."""
+    utc = when.tz_localize(MADRID, nonexistent="shift_forward", ambiguous=False).tz_convert("UTC")
+    doy = utc.dayofyear.to_numpy()
+    hours = utc.hour.to_numpy() + utc.minute.to_numpy() / 60
+    g = 2 * np.pi / 365 * (doy - 1 + (hours - 12) / 24)
+    eqtime = 229.18 * (0.000075 + 0.001868 * np.cos(g) - 0.032077 * np.sin(g)
+                       - 0.014615 * np.cos(2 * g) - 0.040849 * np.sin(2 * g))
+    decl = (0.006918 - 0.399912 * np.cos(g) + 0.070257 * np.sin(g) - 0.006758 * np.cos(2 * g)
+            + 0.000907 * np.sin(2 * g) - 0.002697 * np.cos(3 * g) + 0.00148 * np.sin(3 * g))
+    tst = hours * 60 + eqtime + 4 * lon
+    ha = np.radians(tst / 4 - 180)
+    phi = np.radians(lat)
+    cos_zen = np.sin(phi) * np.sin(decl) + np.cos(phi) * np.cos(decl) * np.cos(ha)
+    return 90 - np.degrees(np.arccos(np.clip(cos_zen, -1, 1)))
+
+
+def sun_times(day: pd.Timestamp) -> dict:
+    minutes = pd.date_range(day.normalize(), periods=24 * 60, freq="min")
+    up = sun_elevation(minutes) > -0.833  # the sun's upper edge, with refraction
+    rise = minutes[np.argmax(up)]
+    sets = minutes[len(up) - 1 - np.argmax(up[::-1])]
+    return {"rise": f"{rise:%H:%M}", "set": f"{sets:%H:%M}"}
+
+
+def hourly_block(hourly: pd.DataFrame, day: pd.Timestamp) -> list[dict]:
+    """The day's 24 hours as compact records for the page's sky picture."""
+    h = hourly[hourly.observed_at.dt.normalize() == day.normalize()].sort_values("observed_at")
+    elev = sun_elevation(pd.DatetimeIndex(h.observed_at + pd.Timedelta(minutes=30)))
+    return [{"h": int(r.observed_at.hour), "t": round(float(r.temperature_2m), 1),
+             "w": round(float(r.wind_speed_10m) * 3.6), "d": int(round(float(r.wind_direction_10m))),
+             "p": round(float(r.precipitation), 1), "c": int(round(float(r.cloud_cover))),
+             "rh": int(round(float(r.relative_humidity_2m))),
+             "m": int(round(float(r.boundary_layer_height))), "e": round(float(e), 1)}
+            for r, e in zip(h.itertuples(), elev, strict=True)]
 
 
 # --- Track record --------------------------------------------------------------------------
@@ -290,8 +332,9 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
     now = now or dt.datetime.now(MADRID)
     out_dir = Path(out_dir or config.REPORTS_DIR)
     feed = feed_daily(feed_text if feed_text is not None else fetch_feed())
-    weather_fc = weather_forecast_daily(weather_text if weather_text is not None
-                                        else fetch_weather_forecast())
+    weather_text = weather_text if weather_text is not None else fetch_weather_forecast()
+    weather_fc = weather_forecast_daily(weather_text)
+    weather_hourly = weather.parse_csv(weather_text)
     official = official_daily(published)
     era5 = era5_weather(published)
     daily = combine(official, feed)
@@ -333,6 +376,8 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
             "above_limit": [s["name"] for s in per_station if s["value"] > EU_DAILY_LIMIT],
             "stations": sorted(per_station, key=lambda s: -s["value"]),
             "weather": weather_summary(weather_fc.loc[target], era5),
+            "hourly": hourly_block(weather_hourly, target),
+            "sun": sun_times(target),
             "baseline": base, "drivers": contributions,
         })
         log_rows.append(pd.DataFrame({

@@ -55,7 +55,8 @@ _APP_MODULES = {p.stem for p in APP_DIR.glob("*.py") if p.name != Path(__file__)
 
 
 def _source_fingerprint() -> tuple:
-    files = [*(SRC_DIR / "aire").rglob("*.py"), *(APP_DIR / f"{m}.py" for m in _APP_MODULES)]
+    files = [*(SRC_DIR / "aire").rglob("*.py"), *(APP_DIR / f"{m}.py" for m in _APP_MODULES),
+             *APP_DIR.glob("*.js")]  # a component's script is read when its module loads
     return tuple(sorted((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files))
 
 
@@ -66,16 +67,20 @@ if _seen["fingerprint"] != (_fingerprint := _source_fingerprint()):
         del sys.modules[_name]
     _seen["fingerprint"] = _fingerprint
 
+from scale import annual_bands, daily_bands, dot_scale
+from skyview import sky_view
 from touchmap import scroll_to_top_on_change, touch_map
+from wxtiles import CSS as TILES_CSS
+from wxtiles import weather_tiles
 
 from aire import config
 from aire.geo import area_of, to_km
+from aire.skyline import haze_strength
 from aire.skyline import svg as skyline_svg
 from aire.streets import fold
-from aire.theme import FONT, HAIRLINE, HAZE, MUTED, NIGHT, RAISED, SKY, TEXT, haze
+from aire.theme import FONT, HAIRLINE, HAZE, MUTED, NIGHT, RAISED, SKY, TEXT, ZONES, haze
 from aire.warehouse import open_published
 
-REPO_URL = "https://github.com/abdallahlyagoubi-dev/aire-madrid"
 MAX_QUESTIONS_PER_SESSION = 15  # protects the free LLM quota on a public deployment
 TABS = {"Today": "wb_sunny", "Map": "map", "Trends": "trending_down", "Insights": "lightbulb",
         "Ask": "forum"}
@@ -125,9 +130,18 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
   transition: opacity 140ms; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38); }}
 .topbar .skytip b {{ color: {TEXT}; font-weight: 600; }}
 .topbar .sky:hover .skytip {{ opacity: 1; }}
-.topbar a.how {{ grid-area: how; color: {MUTED}; font-size: 0.94rem; text-decoration: none;
-  padding-bottom: 10px; white-space: nowrap; transition: color 120ms; }}
-.topbar a.how:hover {{ color: {TEXT}; }}
+.topbar .how {{ grid-area: how; font-size: 0.94rem; padding-bottom: 10px; white-space: nowrap;
+  visibility: hidden; }}
+.st-key-top {{ position: relative; gap: 0 !important; }}
+.st-key-how {{ position: absolute; right: 0; bottom: calc(1.4rem - 3px); width: auto !important;
+  z-index: 5; }}
+.st-key-how button {{ min-height: 0 !important; padding: 0 !important; border: none !important;
+  background: none !important; color: {MUTED} !important; transition: color 120ms; }}
+.st-key-how button:hover {{ color: {TEXT} !important; }}
+.st-key-how button p {{ font-size: 0.94rem !important; }}
+.how-body {{ color: {MUTED}; line-height: 1.6; max-width: 62ch; }}
+.how-body h4 {{ color: {TEXT}; font-size: 1rem; font-weight: 600; margin: 1.1rem 0 0.2rem; padding: 0; }}
+.how-body p {{ margin: 0 0 0.4rem; }}
 .topbar .ground {{ grid-area: ground; height: 1px;
   background: linear-gradient(90deg, rgba(154, 172, 187, 0) 0%, rgba(154, 172, 187, 0.5) 10%,
     rgba(154, 172, 187, 0.5) 90%, rgba(154, 172, 187, 0) 100%); }}
@@ -196,6 +210,12 @@ p.cap {{ color: {TEXT}; font-size: 0.98rem; font-weight: 600; margin: 1.6rem 0 0
 .when {{ display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   color: {MUTED}; font-size: 0.95rem; }}
 .when b {{ color: {TEXT}; font-size: 1.2rem; font-weight: 650; letter-spacing: -0.01em; }}
+.top {{ display: flex; align-items: center; justify-content: space-between; gap: 14px; }}
+.scene {{ margin: 0.4rem -6px 0 0; width: 128px; flex: 0 0 auto; text-align: center; }}
+.scene svg {{ display: block; width: 100%; height: auto; overflow: visible; }}
+.scene figcaption {{ color: {TEXT}; font-size: 0.86rem; font-weight: 500; margin-top: -2px; }}
+.scene figcaption span {{ display: block; color: {MUTED}; font-weight: 400; font-size: 0.8rem; }}
+.card.quiet .scene {{ width: 96px; }}
 .big {{ display: flex; align-items: baseline; gap: 10px; margin: 0.7rem 0 0.2rem; }}
 .big .n {{ color: {TEXT}; font-size: clamp(3.4rem, 8vw, 5rem); font-weight: 650;
   letter-spacing: -0.045em; line-height: 0.9; font-variant-numeric: tabular-nums; }}
@@ -209,7 +229,7 @@ p.cap {{ color: {TEXT}; font-size: 0.98rem; font-weight: 600; margin: 1.6rem 0 0
 .card p {{ color: {MUTED}; line-height: 1.5; margin: 0.4rem 0 0; }}
 .card p strong {{ color: {TEXT}; font-weight: 600; font-variant-numeric: tabular-nums; }}
 .why {{ color: {TEXT} !important; margin-top: 0.9rem !important; }}
-.wx {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+.wx {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 12px;
   margin: 1.2rem 0 0; padding-top: 1.1rem; border-top: 1px solid {HAIRLINE}; }}
 .wx div {{ display: flex; flex-direction: column; gap: 2px; min-width: 0; }}
 .wx svg {{ width: 18px; height: 18px; color: {MUTED}; margin-bottom: 4px; }}
@@ -286,7 +306,8 @@ table.lim td.na {{ color: {MUTED}; background: #152435; }}
   .topbar {{ grid-template-columns: 1fr auto; grid-template-areas: "brand how" "sky sky"
     "ground ground"; row-gap: 0; margin-bottom: 0.4rem; }}
   .topbar .sky {{ height: auto; aspect-ratio: 1000 / 74; }}
-  .topbar .brand, .topbar a.how {{ padding-bottom: 0; margin-bottom: 12px; align-self: center; }}
+  .topbar .brand, .topbar .how {{ padding-bottom: 0; margin-bottom: 12px; align-self: center; }}
+  .st-key-how {{ top: 6px; bottom: auto; }}
   /* the tabs become a bar at the bottom of the screen, within thumb reach */
   .st-key-nav {{ position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 1000;
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: rgba(14, 26, 38, 0.94);
@@ -306,6 +327,8 @@ table.lim td.na {{ color: {MUTED}; background: #152435; }}
   .st-key-nav button[aria-checked="true"] [data-testid="stIconMaterial"] {{ color: {SKY}; }}
   h1.page {{ margin-top: 1.2rem; }}
   .card {{ padding: 20px 18px; border-radius: 16px; }}
+  .scene {{ width: 104px; }}
+  .card.quiet .scene {{ width: 88px; }}
   .wx {{ grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }}
   .stats {{ grid-template-columns: 1fr; }}
   .stats > div {{ padding: 14px 0; }}
@@ -508,15 +531,54 @@ def todays_air() -> tuple[float | None, str]:
                "The haze behind the skyline follows it.")
 
 
+HOW = """
+<div class="how-body">
+<p>Every number here comes from Madrid's own air-quality network: stations around the city
+that measure nitrogen dioxide (NO₂), particles and ozone every hour.</p>
+<h4>The measurements</h4>
+<p>Daily averages since 2014 come from the city's open data; the last few days come from its
+live feed. Gaps and faulty readings are flagged and left out rather than guessed.</p>
+<h4>Today's forecast</h4>
+<p>Every night just after midnight, a model trained on years of measurements and weather predicts
+today's and tomorrow's average at each station. It starts from yesterday's levels and adds
+ECMWF's weather forecast: wind, rain, temperature, sunshine and how high the air mixes. Each
+forecast is kept and checked against what the stations then measure.</p>
+<h4>The neighbourhood map</h4>
+<p>There are far fewer stations than neighbourhoods, so a model fills the gaps between them.
+The method was chosen by hiding each station in turn and predicting it from the others.</p>
+<h4>Taking the weather out</h4>
+<p>Windy, rainy years are cleaner whatever people do. A model learns how the weather moves NO₂
+and removes it, which leaves the change that came from traffic and policy, such as Madrid
+Central.</p>
+<h4>Ask the data</h4>
+<p>Questions are turned into a database query by an open language model and run on the same
+tables. The answer shows the query, and the model is scored on 51 questions with known
+answers.</p>
+<h4>The limits</h4>
+<p>For NO₂ over a year: the WHO guideline is 10 µg/m³, the EU limit from 2030 is 20 and the
+limit in force today is 40. For a single day: WHO 25, EU 50.</p>
+</div>
+"""
+
+
+@st.dialog("How it works", width="medium")
+def how_it_works() -> None:
+    st.markdown(HOW, unsafe_allow_html=True)
+
+
 no2_today, sky_note = todays_air()
-st.markdown(
+top_bar = st.container(key="top")
+top_bar.markdown(
     f'<header class="topbar"><span class="brand">Madrid air</span>'
     f'<div class="sky">{skyline_svg(no2_today, re.sub("<[^>]+>", "", sky_note))}'
     f'<span class="skytip">{sky_note}</span></div>'
-    f'<a class="how" href="{REPO_URL}#how-it-works" target="_blank" rel="noopener">How it works</a>'
+    '<span class="how" aria-hidden="true">How it works</span>'
     f'<div class="ground"></div></header>',
     unsafe_allow_html=True,
 )
+if top_bar.button("How it works", key="how", type="tertiary"):
+    how_it_works()
+st.markdown(TILES_CSS, unsafe_allow_html=True)
 
 tab = st.segmented_control(
     "Section", list(TABS), format_func=lambda t: f":material/{TABS[t]}: {t}", default="Today",
@@ -607,42 +669,63 @@ def chosen_barrio() -> str | None:
 
 
 # --- Today ----------------------------------------------------------------------------
-_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
-         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{}</svg>')
-ICONS = {
-    "temp": _ICON.format('<path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0Z"/>'),
-    "wind": _ICON.format('<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>'),
-    "mix": _ICON.format('<path d="M4 20h16M4 5h16M12 16V9m0 0-3 3m3-3 3 3"/>'),
-    "rain": _ICON.format('<path d="M12 3s6 6.5 6 10.5a6 6 0 0 1-12 0C6 9.5 12 3 12 3Z"/>'),
-}
+def sky_kind(w: dict) -> tuple[str, str]:
+    """The day's sky in one word, for the picture on its card."""
+    if w["precipitation_mm"] >= 1 or w["rain_hours"] >= 4:
+        return "rain", "Rain" if w["precipitation_mm"] >= 3 else "Showers"
+    if w["cloud_cover_pct"] >= 70:
+        return "cloud", "Cloudy"
+    if w["cloud_cover_pct"] >= 30:
+        return "partly", "Sun and cloud"
+    return "sun", "Sunny"
 
 
-def _deg(v: float) -> str:
-    v = round(v)
-    return f"−{abs(v)}°" if v < 0 else f"{v}°"
+def _cloud(x: float, y: float, k: float, fill: str) -> str:
+    """A cloud drawn in a 56 × 35 box, one fill so the shapes read as one."""
+    return (f'<g transform="translate({x} {y}) scale({k})" fill="{fill}">'
+            '<circle cx="12" cy="23" r="11"/><circle cx="28" cy="15" r="14.5"/>'
+            '<circle cx="44" cy="23.5" r="10.5"/><rect x="1" y="21" width="54" height="14" rx="7"/></g>')
 
 
-def weather_grid(w: dict, month: str) -> str:
-    def note(rank: float, what: str, low: str, high: str) -> str:
-        if rank <= 0.15:
-            return f"{what}, {low} for {month}"
-        if rank >= 0.85:
-            return f"{what}, {high} for {month}"
-        return what
+def _sun(cx: float, cy: float, r: float, uid: str) -> str:
+    rays = "".join(
+        f'<line x1="{cx + (r + 6) * c:.1f}" y1="{cy + (r + 6) * s_:.1f}" '
+        f'x2="{cx + (r + 12) * c:.1f}" y2="{cy + (r + 12) * s_:.1f}"/>'
+        for c, s_ in ((np.cos(a), np.sin(a)) for a in np.radians(np.arange(0, 360, 45))))
+    return (f'<circle cx="{cx}" cy="{cy}" r="{r * 2.4:.0f}" fill="url(#glow{uid})"/>'
+            f'<g stroke="#F6C878" stroke-width="3" stroke-linecap="round">{rays}</g>'
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#sun{uid})"/>')
 
-    dry = w["precipitation_mm"] < 0.1
-    rain = "Dry" if dry else f"{w['precipitation_mm']:g} mm"
-    rain_note = "no rain" if dry else f"rain, over {w['rain_hours']} h"
-    return (
-        '<div class="wx">'
-        f'<div>{ICONS["temp"]}<b>{_deg(w["temperature_min_c"])} to {_deg(w["temperature_max_c"])}</b>'
-        "<span>temperature</span></div>"
-        f'<div>{ICONS["wind"]}<b>{w["wind_mean_kmh"]} km/h</b>'
-        f'<span>{note(w["wind_rank"], "wind", "very calm", "windy")}</span></div>'
-        f'<div>{ICONS["mix"]}<b>{w["mixing_mean_m"]:,} m</b>'
-        f'<span>{note(w["mixing_rank"], "mixing height", "very low", "high")}</span></div>'
-        f'<div>{ICONS["rain"]}<b>{rain}</b><span>{rain_note}</span></div></div>'
-    )
+
+def weather_scene(kind: str, no2: float, uid: str) -> str:
+    """The day as a small picture: sun, cloud or rain, with a band of haze on polluted days."""
+    defs = (f'<defs><radialGradient id="sun{uid}" cx="40%" cy="35%" r="70%">'
+            '<stop offset="0" stop-color="#FFF3D2"/><stop offset="1" stop-color="#F4B256"/></radialGradient>'
+            f'<radialGradient id="glow{uid}"><stop offset="0" stop-color="#FFD58A" stop-opacity="0.42"/>'
+            '<stop offset="1" stop-color="#FFD58A" stop-opacity="0"/></radialGradient>'
+            f'<linearGradient id="cl{uid}" x1="0" x2="0" y1="0" y2="35" gradientUnits="userSpaceOnUse">'
+            '<stop offset="0" stop-color="#F3F6F9"/><stop offset="1" stop-color="#AEBDCA"/></linearGradient>'
+            f'<linearGradient id="cd{uid}" x1="0" x2="0" y1="0" y2="35" gradientUnits="userSpaceOnUse">'
+            '<stop offset="0" stop-color="#8FA3B4"/><stop offset="1" stop-color="#55697B"/></linearGradient>'
+            '</defs>')
+    if kind == "sun":
+        body = _sun(60, 44, 18, uid)
+    elif kind == "partly":
+        body = _sun(44, 36, 14, uid) + _cloud(46, 44, 1.08, f"url(#cl{uid})")
+    elif kind == "cloud":
+        body = _cloud(14, 24, 0.95, f"url(#cd{uid})") + _cloud(38, 40, 1.12, f"url(#cl{uid})")
+    else:
+        drops = "".join(f'<line x1="{x}" y1="74" x2="{x - 4}" y2="84"/>' for x in (42, 56, 70, 84))
+        body = (_cloud(18, 16, 0.85, f"url(#cd{uid})") + _cloud(30, 26, 1.12, f"url(#cl{uid})")
+                + f'<g stroke="#9CC3E0" stroke-width="2.8" stroke-linecap="round">{drops}</g>')
+    smog = ""
+    if no2 >= 40:
+        tint = haze(no2, 10, 60)
+        smog = (f'<g stroke="{tint}" stroke-linecap="round" fill="none">'
+                '<path d="M14 90c10-3.5 20-3.5 30 0s20 3.5 30 0 20-3.5 30 0" stroke-width="3.4" '
+                'opacity="0.85"/>'
+                '<path d="M28 97c8-3 16-3 24 0s16 3 24 0 12-2 16-1" stroke-width="3" opacity="0.55"/></g>')
+    return f'<svg viewBox="0 0 120 100" aria-hidden="true">{defs}{body}{smog}</svg>'
 
 
 def day_card(day: dict, today: dt.date, main: bool) -> str:
@@ -657,16 +740,77 @@ def day_card(day: dict, today: dt.date, main: bool) -> str:
                       "stations above the EU daily limit")
     text = "; ".join(detail)
     detail_txt = f"<p>{text[:1].upper() + text[1:]}.</p>" if detail else ""
+    w = day["weather"]
+    now = dt.datetime.now(ZoneInfo("Europe/Madrid"))
+    now_h = now.hour + now.minute / 60 if day["date"] == str(now.date()) else None
+    kind, sky_word = sky_kind(w)
+    hazy = "<span>and hazy</span>" if c["value"] >= 40 else ""
     return (
         f'<div class="card{"" if main else " quiet"}">'
         f'<div class="when"><b>{day_name(date, today)}</b><span>{date:%A} {date.day} {date:%B}</span></div>'
-        f'<div class="big{"" if main else " small"}"><span class="n">{c["value"]:.0f}</span>'
+        f'<div class="top"><div class="big{"" if main else " small"}"><span class="n">{c["value"]:.0f}</span>'
         f'<span class="u">µg/m³ NO₂<br>city average</span></div>'
+        f'<figure class="scene">{weather_scene(kind, c["value"], day["date"].replace("-", ""))}'
+        f"<figcaption>{sky_word}{hazy}</figcaption></figure></div>"
         f'<div class="level"><i style="background:{haze(c["value"], 10, 60)}"></i>'
         f"<span><b>{word}</b>: {meaning}</span></div>{detail_txt}"
         f'<p class="why">{why_sentence(day)}</p>'
-        f'{weather_grid(day["weather"], f"{date:%B}")}</div>'
+        f'{weather_tiles(day, c["value"], f"{date:%B}", now_h, full=main)}</div>'
     )
+
+
+def sky_hours(live: dict, today: dt.date) -> None:
+    """Today and tomorrow hour by hour: the sky, the layer the fumes stay in, and the weather."""
+    days = live["days"][:2]
+    if not all(d.get("hourly") and len(d["hourly"]) == 24 for d in days):
+        return
+    now = dt.datetime.now(ZoneInfo("Europe/Madrid"))
+    dates = [d["date"] for d in days]
+    now_i = (dates.index(str(now.date())) * 24 + now.hour) if str(now.date()) in dates else None
+    payload = [{
+        "label": day_name(pd.Timestamp(d["date"]), today),
+        "sub": f"{pd.Timestamp(d['date']):%a %-d %b}",
+        "short": day_name(pd.Timestamp(d["date"]), today),
+        "color": haze(d["city"]["value"], 10, 60),
+        "strength": haze_strength(d["city"]["value"]),
+        "hourly": d["hourly"],
+    } for d in days]
+    lows = [min(h["m"] for h in d["hourly"]) for d in days]
+    sub("The sky, hour by hour",
+        "Fumes stay in the layer of air that mixes, shaded here in the colour of the day's air. "
+        f"Tonight it sinks to about {lows[0]:,} m, below the Cuatro Torres; by day the sun "
+        "lifts it.")
+    sky_view(payload, now_i, f"Weather and mixing height, hour by hour, {dates[0]} to {dates[-1]}")
+    st.markdown('<p class="note">Temperature in °C. Arrows show where the wind blows, in km/h. '
+                "Tap or hover any hour for its numbers.</p>", unsafe_allow_html=True)
+
+
+def station_scale(days: list[dict], names: list[str], start: int) -> None:
+    """The day's forecast at every station, as dots on the WHO and EU daily bands."""
+    items, frames = {}, []
+    for d, name in zip(days, names, strict=True):
+        for s_ in d["stations"]:
+            road = s_["type"] == "urban traffic"
+            items[str(s_["code"])] = {"name": s_["name"], "kind": "road" if road else "bg",
+                                      "note": "roadside" if road else ""}
+        frames.append({"label": name,
+                       "values": [[str(s_["code"]), s_["value"], s_["low"], s_["high"],
+                                   haze(s_["value"], 10, 80)] for s_ in d["stations"]],
+                       # rounded as the card above rounds it, so the two always agree
+                       "mark": {"label": "City average", "value": float(f"{d['city']['value']:.0f}")}})
+    top = max(s_["value"] for d in days for s_ in d["stations"])
+    dot_scale(frames, items, daily_bands(WHO_DAILY_NO2, EU_DAILY_NO2, ZONES),
+              max_value=max(70.0, float(np.ceil((top + 6) / 5) * 5)), key="today_scale",
+              start=start, controls="tabs", flag_max=True, dot=15, stagger=34,
+              legend=[("bg", "Away from traffic"), ("road", "Roadside")])
+
+
+def barrio_frame(y: dict, label: str, lo: float, hi: float) -> dict:
+    est = [b["estimate"] for b in y["barrios"]]
+    return {"label": label,
+            "values": [[b["name"], b["estimate"], b["low"], b["high"], haze(b["estimate"], lo, hi)]
+                       for b in y["barrios"]],
+            "mark": {"label": "Average", "value": float(np.mean(est))}}
 
 
 def station_chart(day: dict) -> go.Figure:
@@ -728,16 +872,19 @@ def open_on_map() -> None:
     st.session_state["nav"] = "Map"
 
 
+HEADLINE = '<span lang="es">El cielo de Madrid, hoy</span>'
+
+
 def show_today() -> None:
     live = report("live_forecast")
     today = madrid_today()
     if not live:
-        page("How clean is Madrid's air today?", "Tonight's forecast hasn't been made yet.")
+        page(HEADLINE, "Tonight's forecast hasn't been made yet.")
         return
     days = live["days"]
     current = next((d for d in days if d["date"] == str(today)), days[0])
     word = daily_level(current["city"]["value"])[0].lower()
-    page("How clean is Madrid's air today?",
+    page(HEADLINE,
          f"{'Today' if current['date'] == str(today) else day_name(pd.Timestamp(current['date']), today)}"
          f"'s forecast is <strong>{word}</strong>. It's made every night from yesterday's "
          "measurements and ECMWF's weather forecast.")
@@ -749,6 +896,7 @@ def show_today() -> None:
     cols[0].markdown(day_card(current, today, main=True), unsafe_allow_html=True)
     if others:
         cols[1].markdown(day_card(others[0], today, main=False), unsafe_allow_html=True)
+    sky_hours(live, today)
 
     y = latest_year()
     if y:
@@ -761,14 +909,17 @@ def show_today() -> None:
             st.markdown(place_card(place, y), unsafe_allow_html=True)
             st.button("See it on the map", on_click=open_on_map, icon=":material/map:")
 
-    sub("Every station")
+    sub("Every station", "Each dot is a monitoring station, placed by its forecast. Switch the "
+                         "day to watch them move.")
     names = [day_name(pd.Timestamp(d["date"]), today) for d in days]
-    pick = st.segmented_control("Day", names, default=names[days.index(current)], key="fday",
-                                label_visibility="collapsed") or names[0]
-    chart(station_chart(days[names.index(pick)]))
-    st.markdown('<p class="note">Bars are the forecast; whiskers the range it fell within 8 times '
-                "in 10 when tested on past years. Roadside stations sit next to traffic and read "
-                "higher than the streets around them.</p>", unsafe_allow_html=True)
+    station_scale(days, names, days.index(current))
+    with st.expander("Station by station, with ranges"):
+        pick = st.segmented_control("Day", names, default=names[days.index(current)], key="fday",
+                                    label_visibility="collapsed") or names[0]
+        chart(station_chart(days[names.index(pick)]))
+        st.markdown('<p class="note">Bars are the forecast; whiskers the range it fell within 8 '
+                    "times in 10 when tested on past years. Roadside stations sit next to traffic "
+                    "and read higher than the streets around them.</p>", unsafe_allow_html=True)
 
     fc = report("forecast")
     with st.expander("How good is the forecast?"):
@@ -933,6 +1084,18 @@ def show_map() -> None:
                      label_visibility="collapsed")
     with right:
         st.markdown(barrio_card(y, name, lim, place), unsafe_allow_html=True)
+    sub(f"All {len(y['barrios'])} neighbourhoods, {year}",
+        "Each dot is a neighbourhood, placed by its yearly average. Tap one to pick it.")
+    lo_, hi_ = lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
+    top = max(b["estimate"] for b in y["barrios"])
+    tapped = dot_scale([barrio_frame(y, str(year), lo_, hi_)],
+                       {b["name"]: {"name": b["name"], "kind": "barrio"} for b in y["barrios"]},
+                       annual_bands(lim, ZONES), max_value=max(lim["eu_2008"] + 8, top + 4),
+                       key="map_scale", noun=("neighbourhood", "neighbourhoods"), selected=name,
+                       pickable=True, dot=11, stagger=6)
+    if tapped is not None and (tapped or None) != name:
+        st.session_state["place"] = {"barrio": tapped} if tapped else None
+        st.rerun()
     with st.expander("How the map is made"):
         best = min(y["scores"], key=lambda r: r["mae"]) if y.get("scores") else None
         st.markdown(
@@ -1045,6 +1208,22 @@ def show_trends() -> None:
         st.markdown('<p class="note">The amber line swings with the seasons and the weather; '
                     "the white line is what's left once a model takes the weather out.</p>",
                     unsafe_allow_html=True)
+
+    n = neighbourhoods()
+    if n:
+        years = sorted(n["years"])
+        lim = limits("NO2")
+        lo_, hi_ = lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
+        top = max(b["estimate"] for y_ in n["years"].values() for b in y_["barrios"])
+        sub("Every neighbourhood, year by year",
+            f"Each dot is a neighbourhood's yearly NO₂. Press play to watch them move from "
+            f"{years[0]} to {years[-1]}.")
+        dot_scale([barrio_frame(n["years"][y_], y_, lo_, hi_) for y_ in years],
+                  {b["name"]: {"name": b["name"], "kind": "barrio"}
+                   for y_ in years for b in n["years"][y_]["barrios"]},
+                  annual_bands(lim, ZONES), max_value=max(lim["eu_2008"] + 8, top + 4),
+                  key="trend_scale", noun=("neighbourhood", "neighbourhoods"),
+                  start=len(years) - 1, controls="slider", autoplay=True, dot=10, stagger=5)
 
     sub("Station by station", "Each station's yearly average against the limits, newest year "
                               "first. On a phone, swipe the table sideways.")
@@ -1227,7 +1406,6 @@ span = q("select min(measured_on) as f, max(measured_on) as l from fct_daily_mea
 st.markdown(
     f'<div class="foot">Air quality: Ayuntamiento de Madrid open data (CC BY 4.0), '
     f"{span.f[0]:%B %Y} to {span.l[0]:%B %Y}, and its real-time feed. Weather: ERA5 (Copernicus) "
-    "and ECMWF forecasts via Open-Meteo. Streets: the city's official street directory. "
-    f'<a href="{REPO_URL}#how-it-works" target="_blank" rel="noopener">How it works</a></div>',
+    "and ECMWF forecasts via Open-Meteo. Streets: the city's official street directory.</div>",
     unsafe_allow_html=True,
 )
