@@ -51,12 +51,13 @@ function sky(component) {
   // as wide as the page on a computer; on a phone, wider than the screen and swiped sideways
   const host = parentElement.host || parentElement;
   const W = Math.max(Math.round(host.clientWidth || 1040), 860);
-  const N = hours.length, L = 12, R = 64, colW = (W - L - R) / N;
+  // a little air around the picture, at the sides and the bottom
+  const N = hours.length, L = 22, R = 74, PB = 14, colW = (W - L - R) / N;
   const top = 34, ground = 236, skyH = ground - top;
   const hmax = Math.max(1200, Math.ceil(Math.max(...hours.map(h => h.m)) / 200) * 200 + 200);
   const yOf = m => ground - Math.min(m, hmax) / hmax * (skyH - 8);
   const xOf = i => L + (i + 0.5) * colW;
-  const H = 508;
+  const H = 508 + PB;
 
   const wrap = document.createElement('div'); wrap.className = 'wrap';
   const scroll = document.createElement('div'); scroll.className = 'scroll';
@@ -195,7 +196,7 @@ function sky(component) {
     const t = el('text', { x: L + first * colW + 4, y: 22 }, svg);
     el('tspan', { class: 'lbl day' }, t, d.label);
     el('tspan', { class: 'lbl', dx: 8 }, t, d.sub);
-    if (di) el('line', { x1: L + first * colW, x2: L + first * colW, y1: top, y2: H - 18,
+    if (di) el('line', { x1: L + first * colW, x2: L + first * colW, y1: top, y2: H - 18 - PB,
                          stroke: '#EDF1F4', opacity: 0.18 }, svg);
   });
 
@@ -305,7 +306,7 @@ function sky(component) {
 
   // time: a ribbon that is dark by night and warm by day, with the hours under it; the main
   // hours (00, 06, 12, 18) bright, the ones between quieter, a small tick for every hour
-  const tBar = H - 34;
+  const tBar = H - 34 - PB;
   const dg = el('linearGradient', { id: 'dayg', x1: L, x2: W - R, y1: 0, y2: 0,
                                      gradientUnits: 'userSpaceOnUse' }, defs);
   hours.forEach((h, i) => el('stop', { offset: (xOf(i) - L) / (W - L - R),
@@ -316,7 +317,7 @@ function sky(component) {
     el('line', { x1: xOf(i), x2: xOf(i), y1: tBar + 9, y2: tBar + (major ? 14 : 11),
                  stroke: major ? '#7E92A6' : '#3A4E63', 'stroke-width': 1 }, svg);
     if (!major) return;
-    el('text', { x: xOf(i), y: H - 5, class: h.h % 6 === 0 ? 'lbl hr' : 'lbl hr dim', 'text-anchor': 'middle' },
+    el('text', { x: xOf(i), y: H - 5 - PB, class: h.h % 6 === 0 ? 'lbl hr' : 'lbl hr dim', 'text-anchor': 'middle' },
        svg, String(h.h).padStart(2, '0'));
   });
 
@@ -333,7 +334,7 @@ function sky(component) {
   }
 
   // tap or hover an hour
-  const cross = el('line', { y1: top, y2: H - 18, stroke: '#EDF1F4', 'stroke-width': 1, opacity: 0 }, svg);
+  const cross = el('line', { y1: top, y2: H - 18 - PB, stroke: '#EDF1F4', 'stroke-width': 1, opacity: 0 }, svg);
   const tip = document.createElement('div'); tip.className = 'tip'; wrap.appendChild(tip);
   const show = clientX => {
     const r = svg.getBoundingClientRect(), x = (clientX - r.left) / r.width * W;
