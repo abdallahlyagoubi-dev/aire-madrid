@@ -1,0 +1,532 @@
+{
+  "issued_at": "2026-12-16T11:20+01:00",
+  "based_on": "2026-12-15",
+  "weather_model": "ECMWF IFS via Open-Meteo",
+  "observed": {
+    "date": "2026-12-15",
+    "city": 49.5,
+    "stations": 22
+  },
+  "weather_based_on": {
+    "temperature_min_c": 0.3,
+    "temperature_max_c": 10.6,
+    "wind_mean_kmh": 4,
+    "wind_max_kmh": 8,
+    "wind_from": "north-east",
+    "precipitation_mm": 0.0,
+    "rain_hours": 0,
+    "cloud_cover_pct": 15,
+    "mixing_mean_m": 68,
+    "mixing_min_m": 10,
+    "wind_rank": 0.13,
+    "mixing_rank": 0.02
+  },
+  "days": [
+    {
+      "date": "2026-12-16",
+      "horizon": 1,
+      "city": {
+        "value": 55.7,
+        "low": 48.6,
+        "high": 58.9
+      },
+      "above_limit": [
+        "Escuelas Aguirre",
+        "Ramón y Cajal",
+        "Villaverde",
+        "Farolillo",
+        "Barajas Pueblo",
+        "Cuatro Caminos",
+        "Barrio del Pilar",
+        "Vallecas",
+        "Méndez Álvaro",
+        "Castellana",
+        "Plaza Castilla",
+        "Ensanche de Vallecas",
+        "Plaza Elíptica",
+        "Sanchinarro",
+        "Tres Olivos"
+      ],
+      "stations": [
+        {
+          "code": 17,
+          "name": "Villaverde",
+          "type": "urban background",
+          "value": 82.8,
+          "low": 68.7,
+          "high": 87.1
+        },
+        {
+          "code": 38,
+          "name": "Cuatro Caminos",
+          "type": "urban traffic",
+          "value": 67.1,
+          "low": 53.0,
+          "high": 71.4
+        },
+        {
+          "code": 11,
+          "name": "Ramón y Cajal",
+          "type": "urban traffic",
+          "value": 65.4,
+          "low": 51.3,
+          "high": 69.7
+        },
+        {
+          "code": 40,
+          "name": "Vallecas",
+          "type": "urban background",
+          "value": 64.7,
+          "low": 50.6,
+          "high": 69.0
+        },
+        {
+          "code": 39,
+          "name": "Barrio del Pilar",
+          "type": "urban traffic",
+          "value": 63.2,
+          "low": 49.1,
+          "high": 67.5
+        },
+        {
+          "code": 54,
+          "name": "Ensanche de Vallecas",
+          "type": "urban background",
+          "value": 62.2,
+          "low": 48.0,
+          "high": 66.4
+        },
+        {
+          "code": 47,
+          "name": "Méndez Álvaro",
+          "type": "urban background",
+          "value": 61.3,
+          "low": 47.1,
+          "high": 65.5
+        },
+        {
+          "code": 56,
+          "name": "Plaza Elíptica",
+          "type": "urban traffic",
+          "value": 60.6,
+          "low": 46.4,
+          "high": 64.8
+        },
+        {
+          "code": 48,
+          "name": "Castellana",
+          "type": "urban traffic",
+          "value": 58.2,
+          "low": 44.1,
+          "high": 62.5
+        },
+        {
+          "code": 60,
+          "name": "Tres Olivos",
+          "type": "urban background",
+          "value": 57.5,
+          "low": 43.4,
+          "high": 61.8
+        },
+        {
+          "code": 50,
+          "name": "Plaza Castilla",
+          "type": "urban traffic",
+          "value": 57.2,
+          "low": 43.1,
+          "high": 61.5
+        },
+        {
+          "code": 8,
+          "name": "Escuelas Aguirre",
+          "type": "urban traffic",
+          "value": 55.9,
+          "low": 41.8,
+          "high": 60.2
+        },
+        {
+          "code": 57,
+          "name": "Sanchinarro",
+          "type": "urban background",
+          "value": 55.6,
+          "low": 41.5,
+          "high": 59.8
+        },
+        {
+          "code": 27,
+          "name": "Barajas Pueblo",
+          "type": "urban background",
+          "value": 55.2,
+          "low": 41.1,
+          "high": 59.5
+        },
+        {
+          "code": 18,
+          "name": "Farolillo",
+          "type": "urban background",
+          "value": 52.3,
+          "low": 38.1,
+          "high": 56.5
+        },
+        {
+          "code": 36,
+          "name": "Moratalaz",
+          "type": "urban traffic",
+          "value": 49.5,
+          "low": 37.7,
+          "high": 55.1
+        },
+        {
+          "code": 49,
+          "name": "Parque del Retiro",
+          "type": "urban background",
+          "value": 48.8,
+          "low": 37.0,
+          "high": 54.4
+        },
+        {
+          "code": 4,
+          "name": "Plaza de España",
+          "type": "urban traffic",
+          "value": 47.1,
+          "low": 35.4,
+          "high": 52.8
+        },
+        {
+          "code": 16,
+          "name": "Arturo Soria",
+          "type": "urban background",
+          "value": 46.7,
+          "low": 35.0,
+          "high": 52.4
+        },
+        {
+          "code": 59,
+          "name": "Juan Carlos I",
+          "type": "suburban",
+          "value": 43.7,
+          "low": 31.9,
+          "high": 49.3
+        },
+        {
+          "code": 24,
+          "name": "Casa de Campo",
+          "type": "suburban",
+          "value": 37.3,
+          "low": 26.5,
+          "high": 42.6
+        },
+        {
+          "code": 58,
+          "name": "El Pardo",
+          "type": "suburban",
+          "value": 32.1,
+          "low": 21.3,
+          "high": 37.4
+        }
+      ],
+      "weather": {
+        "temperature_min_c": -0.5,
+        "temperature_max_c": 9.3,
+        "wind_mean_kmh": 3,
+        "wind_max_kmh": 6,
+        "wind_from": "north-east",
+        "precipitation_mm": 0.8,
+        "rain_hours": 2,
+        "cloud_cover_pct": 40,
+        "mixing_mean_m": 87,
+        "mixing_min_m": 10,
+        "wind_rank": 0.01,
+        "mixing_rank": 0.08
+      },
+      "baseline": 31.3,
+      "drivers": [
+        {
+          "group": "Recent NO₂",
+          "ugm3": 10.4
+        },
+        {
+          "group": "Wind",
+          "ugm3": 7.2
+        },
+        {
+          "group": "Mixing height",
+          "ugm3": 5.4
+        },
+        {
+          "group": "Day of the week",
+          "ugm3": 2.3
+        },
+        {
+          "group": "Rain, cloud and humidity",
+          "ugm3": -1.2
+        },
+        {
+          "group": "Season",
+          "ugm3": 0.9
+        },
+        {
+          "group": "Temperature and sun",
+          "ugm3": -0.6
+        },
+        {
+          "group": "Air pressure",
+          "ugm3": 0.1
+        },
+        {
+          "group": "Station",
+          "ugm3": -0.1
+        }
+      ]
+    },
+    {
+      "date": "2026-12-17",
+      "horizon": 2,
+      "city": {
+        "value": 26.2,
+        "low": 18.6,
+        "high": 30.2
+      },
+      "above_limit": [],
+      "stations": [
+        {
+          "code": 8,
+          "name": "Escuelas Aguirre",
+          "type": "urban traffic",
+          "value": 33.1,
+          "low": 21.0,
+          "high": 39.2
+        },
+        {
+          "code": 50,
+          "name": "Plaza Castilla",
+          "type": "urban traffic",
+          "value": 32.6,
+          "low": 20.4,
+          "high": 38.6
+        },
+        {
+          "code": 48,
+          "name": "Castellana",
+          "type": "urban traffic",
+          "value": 32.5,
+          "low": 20.3,
+          "high": 38.5
+        },
+        {
+          "code": 17,
+          "name": "Villaverde",
+          "type": "urban background",
+          "value": 30.7,
+          "low": 18.6,
+          "high": 36.8
+        },
+        {
+          "code": 40,
+          "name": "Vallecas",
+          "type": "urban background",
+          "value": 30.5,
+          "low": 18.3,
+          "high": 36.5
+        },
+        {
+          "code": 11,
+          "name": "Ramón y Cajal",
+          "type": "urban traffic",
+          "value": 29.8,
+          "low": 20.5,
+          "high": 35.4
+        },
+        {
+          "code": 56,
+          "name": "Plaza Elíptica",
+          "type": "urban traffic",
+          "value": 28.2,
+          "low": 18.9,
+          "high": 33.8
+        },
+        {
+          "code": 38,
+          "name": "Cuatro Caminos",
+          "type": "urban traffic",
+          "value": 27.7,
+          "low": 18.4,
+          "high": 33.3
+        },
+        {
+          "code": 27,
+          "name": "Barajas Pueblo",
+          "type": "urban background",
+          "value": 27.6,
+          "low": 18.3,
+          "high": 33.3
+        },
+        {
+          "code": 39,
+          "name": "Barrio del Pilar",
+          "type": "urban traffic",
+          "value": 26.9,
+          "low": 17.6,
+          "high": 32.5
+        },
+        {
+          "code": 57,
+          "name": "Sanchinarro",
+          "type": "urban background",
+          "value": 26.9,
+          "low": 17.6,
+          "high": 32.5
+        },
+        {
+          "code": 36,
+          "name": "Moratalaz",
+          "type": "urban traffic",
+          "value": 26.8,
+          "low": 17.5,
+          "high": 32.4
+        },
+        {
+          "code": 16,
+          "name": "Arturo Soria",
+          "type": "urban background",
+          "value": 26.4,
+          "low": 17.0,
+          "high": 32.0
+        },
+        {
+          "code": 54,
+          "name": "Ensanche de Vallecas",
+          "type": "urban background",
+          "value": 26.3,
+          "low": 17.0,
+          "high": 31.9
+        },
+        {
+          "code": 47,
+          "name": "Méndez Álvaro",
+          "type": "urban background",
+          "value": 25.7,
+          "low": 16.4,
+          "high": 31.4
+        },
+        {
+          "code": 60,
+          "name": "Tres Olivos",
+          "type": "urban background",
+          "value": 25.6,
+          "low": 16.3,
+          "high": 31.2
+        },
+        {
+          "code": 59,
+          "name": "Juan Carlos I",
+          "type": "suburban",
+          "value": 24.8,
+          "low": 15.4,
+          "high": 30.4
+        },
+        {
+          "code": 4,
+          "name": "Plaza de España",
+          "type": "urban traffic",
+          "value": 23.6,
+          "low": 14.3,
+          "high": 29.3
+        },
+        {
+          "code": 18,
+          "name": "Farolillo",
+          "type": "urban background",
+          "value": 23.0,
+          "low": 13.7,
+          "high": 28.6
+        },
+        {
+          "code": 49,
+          "name": "Parque del Retiro",
+          "type": "urban background",
+          "value": 22.1,
+          "low": 12.8,
+          "high": 27.8
+        },
+        {
+          "code": 58,
+          "name": "El Pardo",
+          "type": "suburban",
+          "value": 13.0,
+          "low": 7.4,
+          "high": 16.5
+        },
+        {
+          "code": 24,
+          "name": "Casa de Campo",
+          "type": "suburban",
+          "value": 12.5,
+          "low": 6.9,
+          "high": 16.1
+        }
+      ],
+      "weather": {
+        "temperature_min_c": 5.0,
+        "temperature_max_c": 10.0,
+        "wind_mean_kmh": 11,
+        "wind_max_kmh": 16,
+        "wind_from": "south-west",
+        "precipitation_mm": 9.0,
+        "rain_hours": 12,
+        "cloud_cover_pct": 72,
+        "mixing_mean_m": 434,
+        "mixing_min_m": 60,
+        "wind_rank": 0.87,
+        "mixing_rank": 0.79
+      },
+      "baseline": 31.3,
+      "drivers": [
+        {
+          "group": "Mixing height",
+          "ugm3": -7.1
+        },
+        {
+          "group": "Recent NO₂",
+          "ugm3": 6.0
+        },
+        {
+          "group": "Wind",
+          "ugm3": -5.7
+        },
+        {
+          "group": "Day of the week",
+          "ugm3": 2.6
+        },
+        {
+          "group": "Temperature and sun",
+          "ugm3": -1.6
+        },
+        {
+          "group": "Season",
+          "ugm3": 1.6
+        },
+        {
+          "group": "Rain, cloud and humidity",
+          "ugm3": -0.7
+        },
+        {
+          "group": "Station",
+          "ugm3": -0.3
+        },
+        {
+          "group": "Air pressure",
+          "ugm3": 0.0
+        }
+      ]
+    }
+  ],
+  "track_record": {
+    "1": {
+      "days": 0
+    },
+    "2": {
+      "days": 0
+    }
+  }
+}
