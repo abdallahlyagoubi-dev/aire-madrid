@@ -9,6 +9,8 @@ Forty-eight hours, today and tomorrow, drawn as the sky over the city:
   rises. Its colour is that day's NO₂ forecast;
 * the skyline is drawn to the same height scale (Torre de Cristal, 249 m);
 * rain falls where it is forecast, and a row of bars underneath gives each hour's rain in mm;
+* a bank of cloud just above the rain, as thick as the sky is covered, names each stretch
+  (clear, some cloud, cloudy, overcast);
 * temperature, wind arrows and the time run underneath;
 * tap or hover any hour for its numbers. On a phone the picture swipes sideways like a
   weather app's hourly view, and opens at the current hour.
@@ -40,6 +42,7 @@ svg {{ display: block; width: 100%; height: auto; user-select: none;
 .lbl.day {{ fill: {TEXT}; font-size: 13px; font-weight: 600; }}
 .lbl.t {{ fill: {TEXT}; font-size: 12px; font-variant-numeric: tabular-nums; }}
 .lbl.w {{ font-size: 11px; font-variant-numeric: tabular-nums; }}
+.lbl.c {{ fill: #C3CFD9; font-size: 11px; font-style: italic; }}
 .lbl.r {{ fill: #CFE6F8; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }}
 .lbl.lid {{ fill: {TEXT}; font-size: 11.5px; font-weight: 600; paint-order: stroke;
   stroke: rgba(11, 21, 32, 0.85); stroke-width: 3px; }}

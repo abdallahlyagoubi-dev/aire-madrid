@@ -787,9 +787,9 @@ def sky_hours(live: dict, today: dt.date) -> None:
         f"Tonight it sinks to about {lows[0]:,} m, below the Cuatro Torres; by day the sun "
         "lifts it.")
     sky_view(payload, now_i, f"Weather and mixing height, hour by hour, {dates[0]} to {dates[-1]}")
-    st.markdown('<p class="note">Temperature in °C; rain in mm for each hour (under 2 mm is light '
-                "rain); arrows show where the wind blows, in km/h. Tap or hover any hour for its "
-                "numbers.</p>", unsafe_allow_html=True)
+    st.markdown('<p class="note">The cloud band thickens as the sky clouds over. Temperature in '
+                "°C; rain in mm for each hour (under 2 mm is light rain); arrows show where the wind "
+                "blows, in km/h. Tap or hover any hour for its numbers.</p>", unsafe_allow_html=True)
 
 
 def station_scale(days: list[dict], names: list[str], start: int) -> None:
@@ -1070,7 +1070,8 @@ def show_map() -> None:
     page("Every neighbourhood",
          "Estimated NO₂ in each of Madrid's 128 neighbourhoods, from the city's monitoring "
          "stations. Tap one, or search a street.")
-    year = st.session_state.get("map_year", years[0])
+    st.session_state.setdefault("map_year", years[0])  # the latest year, until the slider moves
+    year = st.session_state["map_year"]
     y = n["years"][year]
     names = sorted((b["name"] for b in y["barrios"]), key=str.casefold)
     left, right = st.columns([3, 2], gap="large")
@@ -1085,8 +1086,7 @@ def show_map() -> None:
                   on_pick=pick_barrio)
         st.markdown(legend_html(lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"], lim),
                     unsafe_allow_html=True)
-        st.selectbox("Year", years, key="map_year", format_func=lambda v: f"{v} average",
-                     label_visibility="collapsed")
+        st.select_slider(f"Year, {years[-1]} to {years[0]}", options=sorted(years), key="map_year")
     with right:
         st.markdown(barrio_card(y, name, lim, place), unsafe_allow_html=True)
     sub(f"All {len(y['barrios'])} neighbourhoods, {year}",

@@ -56,7 +56,7 @@ function sky(component) {
   const hmax = Math.max(1200, Math.ceil(Math.max(...hours.map(h => h.m)) / 200) * 200 + 200);
   const yOf = m => ground - Math.min(m, hmax) / hmax * (skyH - 8);
   const xOf = i => L + (i + 0.5) * colW;
-  const H = 446;
+  const H = 486;
 
   const wrap = document.createElement('div'); wrap.className = 'wrap';
   const scroll = document.createElement('div'); scroll.className = 'scroll';
@@ -210,9 +210,45 @@ function sky(component) {
     el('text', { x: xOf(i), y: tY(h.t) - 7, class: 'lbl t', 'text-anchor': 'middle' }, svg, `${Math.round(h.t)}°`);
   });
 
+  // cloud, hour by hour, just above the rain it brings: a bank of cloud as thick as the sky
+  // is covered, puffed along the top, lit by day and dim by night, with each stretch named
+  // (clear, some cloud, cloudy, overcast)
+  const cTop = 322, cBot = 356, cMid = (cTop + cBot) / 2;
+  const cg = el('linearGradient', { id: 'cloudg', x1: L, x2: W - R, y1: 0, y2: 0,
+                                     gradientUnits: 'userSpaceOnUse' }, defs);
+  const lit = h => Math.min(Math.max((h.e + 6) / 16, 0), 1);
+  hours.forEach((h, i) => el('stop', { offset: (xOf(i) - L) / (W - L - R),
+    'stop-color': mix('#4D5D70', '#E6ECF1', lit(h)) }, cg));
+  const skyWord = c => (c < 12 ? 'clear' : c < 45 ? 'some cloud' : c < 85 ? 'cloudy' : 'overcast');
+  const thick = c => 1 + (c / 100) * 11;
+  const bank = el('g', { fill: 'url(#cloudg)', opacity: 0.92 }, svg);
+  const topEdge = hours.map((h, i) => [xOf(i), cMid + 4 - thick(h.c)]);
+  const botEdge = hours.map((h, i) => [xOf(i), cMid + 4 + thick(h.c) * 0.55]).reverse();
+  topEdge.unshift([L, topEdge[0][1]]); topEdge.push([W - R, topEdge[topEdge.length - 1][1]]);
+  botEdge.unshift([W - R, botEdge[0][1]]); botEdge.push([L, botEdge[botEdge.length - 1][1]]);
+  el('path', { d: smooth(topEdge) + ' L' + smooth(botEdge).slice(1) + ' Z' }, bank);
+  hours.forEach((h, i) => {  // puffs along the top, so it reads as cloud, not as a band
+    if (h.c < 15) return;
+    const t = thick(h.c);
+    el('circle', { cx: xOf(i) + (i % 2 ? colW * 0.15 : -colW * 0.15), cy: cMid + 4 - t * 0.45,
+                   r: t * 0.85 }, bank);
+  });
+  const wordY = c => cMid + 4 - thick(c) * 1.35 - 5;
+  for (let i = 0; i < N;) {
+    let j = i;
+    while (j + 1 < N && skyWord(hours[j + 1].c) === skyWord(hours[i].c)) j++;
+    if (j - i >= 2) {
+      const peak = Math.max(...hours.slice(i, j + 1).map(h => h.c));
+      el('text', { x: (xOf(i) + xOf(j)) / 2, y: wordY(peak), class: 'lbl c', 'text-anchor': 'middle' },
+         svg, skyWord(hours[i].c));
+    }
+    i = j + 1;
+  }
+  el('text', { x: W - R + 6, y: cMid + 4, class: 'lbl' }, svg, 'cloud');
+
   // rain, hour by hour: a bar per hour, on a square-root scale so light rain still shows,
   // with dashed guides at 2 mm (AEMET's line between light and moderate rain) and 6 mm
-  const rBase = 372, rRoom = 44, rMax = Math.max(6, ...hours.map(h => h.p));
+  const rBase = 412, rRoom = 44, rMax = Math.max(6, ...hours.map(h => h.p));
   const rY = mm => rBase - Math.sqrt(Math.min(mm, rMax) / rMax) * rRoom;
   const rg = el('linearGradient', { id: 'raing', x1: 0, x2: 0, y1: rBase - rRoom, y2: rBase,
                                      gradientUnits: 'userSpaceOnUse' }, defs);
@@ -255,16 +291,16 @@ function sky(component) {
   hours.forEach((h, i) => {
     if (i % 3) return;
     const len = 7 + Math.min(h.w, 30) / 30 * 9, a = (h.d + 180) * Math.PI / 180;
-    const cx = xOf(i), cy = 400, dx = Math.sin(a) * len / 2, dy = -Math.cos(a) * len / 2;
+    const cx = xOf(i), cy = 440, dx = Math.sin(a) * len / 2, dy = -Math.cos(a) * len / 2;
     const col = h.w >= 15 ? '#EDF1F4' : '#9AACBB';
     el('line', { x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy, stroke: col, 'stroke-width': 1.6,
                  'stroke-linecap': 'round' }, svg);
     const hx = cx + dx, hy = cy + dy, ha = 0.55, hl = 5;
     el('path', { d: `M${hx} ${hy} L${hx - hl * Math.sin(a - ha)} ${hy + hl * Math.cos(a - ha)} M${hx} ${hy} L${hx - hl * Math.sin(a + ha)} ${hy + hl * Math.cos(a + ha)}`,
                  stroke: col, 'stroke-width': 1.6, fill: 'none', 'stroke-linecap': 'round' }, svg);
-    el('text', { x: cx, y: 422, class: 'lbl w', 'text-anchor': 'middle' }, svg, `${h.w}`);
+    el('text', { x: cx, y: 462, class: 'lbl w', 'text-anchor': 'middle' }, svg, `${h.w}`);
   });
-  el('text', { x: W - R + 6, y: 404, class: 'lbl' }, svg, 'km/h');
+  el('text', { x: W - R + 6, y: 444, class: 'lbl' }, svg, 'km/h');
   el('text', { x: W - R + 6, y: 304, class: 'lbl' }, svg, '°C');
 
   // time
