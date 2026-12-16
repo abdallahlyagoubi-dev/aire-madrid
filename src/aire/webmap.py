@@ -94,14 +94,23 @@ def neighbourhood_map(geo: list[dict], estimates: list[dict], stations: list[dic
         places.append(f'<span class="pin" style="left:{px:.2f}%;top:{py:.2f}%">'
                       f"{html.escape(selected)}</span>")
 
+    # Stations get the same card as neighbourhoods, so the two read as one map:
+    # name, the measured value, and what kind of reading it is.
     dots = []
-    for s in stations:
+    for j, s in enumerate(stations):
         px, py = pct(s["longitude"], s["latitude"])
         road = s["station_type"] == "urban traffic"
-        where = "roadside station" if road else "station"
-        tip = html.escape(f"{s['station_name']} ({where}): {s['value']:.1f} µg/m³ measured")
-        dots.append(f'<span class="stn{" road" if road else ""}" data-tip="{tip}" '
+        side = " l" if px < 22 else " r" if px > 78 else ""
+        below = " below" if py < 14 else ""
+        dots.append(f'<span class="stn s{j}{" road" if road else ""}" '
                     f'style="left:{px:.2f}%;top:{py:.2f}%"></span>')
+        tips.append(
+            f'<div class="tip st{j}{side}{below}" style="left:{px:.2f}%;top:{py:.2f}%">'
+            f'<b>{html.escape(s["station_name"])}</b>'
+            f'<span class="v">{s["value"]:.1f} µg/m³</span>'
+            f'<span class="r">{"Roadside station, next to traffic" if road else "Measured at this station"}'
+            f"</span></div>")
+        rules.append(f".nmap:has(.s{j}:hover) .st{j}{{opacity:1}}")
 
     # 5 km scale bar, bottom left.
     bar = 5 * UNITS_PER_KM
@@ -159,15 +168,16 @@ MAP_CSS = f"""
   border-radius: 6px; white-space: nowrap; pointer-events: none;
   box-shadow: 0 4px 14px rgba(0,0,0,0.4); }}
 .nmap .stn {{ position: absolute; z-index: 3; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
-  border-radius: 50%; background: #F4F7FA;
-  box-shadow: 0 0 0 1.5px {NIGHT}, 0 0 10px rgba(255, 200, 130, 0.45); }}
+  border-radius: 50%; background: #F4F7FA; cursor: default;
+  box-shadow: 0 0 0 1.5px {NIGHT}, 0 0 10px rgba(255, 200, 130, 0.45);
+  transition: transform 120ms ease, box-shadow 120ms ease; }}
 .nmap .stn.road {{ background: {NIGHT}; box-shadow: inset 0 0 0 2px #F4F7FA, 0 0 0 1.5px {NIGHT}; }}
-.nmap .stn::after {{ content: attr(data-tip); position: absolute; bottom: 16px; left: 50%;
-  transform: translateX(-50%); white-space: nowrap; background: {RAISED}; color: {TEXT};
-  border: 1px solid {HAIRLINE}; padding: 6px 10px; border-radius: 8px; font-size: 0.8rem;
-  opacity: 0; transition: opacity 120ms; pointer-events: none; }}
-.nmap .stn:hover::after {{ opacity: 1; }}
-.nmap .tip {{ position: absolute; z-index: 4; transform: translate(-50%, calc(-100% - 12px));
+/* A hit area wider than the dot, so it is easy to land on. */
+.nmap .stn::before {{ content: ""; position: absolute; inset: -7px; border-radius: 50%; }}
+.nmap .stn:hover {{ z-index: 7; transform: scale(1.4);
+  box-shadow: 0 0 0 1.5px {NIGHT}, 0 0 0 3.5px {TEXT}, 0 0 14px rgba(255, 200, 130, 0.6); }}
+.nmap .stn.road:hover {{ box-shadow: inset 0 0 0 2px #F4F7FA, 0 0 0 1.5px {NIGHT}, 0 0 0 3.5px {TEXT}; }}
+.nmap .tip {{ position: absolute; z-index: 6; transform: translate(-50%, calc(-100% - 12px));
   display: flex; flex-direction: column; gap: 1px; background: {RAISED}; color: {TEXT};
   border: 1px solid {HAIRLINE}; border-radius: 10px; padding: 8px 12px; white-space: nowrap;
   font-size: 0.82rem; line-height: 1.3; pointer-events: none; opacity: 0;
