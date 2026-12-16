@@ -663,6 +663,12 @@ def search_box(key: str, names: list[str], placeholder: str) -> None:
         st.caption("That address is outside the mapped neighbourhoods.")
 
 
+def pick_barrio(name: str) -> None:
+    """A tap on the map or on the dots: '' clears the choice. Runs before the page reruns,
+    so everything on it, the map included, is drawn with the new choice."""
+    st.session_state["place"] = {"barrio": name} if name else None
+
+
 def chosen_barrio() -> str | None:
     place = st.session_state.get("place") or {}
     return place.get("barrio")
@@ -1072,12 +1078,9 @@ def show_map() -> None:
         name = chosen_barrio()
         pin = ((place["lon"], place["lat"]) if place and "label" in place and place.get("barrio")
                else None)
-        picked = touch_map(barrios(), y["barrios"], y["stations"], year=int(year), selected=name,
-                           pin=pin, lo=lim["who_2021"], hi=2 * lim["eu_2030"] - lim["who_2021"])
-        if picked is not None:
-            st.session_state["place"] = {"barrio": picked} if picked else None
-            name = picked or None
-            place = st.session_state["place"]
+        touch_map(barrios(), y["barrios"], y["stations"], year=int(year), selected=name,
+                  pin=pin, lo=lim["who_2021"], hi=2 * lim["eu_2030"] - lim["who_2021"],
+                  on_pick=pick_barrio)
         st.markdown(legend_html(lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"], lim),
                     unsafe_allow_html=True)
         st.selectbox("Year", years, key="map_year", format_func=lambda v: f"{v} average",
@@ -1088,14 +1091,11 @@ def show_map() -> None:
         "Each dot is a neighbourhood, placed by its yearly average. Tap one to pick it.")
     lo_, hi_ = lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
     top = max(b["estimate"] for b in y["barrios"])
-    tapped = dot_scale([barrio_frame(y, str(year), lo_, hi_)],
-                       {b["name"]: {"name": b["name"], "kind": "barrio"} for b in y["barrios"]},
-                       annual_bands(lim, ZONES), max_value=max(lim["eu_2008"] + 8, top + 4),
-                       key="map_scale", noun=("neighbourhood", "neighbourhoods"), selected=name,
-                       pickable=True, dot=11, stagger=6)
-    if tapped is not None and (tapped or None) != name:
-        st.session_state["place"] = {"barrio": tapped} if tapped else None
-        st.rerun()
+    dot_scale([barrio_frame(y, str(year), lo_, hi_)],
+              {b["name"]: {"name": b["name"], "kind": "barrio"} for b in y["barrios"]},
+              annual_bands(lim, ZONES), max_value=max(lim["eu_2008"] + 8, top + 4),
+              key="map_scale", noun=("neighbourhood", "neighbourhoods"), selected=name,
+              pickable=True, dot=11, stagger=6, on_pick=pick_barrio)
     with st.expander("How the map is made"):
         best = min(y["scores"], key=lambda r: r["mae"]) if y.get("scores") else None
         st.markdown(
