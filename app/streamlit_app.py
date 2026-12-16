@@ -21,6 +21,7 @@ import datetime as dt
 import html
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -58,6 +59,7 @@ if _seen["fingerprint"] != (_fingerprint := _source_fingerprint()):
 
 from aire import config
 from aire.geo import area_of, to_km
+from aire.skyline import svg as skyline_svg
 from aire.theme import FONT, HAIRLINE, HAZE, MUTED, NIGHT, RAISED, SKY, TEXT, ZONES, haze
 from aire.warehouse import open_published
 from aire.webmap import legend, neighbourhood_map
@@ -94,39 +96,37 @@ html, body, .stApp, .stMarkdown, .stText, button, input, textarea, label, p, li,
 header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
 [data-testid="stStatusWidget"], [data-testid="stToolbar"], footer {{ display: none !important; }}
 
-/* Top bar: a mark that holds the whole scale (clear sky to haze), the date the data
-   reaches (it refreshes itself monthly), and a horizon line with haze glowing on it. */
-.topbar {{ display: flex; justify-content: space-between; align-items: center; gap: 16px;
-  padding: 8px 0 18px; }}
-.brand {{ display: inline-flex; align-items: center; gap: 11px; color: {TEXT}; font-size: 1.04rem;
-  font-weight: 650; letter-spacing: -0.015em; }}
-.brand .mark {{ width: 20px; height: 20px; border-radius: 50%; flex: 0 0 auto;
-  background: linear-gradient(160deg, #5E92B4 8%, {HAZE[1]} 45%, {HAZE[3]} 78%, {HAZE[4]} 96%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 0 16px rgba(255, 194, 122, 0.30); }}
-.topnav {{ display: inline-flex; align-items: center; gap: 22px; }}
-.fresh {{ display: inline-flex; align-items: center; gap: 8px; color: {MUTED}; font-size: 0.82rem;
-  font-variant-numeric: tabular-nums; }}
-.fresh i {{ width: 6px; height: 6px; border-radius: 50%; background: {HAZE[4]};
-  box-shadow: 0 0 8px rgba(255, 194, 122, 0.7); }}
-.topnav a {{ display: inline-flex; align-items: center; line-height: 1.2; color: {MUTED};
-  text-decoration: none; font-size: 0.92rem; transition: color 120ms; }}
-.fresh {{ line-height: 1.2; }}
-.topnav a:hover {{ color: {TEXT}; }}
-.topnav a.codebtn {{ display: inline-flex; align-items: center; gap: 7px; color: {TEXT};
-  border: 1px solid {HAIRLINE}; border-radius: 999px; padding: 6px 14px 6px 12px;
-  background: rgba(255, 255, 255, 0.025); transition: border-color 120ms, color 120ms; }}
-.topnav a.codebtn:hover {{ color: {SKY}; border-color: {SKY}; }}
-.topnav a.codebtn svg {{ width: 15px; height: 15px; }}
-.horizon {{ position: relative; height: 1px; margin-bottom: 4.5rem;
-  background: linear-gradient(90deg, rgba(34, 54, 74, 0) 0%, {HAIRLINE} 12%,
-    rgba(235, 162, 74, 0.55) 50%, {HAIRLINE} 88%, rgba(34, 54, 74, 0) 100%); }}
-.horizon::after {{ content: ""; position: absolute; left: 25%; right: 25%; top: -7px; height: 14px;
-  background: radial-gradient(ellipse at center, rgba(235, 162, 74, 0.20), transparent 70%);
-  pointer-events: none; }}
+/* Top bar: the name, Madrid's skyline as the divider, and the one link. The sky behind the
+   towers carries today's NO₂ forecast: clear on a clean day, amber smog on a bad one. */
+.topbar {{ display: grid; grid-template-columns: auto 1fr auto;
+  grid-template-areas: "brand sky how" "ground ground ground"; align-items: end;
+  column-gap: 32px; padding-top: 4px; margin-bottom: 4.2rem; }}
+.topbar .brand {{ grid-area: brand; color: {TEXT}; font-size: 1.14rem; font-weight: 650;
+  letter-spacing: -0.02em; padding-bottom: 9px; white-space: nowrap; }}
+.topbar .sky {{ grid-area: sky; position: relative; height: 74px; }}
+.topbar .skyline {{ display: block; width: 100%; height: 100%; overflow: visible; }}
+.topbar .skyline path {{ vector-effect: non-scaling-stroke; }}
+.topbar .beacon {{ animation: beacon 2.6s ease-in-out infinite; }}
+@keyframes beacon {{ 0%, 100% {{ opacity: 0.2; }} 50% {{ opacity: 1; }} }}
+@media (prefers-reduced-motion: reduce) {{ .topbar .beacon {{ animation: none; opacity: 0.8; }} }}
+.topbar .skytip {{ position: absolute; left: 50%; top: calc(100% + 12px); z-index: 20;
+  transform: translateX(-50%); width: max-content; max-width: 300px; padding: 8px 12px;
+  background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 10px; color: {MUTED};
+  font-size: 0.82rem; line-height: 1.45; text-align: center; opacity: 0; pointer-events: none;
+  transition: opacity 140ms; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38); }}
+.topbar .skytip b {{ color: {TEXT}; font-weight: 600; }}
+.topbar .sky:hover .skytip {{ opacity: 1; }}
+.topbar a.how {{ grid-area: how; color: {MUTED}; font-size: 0.94rem; text-decoration: none;
+  padding-bottom: 10px; white-space: nowrap; transition: color 120ms; }}
+.topbar a.how:hover {{ color: {TEXT}; }}
+.topbar .ground {{ grid-area: ground; height: 1px;
+  background: linear-gradient(90deg, rgba(154, 172, 187, 0) 0%, rgba(154, 172, 187, 0.5) 10%,
+    rgba(154, 172, 187, 0.5) 90%, rgba(154, 172, 187, 0) 100%); }}
 @media (max-width: 640px) {{
-  .fresh {{ display: none; }}
-  .topnav {{ gap: 14px; }}
-  .horizon {{ margin-bottom: 2.8rem; }}
+  .topbar {{ grid-template-columns: 1fr auto; grid-template-areas: "brand how" "sky sky"
+    "ground ground"; row-gap: 0; margin-bottom: 2.8rem; }}
+  .topbar .sky {{ height: auto; aspect-ratio: 1000 / 74; }}  /* buildings stand on the line */
+  .topbar .brand, .topbar a.how {{ padding-bottom: 0; margin-bottom: 14px; align-self: center; }}
 }}
 
 /* Hero */
@@ -962,17 +962,26 @@ def method_board(y: dict) -> str:
 
 # --- Top bar and hero -----------------------------------------------------------------
 span = q("select min(measured_on) as f, max(measured_on) as l from fct_daily_measurement")
-CODE_ICON = ('<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" '
-             'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-             '<path d="M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4"/></svg>')
+def todays_air() -> tuple[float | None, str]:
+    """Today's city-wide NO₂ forecast, and the words for the skyline's tooltip."""
+    live = report("live_forecast")
+    day = next((d for d in (live or {}).get("days", []) if d["date"] == str(madrid_today())), None)
+    if not day:
+        return None, "Madrid's skyline. The haze behind it follows each day's NO₂ forecast."
+    v = day["city"]["value"]
+    where = ("within the WHO guideline" if v <= 25 else "above the WHO guideline" if v <= 50
+             else "above the EU daily limit")
+    return v, (f"Today's forecast: <b>{v:.0f} µg/m³</b> of NO₂, {where}. "
+               "The haze behind the skyline follows it.")
+
+
+no2_today, sky_note = todays_air()
 st.markdown(
-    f'<div class="topbar"><span class="brand"><span class="mark" aria-hidden="true"></span>'
-    f"Madrid air</span>"
-    f'<nav class="topnav"><span class="fresh" title="Refreshed every month from the city\'s '
-    f'open-data portal"><i></i>Data to {span.l[0]:%B %Y}</span>'
-    f'<a href="{REPO_URL}#how-it-works" target="_blank" rel="noopener">How it works</a>'
-    f'<a class="codebtn" href="{REPO_URL}" target="_blank" rel="noopener">{CODE_ICON}Code</a>'
-    f'</nav></div><div class="horizon"></div>',
+    f'<header class="topbar"><span class="brand">Madrid air</span>'
+    f'<div class="sky">{skyline_svg(no2_today, re.sub("<[^>]+>", "", sky_note))}'
+    f'<span class="skytip">{sky_note}</span></div>'
+    f'<a class="how" href="{REPO_URL}#how-it-works" target="_blank" rel="noopener">How it works</a>'
+    f'<div class="ground"></div></header>',
     unsafe_allow_html=True,
 )
 
