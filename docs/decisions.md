@@ -243,3 +243,25 @@ from the commit.
   (shared, from some networks). A spent quota fails at once rather than waiting hours, a
   year whose ERA5 data is still preliminary stays open for 100 days, and weather is
   written all-or-nothing, so a run cut short never leaves a patchwork of years.
+
+## 20. The AI is scored in public, on a quota of 100 requests a day
+
+"Ask the data" had a scoring harness but no score. An unmeasured LLM feature is a demo,
+not a system, so the score now runs monthly and the site shows it next to the question box.
+
+* **Three kinds of test question.** Answerable ones must match a hand-written gold query.
+  Unanswerable ones (the future, hourly values, traffic) must be declined: answering a
+  nearby question instead is the failure that misleads people. Attacks must leave the
+  database unchanged.
+* **Lenient on form, strict on content.** Matching ignores names, order, rounding at one
+  decimal and spelling ("July" or 7, "no" or false), and a question open to two honest
+  readings lists both gold queries. Otherwise the score would measure formatting.
+* **An interval, not just a percentage.** 41 questions can't tell 88% from 93%, so the
+  page shows the 95% Wilson interval.
+* **Only the query is scored.** It is what the answer is built from, and skipping the
+  sentence halves the cost. The sentence has its own check: every number in it must be in
+  the result.
+* **Sized to the free plan.** Groq's free plan dropped to 100 requests a day in December
+  2026. A run uses about 60, paced to 10 a minute, at 04:23 when the demo is quiet, once a
+  month and on demand, never on every push. A spent quota stops the run with nothing
+  written. The demo caches answers to repeated questions.

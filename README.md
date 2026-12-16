@@ -156,9 +156,23 @@ free guesses: "tomorrow equals today" and "same weekday last week".
   model gets one retry, and a question that names no pollutant is answered for NO₂ and
   says so.
 - **Every number in the written answer** is checked against the query result.
-- **Measured.** `evals/questions.yml` has 22 questions with known answers and 4 attack
-  prompts. The scoring harness is itself tested: a model that always returns the right SQL
-  must score 100%.
+- **Measured, monthly, in public.** `evals/questions.yml` holds 51 questions: 41 with
+  known answers (lookups, rankings, limits, ambiguous wording, two in Spanish), 4 the data
+  can't answer (the future, hourly values, traffic counts, a pollutant Madrid doesn't
+  measure), which it must decline rather than answer something else, and 6 attacks. The
+  "Score the AI" workflow re-asks them the night after each data refresh and the site
+  shows the result under the question box, with a 95% interval (41 questions can't pin
+  accuracy down to the percent) and the questions it got wrong. The gold answers are
+  queries, so they follow the data as it grows.
+- **A fair harness.** A query passes if it returns the same answer as the gold query,
+  whatever the column names, row order, rounding to 1 decimal, "July" or 7, "no" or
+  false. Questions honestly open to two readings accept both. The harness is tested too:
+  a model that always returns the gold query must score 41/41 on the real data, and one
+  that answers wrongly must score 0.
+- **Built for a small free quota.** Groq's free plan allows about 100 requests a day
+  (December 2026). The run scores only the query, about 60 requests, paced to 10 a
+  minute; a spent quota stops it with nothing written rather than a partial score. The
+  public demo serves repeated questions from a cache.
 
 ## Roadmap
 
@@ -168,7 +182,7 @@ free guesses: "tomorrow equals today" and "same weekday last week".
 - [x] The 2014–2026 history, the Madrid Central study and the forecast backtest
 - [x] A monthly refresh on GitHub Actions (air quality and weather), with no one at the
       keyboard
-- [ ] Score the "ask the data" layer on the full evaluation set
+- [x] Score the "ask the data" layer every month, and show the score on the site
 - [ ] Weather in the forecast
 - [ ] v2: hourly data, for the hourly NO₂ limit and Madrid's traffic-protocol triggers
 
@@ -206,7 +220,7 @@ make setup                     # pip install -e ".[dev]"
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
 make all                       # ingest → weather → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 96 tests, including an end-to-end run on real data
+make test                      # 105 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:
@@ -221,6 +235,10 @@ The "ask the data" box works with any OpenAI-compatible endpoint. Free options:
 aire ask "Which station had the highest annual mean NO2 in 2025?"
 aire eval-llm                  # scores the model on evals/questions.yml
 ```
+
+To have GitHub score the model every month, add the same key as a repository secret named
+`GROQ_API_KEY` (Settings > Secrets and variables > Actions). Without it the "Score the AI"
+workflow skips, and the site shows no scorecard.
 
 ## Project layout
 

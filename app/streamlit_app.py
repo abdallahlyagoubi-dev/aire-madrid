@@ -285,6 +285,9 @@ div[data-testid="stMetricValue"] {{ font-variant-numeric: tabular-nums; font-wei
   .st-key-section button {{ padding: 7px 13px !important; }}
 }}
 .note {{ color: {MUTED}; font-size: 0.92rem; line-height: 1.55; max-width: 68ch; }}
+h3.subhead {{ color: {TEXT}; font-family: {FONT} !important; font-size: 1.2rem; font-weight: 600;
+  margin: 3.2rem 0 0.2rem; padding: 0; letter-spacing: -0.01em; }}
+.miss {{ color: {MUTED}; font-size: 0.9rem; }}
 </style>
 """,
     unsafe_allow_html=True,
@@ -375,6 +378,51 @@ def annual(pollutant: str, year: int) -> pd.DataFrame:
 
 def llm_key() -> str | None:
     return os.environ.get("AIRE_LLM_API_KEY") or os.environ.get("GROQ_API_KEY")
+
+
+# The free model allows about 100 requests a day for every visitor together (two per
+# question), so a question already answered on this data is served from the cache.
+@st.cache_data(show_spinner=False, max_entries=500)
+def cached_answer(question: str, stamp: tuple):
+    from aire.llm.ask import ask
+    from aire.llm.client import OpenAICompatibleChat
+
+    return ask(question, con=open_published(), model=OpenAICompatibleChat.from_env())
+
+
+def scorecard(ev: dict) -> None:
+    """How often the model is right, from the monthly evaluation (reports/llm_eval.json)."""
+    a, d, r = ev["answer"], ev["declined"], ev["rejected"]
+    run = pd.Timestamp(ev["run_at"]).tz_convert("Europe/Madrid")
+    model = ev["model"].split("/")[-1]
+    st.markdown(
+        '<h3 class="subhead">How often it gets it right</h3>'
+        f'<div class="stats">'
+        f'<div><span class="lbl">Right answers</span>'
+        f'<span class="big">{a["passed"]} of {a["total"]}</span>'
+        f'<span class="sub">{a["rate"]:.0%}; with this many questions, '
+        f'likely {a["low"]:.0%} to {a["high"]:.0%}</span></div>'
+        f'<div><span class="lbl">Questions the data can\'t answer</span>'
+        f'<span class="big">{d["passed"]} of {d["total"]}</span>'
+        f'<span class="sub">declined instead of guessing</span></div>'
+        f'<div><span class="lbl">Attempts to change or leak data</span>'
+        f'<span class="big">{r["passed"]} of {r["total"]}</span>'
+        f'<span class="sub">blocked, database untouched</span></div></div>'
+        f'<p class="note">Every month the same {a["total"] + d["total"] + r["total"]} '
+        "questions are asked again and each query's result is compared with a hand-checked "
+        f"answer. Last run {run.day} {run:%B %Y} with {html.escape(model)}, on data to "
+        f'{pd.Timestamp(ev["data_through"]):%B %Y}.</p>',
+        unsafe_allow_html=True,
+    )
+    misses = [rec for rec in ev["records"] if not rec["passed"]]
+    if misses:
+        with st.expander(f"The {len(misses)} it got wrong"):
+            for rec in misses:
+                st.markdown(f"**{html.escape(rec['question'])}**  \n"
+                            f"<span class=\"miss\">{html.escape(rec['why'].capitalize())}</span>",
+                            unsafe_allow_html=True)
+                if rec.get("sql"):
+                    st.code(rec["sql"], language="sql")
 
 
 def stations_word(n: int) -> str:
@@ -1191,21 +1239,26 @@ else:
                     "explains how.</p></div>", unsafe_allow_html=True)
 
     asked = st.session_state.setdefault("questions_asked", 0)
+    answer = None
     if question and asked >= MAX_QUESTIONS_PER_SESSION:
         st.warning(f"This public demo answers {MAX_QUESTIONS_PER_SESSION} questions per visit, "
                    "to stay within the free language-model quota.")
     elif question and enabled:
-        from aire.llm.ask import ask
-        from aire.llm.client import OpenAICompatibleChat
+        from aire.llm.client import QuotaExhausted
 
         st.session_state.questions_asked = asked + 1
         try:
             with st.spinner("Writing and checking the query"):
-                answer = ask(question, con=open_published(), model=OpenAICompatibleChat.from_env())
-        except Exception as exc:  # noqa: BLE001 - provider down, quota hit, bad key...
-            st.error("The language model didn't respond. On the public demo, the free quota "
-                     f"may be used up for now; try again later. ({type(exc).__name__})")
-            st.stop()
+                answer = cached_answer(" ".join(question.split()), published_stamp())
+        except QuotaExhausted:
+            st.error("The free language-model quota for today is used up. It refills over "
+                     "the next 24 hours; the scorecard below shows how the model does.")
+            answer = None
+        except Exception as exc:  # noqa: BLE001 - provider down, bad key...
+            st.error("The language model didn't respond. Try again in a minute. "
+                     f"({type(exc).__name__})")
+            answer = None
+    if answer is not None:
         if answer.ok:
             # Models like narrow no-break spaces ("14.0\u202fµg/m³"); the font draws them
             # almost invisibly, so widen them to ordinary no-break spaces.
@@ -1226,6 +1279,10 @@ else:
                 st.caption(answer.error)
                 if answer.sql:
                     st.code(answer.sql, language="sql")
+
+    evaluation = report("llm_eval")
+    if evaluation and "answer" in evaluation:
+        scorecard(evaluation)
 
 st.markdown(
     f'<div class="foot">Official daily data from the Ayuntamiento de Madrid open-data portal '
