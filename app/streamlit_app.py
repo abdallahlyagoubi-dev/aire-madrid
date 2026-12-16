@@ -25,12 +25,34 @@ from pathlib import Path
 
 # Make `aire` importable without installing the package (e.g. on Streamlit Community Cloud).
 APP_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(APP_DIR.parent / "src"))
+SRC_DIR = APP_DIR.parent / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+
+
+# Streamlit re-runs this file when a deploy changes it, but keeps the modules it imported
+# from src/ in memory, so changes there would not show until the app is rebooted. Drop
+# them whenever their files change, so the imports below load the deployed code.
+@st.cache_resource(show_spinner=False)
+def _loaded_source() -> dict:
+    return {"fingerprint": None}
+
+
+def _source_fingerprint() -> tuple:
+    return tuple(sorted((str(p), p.stat().st_mtime_ns, p.stat().st_size)
+                        for p in (SRC_DIR / "aire").rglob("*.py")))
+
+
+_seen = _loaded_source()
+if _seen["fingerprint"] != (_fingerprint := _source_fingerprint()):
+    for _name in [m for m in sys.modules if m == "aire" or m.startswith("aire.")]:
+        del sys.modules[_name]
+    _seen["fingerprint"] = _fingerprint
 
 from aire import config
 from aire.theme import FONT, HAIRLINE, HAZE, MUTED, NIGHT, RAISED, SKY, TEXT, ZONES, haze
