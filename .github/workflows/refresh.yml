@@ -75,5 +75,6 @@ jobs:
             echo "Nothing changed."
           else
             git commit -m "Monthly data refresh $(date -u +%Y-%m-%d)"
+            git pull --rebase  # code may have been pushed while the job ran
             git push
           fi
