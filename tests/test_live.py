@@ -109,6 +109,8 @@ def test_full_run_on_fixtures(tmp_path, monkeypatch):
         assert len(d["stations"]) >= 20 and d["city"]["value"] > 0
         assert d["weather"]["wind_from"] in live._COMPASS
         assert {g["group"] for g in d["drivers"]} == set(live.DRIVER_GROUPS)
+        assert [h["h"] for h in d["hourly"]] == list(range(24))
+        assert d["sun"]["rise"] < "09:00" < "17:00" < d["sun"]["set"]
     saved = json.loads((out / "live_forecast.json").read_text())
     assert saved["days"][0]["date"] == "2026-12-16"
     log_df = pd.read_csv(out / "forecast_log.csv")
@@ -118,3 +120,12 @@ def test_full_run_on_fixtures(tmp_path, monkeypatch):
 def test_wind_direction_names_where_the_wind_comes_from():
     assert live._wind_from(u=0.0, v=-3.0) == "north"   # air moving south: a north wind
     assert live._wind_from(u=3.0, v=3.0) == "south-west"
+
+
+def test_sun_times_for_madrid():
+    """Madrid in mid-December: sunrise about 08:30, sunset about 17:50 (local time); at
+    midsummer, about 06:45 and 21:48."""
+    dec = live.sun_times(pd.Timestamp("2026-12-16"))
+    jun = live.sun_times(pd.Timestamp("2026-06-21"))
+    assert "08:25" <= dec["rise"] <= "08:40" and "17:45" <= dec["set"] <= "17:56"
+    assert "06:40" <= jun["rise"] <= "06:50" and "21:42" <= jun["set"] <= "21:52"

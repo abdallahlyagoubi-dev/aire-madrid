@@ -1,0 +1,267 @@
+const NS = 'http://www.w3.org/2000/svg';
+const MUTED_STROKE = '#9AACBB';
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const x = hex(a), y = hex(b);
+  return '#' + x.map((v, i) => Math.round(lerp(v, y[i], t)).toString(16).padStart(2, '0')).join(''); };
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const compass = d => COMPASS[Math.round(((d % 360) + 360) % 360 / 45) % 8];
+
+function skyColor(e, cloud) {
+  // night -> twilight -> day, by the sun's elevation; cloud greys it a little
+  let c;
+  if (e <= -9) c = '#0A1521';
+  else if (e <= -3) c = mix('#0A1521', '#1E2F4A', (e + 9) / 6);
+  else if (e <= 3) c = mix('#1E2F4A', '#3D4E6B', (e + 3) / 6);
+  else c = mix('#3D4E6B', '#3E6F96', Math.min((e - 3) / 22, 1));
+  return mix(c, '#2B3540', (cloud / 100) * (e > -3 ? 0.55 : 0.25));
+}
+
+// a smooth line through points (Catmull-Rom as cubic Béziers)
+function smooth(pts) {
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, pts.length - 1)];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+function sky(component) {
+  const { data, parentElement } = component;
+  if (!data) return;
+  const st = parentElement.__sky || (parentElement.__sky = {});
+  if (st.sig === data.sig) return;
+  st.sig = data.sig;
+  if (st.wrap) st.wrap.remove();
+
+  const hours = data.days.flatMap((d, di) => d.hourly.map(h => ({ ...h, di })));
+  // as wide as the page on a computer; on a phone, wider than the screen and swiped sideways
+  const host = parentElement.host || parentElement;
+  const W = Math.max(Math.round(host.clientWidth || 1040), 860);
+  const N = hours.length, L = 12, R = 64, colW = (W - L - R) / N;
+  const top = 34, ground = 236, skyH = ground - top;
+  const hmax = Math.max(1200, Math.ceil(Math.max(...hours.map(h => h.m)) / 200) * 200 + 200);
+  const yOf = m => ground - Math.min(m, hmax) / hmax * (skyH - 8);
+  const xOf = i => L + (i + 0.5) * colW;
+  const H = 384;
+
+  const wrap = document.createElement('div'); wrap.className = 'wrap';
+  const scroll = document.createElement('div'); scroll.className = 'scroll';
+  wrap.appendChild(scroll); parentElement.appendChild(wrap); st.wrap = wrap;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': data.summary }, scroll);
+  svg.style.minWidth = `${W}px`;
+  if (!st.ro) {
+    let lastW = host.clientWidth;
+    st.ro = new ResizeObserver(() => {
+      const w = host.clientWidth;
+      if (Math.abs(w - lastW) > 30) { lastW = w; st.sig = null; sky(component); }
+    });
+    st.ro.observe(host);
+  }
+  const defs = el('defs', {}, svg);
+
+  // sky: one horizontal gradient, a stop per hour
+  const skyGrad = el('linearGradient', { id: 'skyg', x1: 0, x2: 1, y1: 0, y2: 0 }, defs);
+  hours.forEach((h, i) => el('stop', { offset: (xOf(i) - L) / (W - L - R), 'stop-color': skyColor(h.e, h.c) }, skyGrad));
+  el('rect', { x: L, y: top, width: W - L - R, height: skyH, fill: 'url(#skyg)', rx: 10 }, svg);
+  // a soft fade to the ground so the horizon glows a little
+  const fade = el('linearGradient', { id: 'fadeg', x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+  el('stop', { offset: 0, 'stop-color': '#000', 'stop-opacity': 0.18 }, fade);
+  el('stop', { offset: 0.7, 'stop-color': '#000', 'stop-opacity': 0 }, fade);
+  el('rect', { x: L, y: top, width: W - L - R, height: skyH, fill: 'url(#fadeg)', rx: 10 }, svg);
+
+  // stars on clear nights, the same every time
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 160; i++) {
+    const x = L + rnd() * (W - L - R), y = top + 6 + rnd() * (skyH * 0.55);
+    const h = hours[Math.min(N - 1, Math.max(0, Math.floor((x - L) / colW)))];
+    if (h.e < -8 && h.c < 60) el('circle', { cx: x, cy: y, r: rnd() * 0.9 + 0.3, fill: '#DCE6EF',
+      opacity: (0.25 + rnd() * 0.5) * (1 - h.c / 60) }, svg);
+  }
+
+  // the sun at its real height, at each day's highest point
+  data.days.forEach((d, di) => {
+    const idx = hours.findIndex(h => h.di === di && h.e === Math.max(...d.hourly.map(x => x.e)));
+    const h = hours[idx]; if (!h || h.e <= 0) return;
+    const sy = top + skyH * 0.55 - (h.e / 70) * skyH * 0.5;
+    const glow = el('radialGradient', { id: `sun${di}` }, defs);
+    el('stop', { offset: 0, 'stop-color': '#FFE2A8', 'stop-opacity': 0.55 * (1 - h.c / 140) }, glow);
+    el('stop', { offset: 1, 'stop-color': '#FFE2A8', 'stop-opacity': 0 }, glow);
+    el('circle', { cx: xOf(idx), cy: sy, r: 34, fill: `url(#sun${di})` }, svg);
+    el('circle', { cx: xOf(idx), cy: sy, r: 8.5, fill: '#FFD58A', opacity: 1 - h.c / 160 }, svg);
+  });
+
+  // dawn and dusk: a warm glow on the horizon where the sun crosses it
+  data.days.forEach((d, di) => {
+    const idx = hours.map((h, i) => [h, i]).filter(([h]) => h.di === di);
+    for (let k = 1; k < idx.length; k++) {
+      const [a, ia] = idx[k - 1], [b] = idx[k];
+      if ((a.e < 0) === (b.e < 0)) continue;
+      const x = xOf(ia) + colW * (a.e / (a.e - b.e)), id = `tw${di}${k}`;
+      const tw = el('radialGradient', { id, cx: 0.5, cy: 1, r: 0.5 }, defs);
+      const o = 0.42 * (1 - Math.max(a.c, b.c) / 160);
+      el('stop', { offset: 0, 'stop-color': '#F2A56E', 'stop-opacity': o }, tw);
+      el('stop', { offset: 0.55, 'stop-color': '#C9787A', 'stop-opacity': o * 0.35 }, tw);
+      el('stop', { offset: 1, 'stop-color': '#C9787A', 'stop-opacity': 0 }, tw);
+      el('rect', { x: x - 120, y: ground - 120, width: 240, height: 120, fill: `url(#${id})` }, svg);
+    }
+  });
+
+  // cloud, as soft drifts: thicker and more opaque the more of the sky it covers
+  const blur = el('filter', { id: 'soft', x: '-30%', y: '-80%', width: '160%', height: '260%' }, defs);
+  el('feGaussianBlur', { stdDeviation: 3.5 }, blur);
+  const clouds = el('g', { filter: 'url(#soft)' }, svg);
+  hours.forEach((h, i) => {
+    if (h.c < 20) return;
+    const lit = h.e > -2, n = h.c >= 70 ? 3 : h.c >= 45 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      el('ellipse', { cx: xOf(i) + (rnd() - 0.5) * colW * 1.4, cy: top + 16 + rnd() * 50,
+        rx: 10 + h.c / 9 + rnd() * 8, ry: 4 + h.c / 28 + rnd() * 2.5,
+        fill: lit ? '#DCE3EA' : '#5A6B80', opacity: (lit ? 0.05 : 0.08) + 0.16 * h.c / 100 }, clouds);
+    }
+  });
+
+  // rain, falling where it's forecast
+  hours.forEach((h, i) => {
+    if (h.p < 0.1) return;
+    const n = Math.min(3 + Math.round(h.p * 5), 14);
+    for (let k = 0; k < n; k++) {
+      const x = L + i * colW + rnd() * colW, y = top + 10 + rnd() * (skyH - 40);
+      el('line', { x1: x, y1: y, x2: x - 3, y2: y + 9, stroke: '#A9C4DA', 'stroke-width': 1.2,
+                   'stroke-linecap': 'round', opacity: 0.55 }, svg);
+    }
+  });
+
+  // the skyline, to scale (Torre de Cristal is 249 m), repeated across the two days
+  const k = (ground - yOf(data.tower_m)) / data.tower_units;
+  const g = el('g', { transform: `translate(${L} ${ground - data.sky_h * k}) scale(${(W - L - R) / 2 / 1000} ${k})` }, svg);
+  [0, 1000].forEach(dx => {
+    const gg = el('g', { transform: `translate(${dx} 0)` }, g);
+    data.buildings.forEach(d => el('path', { d, fill: '#0B1520', stroke: '#4F6378', 'stroke-width': 1.4,
+      'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }, gg));
+  });
+
+  // the mixed layer, each day in the colour of its NO₂ forecast
+  data.days.forEach((d, di) => {
+    const idx = hours.map((h, i) => [h, i]).filter(([h]) => h.di === di);
+    const pts = idx.map(([h, i]) => [xOf(i), yOf(h.m)]);
+    const x0 = L + idx[0][1] * colW, x1 = L + (idx[idx.length - 1][1] + 1) * colW;
+    pts.unshift([x0, pts[0][1]]); pts.push([x1, pts[pts.length - 1][1]]);
+    const grad = el('linearGradient', { id: `mix${di}`, x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+    el('stop', { offset: 0, 'stop-color': d.color, 'stop-opacity': 0.16 }, grad);
+    el('stop', { offset: 1, 'stop-color': d.color, 'stop-opacity': 0.5 + 0.25 * d.strength }, grad);
+    el('path', { d: smooth(pts) + ` L${x1} ${ground} L${x0} ${ground} Z`, fill: `url(#mix${di})` }, svg);
+    el('path', { d: smooth(pts), fill: 'none', stroke: '#EDF1F4', 'stroke-width': 1.6, opacity: 0.85 }, svg);
+    // the lowest and highest lid of the day, labelled
+    const lo = idx.reduce((a, b) => (b[0].m < a[0].m ? b : a)), hi = idx.reduce((a, b) => (b[0].m > a[0].m ? b : a));
+    [[lo, 'below'], [hi, 'above']].forEach(([[h, i], where]) => {
+      const y = yOf(h.m) + (where === 'above' ? -8 : 16);
+      el('text', { x: xOf(i), y: Math.max(top + 14, Math.min(ground - 4, y)), class: 'lbl lid', 'text-anchor': 'middle' },
+         svg, `${h.m.toLocaleString('en')} m`);
+    });
+  });
+
+  // the towers' height, as a reference
+  const ty = yOf(data.tower_m);
+  el('line', { x1: L, x2: W - R, y1: ty, y2: ty, stroke: '#EDF1F4', 'stroke-dasharray': '2 5', opacity: 0.35 }, svg);
+  el('text', { x: W - R + 6, y: ty + 4, class: 'lbl' }, svg, '250 m');
+  el('text', { x: W - R + 6, y: yOf(1000) + 4, class: 'lbl' }, svg, '1 km');
+  el('line', { x1: W - R, x2: W - R + 3, y1: yOf(1000), y2: yOf(1000), stroke: MUTED_STROKE }, svg);
+
+  // day labels and the midnight between them
+  data.days.forEach((d, di) => {
+    const first = hours.findIndex(h => h.di === di);
+    const t = el('text', { x: L + first * colW + 4, y: 22 }, svg);
+    el('tspan', { class: 'lbl day' }, t, d.label);
+    el('tspan', { class: 'lbl', dx: 8 }, t, d.sub);
+    if (di) el('line', { x1: L + first * colW, x2: L + first * colW, y1: top, y2: H - 18,
+                         stroke: '#EDF1F4', opacity: 0.18 }, svg);
+  });
+
+  // temperature
+  const temps = hours.map(h => h.t), tmin = Math.min(...temps), tmax = Math.max(...temps);
+  const tY = t => 300 - (tmax === tmin ? 0.5 : (t - tmin) / (tmax - tmin)) * 40;
+  el('path', { d: smooth(hours.map((h, i) => [xOf(i), tY(h.t)])), fill: 'none', stroke: '#F2C27B',
+               'stroke-width': 2, 'stroke-linecap': 'round' }, svg);
+  hours.forEach((h, i) => {
+    if (i % 3) return;
+    el('circle', { cx: xOf(i), cy: tY(h.t), r: 2.6, fill: '#F2C27B' }, svg);
+    el('text', { x: xOf(i), y: tY(h.t) - 7, class: 'lbl t', 'text-anchor': 'middle' }, svg, `${Math.round(h.t)}°`);
+  });
+
+  // wind: arrows point where the air goes, bigger when it blows harder
+  hours.forEach((h, i) => {
+    if (i % 3) return;
+    const len = 7 + Math.min(h.w, 30) / 30 * 9, a = (h.d + 180) * Math.PI / 180;
+    const cx = xOf(i), cy = 330, dx = Math.sin(a) * len / 2, dy = -Math.cos(a) * len / 2;
+    const col = h.w >= 15 ? '#EDF1F4' : '#9AACBB';
+    el('line', { x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy, stroke: col, 'stroke-width': 1.6,
+                 'stroke-linecap': 'round' }, svg);
+    const hx = cx + dx, hy = cy + dy, ha = 0.55, hl = 5;
+    el('path', { d: `M${hx} ${hy} L${hx - hl * Math.sin(a - ha)} ${hy + hl * Math.cos(a - ha)} M${hx} ${hy} L${hx - hl * Math.sin(a + ha)} ${hy + hl * Math.cos(a + ha)}`,
+                 stroke: col, 'stroke-width': 1.6, fill: 'none', 'stroke-linecap': 'round' }, svg);
+    el('text', { x: cx, y: 352, class: 'lbl w', 'text-anchor': 'middle' }, svg, `${h.w}`);
+  });
+  el('text', { x: W - R + 6, y: 334, class: 'lbl' }, svg, 'km/h');
+  el('text', { x: W - R + 6, y: 304, class: 'lbl' }, svg, '°C');
+
+  // time
+  hours.forEach((h, i) => {
+    if (i % 3) return;
+    el('text', { x: xOf(i), y: H - 6, class: 'lbl', 'text-anchor': 'middle' }, svg, String(h.h).padStart(2, '0'));
+  });
+
+  // now
+  if (data.now !== null && data.now >= 0 && data.now < N) {
+    const x = xOf(data.now);
+    el('line', { x1: x, x2: x, y1: top - 2, y2: ground, stroke: '#7CC4F0', 'stroke-width': 1.5 }, svg);
+    el('rect', { x: x - 18, y: top - 4, width: 36, height: 17, rx: 8.5, fill: '#7CC4F0' }, svg);
+    el('text', { x, y: top + 8, 'text-anchor': 'middle', fill: '#0E1A26', 'font-size': 11, 'font-weight': 600 }, svg, 'Now');
+  }
+
+  // tap or hover an hour
+  const cross = el('line', { y1: top, y2: H - 18, stroke: '#EDF1F4', 'stroke-width': 1, opacity: 0 }, svg);
+  const tip = document.createElement('div'); tip.className = 'tip'; wrap.appendChild(tip);
+  const show = clientX => {
+    const r = svg.getBoundingClientRect(), x = (clientX - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(N - 1, Math.floor((x - L) / colW)));
+    const h = hours[i], d = data.days[h.di];
+    cross.setAttribute('x1', xOf(i)); cross.setAttribute('x2', xOf(i)); cross.setAttribute('opacity', 0.5);
+    tip.innerHTML = `<b>${d.short} ${String(h.h).padStart(2, '0')}:00</b><br>` +
+      `<span class="big">${Math.round(h.t)}°C</span><br>` +
+      `Wind ${h.w} km/h from the ${compass(h.d)}<br>` +
+      `Air mixes up to <b>${h.m.toLocaleString('en')} m</b><br>` +
+      (h.p >= 0.1 ? `Rain ${h.p} mm` : 'No rain') + `, cloud ${h.c}%`;
+    const wr = wrap.getBoundingClientRect(), px = r.left - wr.left + xOf(i) / W * r.width;
+    tip.style.left = Math.min(Math.max(px + 12, 4), wr.width - 210) + 'px';
+    tip.style.top = '46px';
+    tip.classList.add('on');
+  };
+  const hide = () => { tip.classList.remove('on'); cross.setAttribute('opacity', 0); };
+  let timer = null;
+  svg.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') show(e.clientX); });
+  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); });
+  // a tap (not a swipe) shows the hour for a few seconds
+  svg.addEventListener('click', e => { show(e.clientX); clearTimeout(timer); timer = setTimeout(hide, 4000); });
+  scroll.addEventListener('scroll', hide, { passive: true });
+
+  // open at the current hour on a narrow screen
+  requestAnimationFrame(() => {
+    if (data.now !== null && scroll.scrollWidth > scroll.clientWidth) {
+      const r = svg.getBoundingClientRect();
+      scroll.scrollLeft = Math.max(0, xOf(data.now) / W * r.width - scroll.clientWidth * 0.25);
+    }
+  });
+}
+
+export default function (component) { sky(component); }

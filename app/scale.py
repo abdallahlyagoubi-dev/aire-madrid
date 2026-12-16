@@ -1,0 +1,175 @@
+"""Dots on the pollution bands (custom component v2).
+
+Each dot is a station or a neighbourhood, placed by its NO₂ on bands that run from "meets
+the WHO guideline" to "over the legal limit". The dots settle in when the picture scrolls
+into view and glide to their new places when the day or the year changes, so a change in
+the air reads as movement. Tap or hover a dot for its numbers; on the map's version a tap
+also picks that neighbourhood.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import streamlit as st
+
+from aire.theme import HAIRLINE, MUTED, NIGHT, RAISED, SKY, TEXT
+
+DOT = "#F4F7FA"
+
+CSS = f"""
+:host {{ display: block; }}
+.scale {{ position: relative; font: 14px/1.4 Archivo, -apple-system, BlinkMacSystemFont, sans-serif;
+  color: {MUTED}; padding-top: 2px; }}
+.ctrl {{ display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; margin: 0 0 14px; }}
+.cap {{ font-size: 0.88rem; }}
+.tabs {{ display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: {RAISED};
+  border: 1px solid {HAIRLINE}; }}
+.tabs button {{ all: unset; cursor: pointer; padding: 7px 18px; border-radius: 999px; color: {MUTED};
+  font-size: 0.92rem; font-weight: 500; transition: background 200ms, color 200ms; }}
+.tabs button:hover {{ color: {TEXT}; }}
+.tabs button[aria-pressed="true"] {{ background: {TEXT}; color: {NIGHT}; }}
+.ctrl.slide {{ flex-wrap: nowrap; }}
+.play {{ all: unset; cursor: pointer; flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%;
+  display: grid; place-items: center; background: {TEXT}; color: {NIGHT};
+  transition: transform 160ms; }}
+.play:active {{ transform: scale(0.94); }}
+.yr {{ color: {TEXT}; font-size: 1.85rem; font-weight: 650; letter-spacing: -0.03em; line-height: 1;
+  font-variant-numeric: tabular-nums; min-width: 4.1ch; }}
+input[type=range] {{ -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 32px;
+  background: transparent; cursor: pointer; margin: 0; }}
+input[type=range]::-webkit-slider-runnable-track {{ height: 4px; border-radius: 2px;
+  background: {HAIRLINE}; }}
+input[type=range]::-moz-range-track {{ height: 4px; border-radius: 2px; background: {HAIRLINE}; }}
+input[type=range]::-webkit-slider-thumb {{ -webkit-appearance: none; width: 20px; height: 20px;
+  margin-top: -8px; border-radius: 50%; background: {SKY}; border: 3px solid {NIGHT};
+  box-shadow: 0 0 0 1px {SKY}; }}
+input[type=range]::-moz-range-thumb {{ width: 16px; height: 16px; border-radius: 50%; background: {SKY};
+  border: 3px solid {NIGHT}; }}
+.tabs button:focus-visible, .play:focus-visible, input[type=range]:focus-visible,
+.dot:focus-visible {{ outline: 2px solid {SKY}; outline-offset: 3px; }}
+
+.field {{ position: relative; height: 212px; }}
+.bands {{ position: absolute; inset: 0; display: flex; border-radius: 16px; overflow: hidden; }}
+.band {{ position: relative; min-width: 0; box-sizing: border-box; padding: 11px 12px;
+  display: flex; flex-direction: column; }}
+.band + .band {{ box-shadow: inset 1px 0 rgba(255, 255, 255, 0.07); }}
+.band .name {{ color: {TEXT}; font-size: 0.85rem; font-weight: 500; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+.band .short {{ display: none; }}
+.band .count {{ font-size: 0.8rem; margin-top: 2px; white-space: nowrap; }}
+.band .count b {{ color: {MUTED}; font-weight: 500; font-variant-numeric: tabular-nums; }}
+.layer {{ position: absolute; inset: 0; }}
+
+.dot {{ all: unset; box-sizing: border-box; position: absolute; left: 0; top: 0; z-index: 1;
+  width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border-radius: 50%; background: {DOT}; cursor: pointer; opacity: 0;
+  box-shadow: 0 0 0 2px rgba(14, 26, 38, 0.85), 0 0 14px 1px var(--g, transparent);
+  transition: transform 1050ms cubic-bezier(0.22, 0.85, 0.28, 1.04), opacity 500ms,
+    box-shadow 260ms, background 260ms, width 260ms, height 260ms, margin 260ms; }}
+.dot.on {{ opacity: 1; }}
+.dot.road {{ background: rgba(14, 26, 38, 0.55);
+  box-shadow: inset 0 0 0 2.4px {DOT}, 0 0 0 1.5px rgba(14, 26, 38, 0.85),
+    0 0 14px 1px var(--g, transparent); }}
+.dot.hot, .dot:hover {{ z-index: 5;
+  box-shadow: 0 0 0 2px {NIGHT}, 0 0 0 4px {TEXT}, 0 0 20px 2px var(--g, transparent); }}
+.dot.sel {{ z-index: 6; --s: 19px !important; background: {SKY};
+  box-shadow: 0 0 0 3px {NIGHT}, 0 0 0 5px rgba(124, 196, 240, 0.55),
+    0 0 24px 4px rgba(124, 196, 240, 0.5); }}
+.flag {{ position: absolute; bottom: calc(100% + 9px); left: 50%; transform: translateX(-50%);
+  white-space: nowrap; pointer-events: none; padding: 3px 10px; border-radius: 999px;
+  background: {RAISED}; border: 1px solid {HAIRLINE}; color: {TEXT}; font-size: 0.8rem;
+  font-weight: 500; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 300ms; }}
+.flag.l {{ left: auto; right: -4px; transform: none; }}
+.flag.r {{ left: -4px; transform: none; }}
+.dot.flagged {{ z-index: 4; }}
+.dot.flagged .flag {{ opacity: 1; }}
+.dot.sel .flag {{ border-color: rgba(124, 196, 240, 0.6); }}
+
+.mark {{ position: absolute; left: 0; top: 46px; bottom: 0; width: 0; z-index: 2; pointer-events: none;
+  border-left: 1.5px dashed rgba(237, 241, 244, 0.6);
+  transition: transform 1050ms cubic-bezier(0.22, 0.85, 0.28, 1.04); }}
+.mark span {{ position: absolute; bottom: 7px; left: 7px; white-space: nowrap; color: {TEXT};
+  font-size: 0.78rem; font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: 999px;
+  background: rgba(14, 26, 38, 0.78); }}
+.mark.flip span {{ left: auto; right: 7px; }}
+
+.ticks {{ position: relative; height: 22px; margin-top: 6px; }}
+.ticks span {{ position: absolute; transform: translateX(-50%); font-size: 0.78rem;
+  font-variant-numeric: tabular-nums; }}
+.legend {{ display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.82rem; margin-top: 2px; }}
+.legend i {{ display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px;
+  vertical-align: -1px; background: {DOT}; }}
+.legend i.road {{ background: transparent; box-shadow: inset 0 0 0 2px {DOT}; }}
+.legend i.sel {{ background: {SKY}; }}
+
+.tip {{ position: absolute; left: 0; top: 0; z-index: 10; pointer-events: none; opacity: 0;
+  transition: opacity 120ms; background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 10px;
+  padding: 7px 11px; color: {MUTED}; font-size: 0.84rem; line-height: 1.45; white-space: nowrap;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42); }}
+.tip.on {{ opacity: 1; }}
+.tip b {{ color: {TEXT}; font-weight: 600; font-variant-numeric: tabular-nums; }}
+.still .dot, .still .mark {{ transition: none !important; }}
+
+@media (max-width: 640px) {{
+  .field {{ height: 196px; }}
+  .band {{ padding: 9px 7px; }}
+  .band .long, .band .noun {{ display: none; }}
+  .band .short {{ display: inline; }}
+  .band .name {{ font-size: 0.76rem; }}
+  .yr {{ font-size: 1.5rem; }}
+  .tabs button {{ padding: 7px 15px; }}
+}}
+@media (prefers-reduced-motion: reduce) {{
+  .dot, .mark {{ transition: opacity 200ms !important; }}
+}}
+"""
+
+JS = Path(__file__).with_name("scale.js").read_text(encoding="utf-8")
+
+_SCALE = st.components.v2.component("aire_scale", css=CSS, js=JS)
+
+
+def daily_bands(who: float, eu: float, colors: list[str]) -> list[dict]:
+    """A day's NO₂: the WHO 24-hour guideline and the EU daily limit."""
+    return [
+        {"to": who, "label": "WHO guideline met", "short": f"≤{who:g}", "color": colors[0]},
+        {"to": eu, "label": "Within the EU limit", "short": f"{who:g}–{eu:g}",
+         "color": colors[2]},
+        {"to": 10_000, "label": "Above the EU limit", "short": f">{eu:g}", "color": colors[3]},
+    ]
+
+
+def annual_bands(lim: dict[str, float], colors: list[str]) -> list[dict]:
+    """A year's average: WHO guideline, the 2030 limit, today's limit."""
+    who, eu30, eu08 = lim["who_2021"], lim["eu_2030"], lim["eu_2008"]
+    return [
+        {"to": who, "label": "WHO guideline met", "short": f"≤{who:g}", "color": colors[0]},
+        {"to": eu30, "label": "2030 limit met", "short": f"{who:g}–{eu30:g}",
+         "color": colors[1]},
+        {"to": eu08, "label": "Today's limit met", "short": f"{eu30:g}–{eu08:g}",
+         "color": colors[2]},
+        {"to": 10_000, "label": "Above the limit", "short": f">{eu08:g}", "color": colors[3]},
+    ]
+
+
+def dot_scale(frames: list[dict], items: dict[str, dict], bands: list[dict], *, max_value: float,
+              key: str, noun: tuple[str, str] = ("station", "stations"), start: int = 0,
+              controls: str | None = None, autoplay: bool = False, selected: str | None = None,
+              pickable: bool = False, dot: int = 14, stagger: int = 32, flag_max: bool = False,
+              legend: list[tuple[str, str]] | None = None, caption: str = "") -> str | None:
+    """frames: [{label, values: [[id, value, low, high, glow colour]], mark: {label, value}}].
+    Returns the picked id when a dot was tapped on a pickable scale ('' to clear), else None."""
+    payload = {
+        "frames": frames, "items": items, "bands": bands, "max": max_value, "noun": list(noun),
+        "start": start, "controls": controls, "autoplay": autoplay, "pickable": pickable,
+        "dot": dot, "stagger": stagger, "flag_max": flag_max, "legend": legend or [],
+        "caption": caption, "unit": "µg/m³", "selected": selected,
+    }
+    # what the picture shows, apart from the highlight: a new selection only moves the highlight
+    shown = json.dumps([frames, items, bands, max_value, controls, start], sort_keys=True, default=str)
+    payload["base"] = f"{key}:{hashlib.sha1(shown.encode()).hexdigest()}"
+    result = _SCALE(data=payload, key=key, on_picked_change=lambda: None)
+    return getattr(result, "picked", None) if result is not None else None
