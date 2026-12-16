@@ -41,6 +41,7 @@ from sklearn.model_selection import GroupKFold
 
 from aire import config
 from aire.forecast import holiday_calendar
+from aire.weather import fill_mixing_height
 
 log = logging.getLogger(__name__)
 
@@ -97,6 +98,7 @@ def weather_features(w: pd.DataFrame) -> pd.DataFrame:
     w["measured_on"] = pd.to_datetime(w["measured_on"])
     w = w.set_index("measured_on").sort_index().asfreq("D")
     w["temperature_range_c"] = w.temperature_max_c - w.temperature_min_c
+    w = fill_mixing_height(w)  # ERA5 lacks it for Jan-Jun 2024; see aire.weather
     w["wind_speed_prev_ms"] = w.wind_speed_mean_ms.shift(1)
     w["boundary_layer_prev_m"] = w.boundary_layer_mean_m.shift(1)
     years = range(w.index.min().year, w.index.max().year + 1)

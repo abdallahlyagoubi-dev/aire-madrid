@@ -265,3 +265,29 @@ not a system, so the score now runs monthly and the site shows it next to the qu
   2026. A run uses about 60, paced to 10 a minute, at 04:23 when the demo is quiet, once a
   month and on demand, never on every push. A spent quota stops the run with nothing
   written. The demo caches answers to repeated questions.
+
+## 21. The forecast goes live, with the weather, and keeps score
+
+The backtest-only forecast used no weather and beat "same as yesterday" by about 11%.
+
+* **Target-day weather.** Wind, mixing height, temperature range, rain and pressure on the
+  day being forecast, plus yesterday's wind and mixing. On 2022-2025 this lifts the gain
+  over persistence to well over a third and roughly doubles the days above 50 µg/m³ caught.
+* **The backtest's weather is perfect; live weather isn't.** Training and testing use ERA5,
+  what happened. Live, ECMWF's forecast feeds the same model, so every forecast is logged
+  and scored against what the stations then measure. That track record, not the backtest,
+  is the live accuracy.
+* **One definition of the weather.** The forecast's hourly values go through the same SQL
+  as ERA5 (fct_weather_daily), run on an in-memory table, and the forecast model is ECMWF,
+  ERA5's family, because mixing height differs between weather models.
+* **Today and tomorrow.** Run just after midnight, yesterday is complete in the city's
+  feed, so there's no partly measured day to fake. Today is one day ahead, tomorrow two.
+* **The feed gives the history.** The city's "accumulated" real-time feed holds 31 days
+  hourly, enough for every lag the model reads (28 days), so nothing has to be stored up
+  day by day. Official daily values replace it once published.
+* **A data gap found on the way.** The first weather backtest was worse than persistence in
+  2024 only. ERA5 via Open-Meteo has no mixing height for January to June 2024, and a model
+  that had never seen a missing value treated it as zero, a stagnant day, over-predicting
+  by 11-15 µg/m³. Deweathering had silently dropped those 181 days too. They are now
+  estimated from the other weather (R² 0.91 for the daily mean on held-out months),
+  flagged, and a warning-level dbt test keeps any new gap visible.

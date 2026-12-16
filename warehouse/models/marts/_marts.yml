@@ -157,8 +157,14 @@ models:
                 min_value: 0
                 max_value: 30
       - name: boundary_layer_mean_m
-        description: Mean height of the mixed layer, the "lid" over the city.
+        description: >
+          Mean height of the mixed layer, the "lid" over the city. ERA5 via Open-Meteo has
+          none for January to June 2024; the analyses fill that gap from the other weather
+          (aire.weather.fill_mixing_height). The warning keeps any new gap visible.
         tests:
+          - not_null:
+              config:
+                severity: warn
           - accepted_range:
               arguments:
                 min_value: 0
