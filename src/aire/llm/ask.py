@@ -150,7 +150,10 @@ def grounding_check(answer: str, result: pd.DataFrame, question: str = "") -> li
 
 
 def ask(question: str, con: duckdb.DuckDBPyConnection | None = None,
-        model: ChatModel | None = None, max_attempts: int = 2) -> Answer:
+        model: ChatModel | None = None, max_attempts: int = 2,
+        write_answer: bool = True) -> Answer:
+    """`write_answer=False` stops after the query has run: the evaluation scores the
+    query's result, and skipping the second call halves its use of the free quota."""
     con = con or open_published()
     model = model or OpenAICompatibleChat.from_env()
     system = SYSTEM_PROMPT.format(schema=describe_schema(con), notes=SCHEMA_NOTES)
@@ -180,6 +183,8 @@ def ask(question: str, con: duckdb.DuckDBPyConnection | None = None,
         return Answer(question, "I couldn't produce a safe, working query for that question.",
                       sql=sql, attempts=attempts, error=error)
 
+    if not write_answer:
+        return Answer(question, "", sql=sql, result=result, attempts=attempts)
     table = result.head(30).to_csv(index=False)
     text = model.complete([{"role": "user", "content": ANSWER_PROMPT.format(
         question=question, sql=sql, n=min(30, len(result)), table=table)}]).strip()

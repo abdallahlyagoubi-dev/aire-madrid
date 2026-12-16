@@ -86,9 +86,14 @@ def _ask(args) -> None:
 
 
 def _eval_llm(_args) -> None:
+    from aire.llm.client import QuotaExhausted
     from aire.llm.evaluate import run_eval
 
-    report = run_eval()
+    try:
+        report = run_eval()
+    except QuotaExhausted as exc:
+        # Nothing is written: a score from half the questions would mislead.
+        raise SystemExit(f"Stopped, nothing written: {exc}. Run again once the quota refills.") from None
     print(report.summary())
 
 

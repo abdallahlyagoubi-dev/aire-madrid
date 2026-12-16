@@ -1,0 +1,71 @@
+name: Score the AI
+
+# Re-asks the "ask the data" model the questions in evals/questions.yml and commits the
+# score to reports/llm_eval.json, which the site shows next to the question box.
+#
+# When: monthly, the night after the data refresh (the gold answers are queries, so they
+# follow the new data), and by hand from the Actions tab after changing the prompt.
+# Not on every push: Groq's free plan allows about 100 requests a day, the run needs
+# about 60, and the public demo shares the same quota. 04:23 in Madrid is when the demo
+# is least used.
+#
+# Needs a GROQ_API_KEY repository secret (Settings > Secrets and variables > Actions).
+# Without it the job says so and stops, green.
+
+on:
+  schedule:
+    - cron: "23 3 19 * *"
+  workflow_dispatch:
+
+concurrency:
+  group: refresh  # shares the refresh's group, so the two never push at the same time
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - name: Check for the API key
+        id: key
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "::notice::No GROQ_API_KEY secret, so the model was not scored."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.skip != 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.key.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        if: steps.key.outputs.skip != 'true'
+        run: pip install -e .
+
+      - name: Ask every question (paced to the free plan's 10 requests a minute)
+        if: steps.key.outputs.skip != 'true'
+        run: aire eval-llm
+
+      - name: Commit the score
+        if: steps.key.outputs.skip != 'true'
+        run: |
+          git config user.name "aire-bot"
+          git config user.email "aire-bot@users.noreply.github.com"
+          git add reports/llm_eval.json
+          if git diff --cached --quiet; then
+            echo "Score unchanged."
+          else
+            git commit -m "AI scorecard $(date -u +%Y-%m-%d)"
+            git pull --rebase
+            git push
+          fi
