@@ -25,3 +25,23 @@ def to_lonlat(xy: np.ndarray) -> np.ndarray:
     lon = xy[:, 0] / (KM_PER_DEG_LAT * np.cos(np.radians(ORIGIN[1]))) + ORIGIN[0]
     lat = xy[:, 1] / KM_PER_DEG_LAT + ORIGIN[1]
     return np.column_stack([lon, lat])
+
+
+def contains(rings: list, lon: float, lat: float) -> bool:
+    """Is the point inside this outline? Even-odd rule over every ring, so holes and
+    islands both work. Rings are lists of [lon, lat]."""
+    inside = False
+    for ring in rings:
+        r = np.asarray(ring, dtype=float)
+        x, y = r[:, 0], r[:, 1]
+        x2, y2 = np.roll(x, -1), np.roll(y, -1)
+        spans = (y > lat) != (y2 > lat)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            cross_x = x + (lat - y) * (x2 - x) / (y2 - y)
+        inside ^= bool(np.count_nonzero(spans & (lon < cross_x)) % 2)
+    return inside
+
+
+def area_of(lon: float, lat: float, areas: list[dict]) -> str | None:
+    """The name of the outline (from a list of {name, rings}) holding the point, if any."""
+    return next((a["name"] for a in areas if contains(a["rings"], lon, lat)), None)

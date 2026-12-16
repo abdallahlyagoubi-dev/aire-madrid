@@ -9,6 +9,7 @@
     aire ask "Which station had the highest NO2 in 2024?"
     aire eval-llm                             # score the LLM layer on evals/questions.yml
     aire tomorrow                             # today's and tomorrow's NO2 forecast (nightly)
+    aire streets                              # rebuild the street search's address list
     aire all --from-dir ...                   # ingest + weather + build + analyze + publish
 """
 
@@ -86,6 +87,13 @@ def _ask(args) -> None:
     print(answer.render())
 
 
+def _streets(_args) -> None:
+    from aire import streets
+
+    path = streets.write_asset(streets.download())
+    print(f"Wrote {len(streets.load.__wrapped__(path)):,} addresses to {path}")
+
+
 def _tomorrow(_args) -> None:
     from aire import live
 
@@ -141,11 +149,13 @@ def main(argv: list[str] | None = None) -> None:
     p_ask.add_argument("question", nargs="+")
     sub.add_parser("eval-llm", help="Score the LLM layer against evals/questions.yml")
     sub.add_parser("tomorrow", help="Forecast today's and tomorrow's NO2 (live data + ECMWF)")
+    sub.add_parser("streets", help="Rebuild the app's address list from the street directory")
     add_ingest_args(sub.add_parser("all", help="ingest + build + analyze + publish"))
 
     args = parser.parse_args(argv)
     handlers = {"ingest": _ingest, "weather": _weather, "build": _build, "analyze": _analyze,
-                "publish": _publish, "ask": _ask, "eval-llm": _eval_llm, "tomorrow": _tomorrow, "all": _all}
+                "publish": _publish, "ask": _ask, "eval-llm": _eval_llm, "tomorrow": _tomorrow,
+                "streets": _streets, "all": _all}
     handlers[args.command](args)
 
 

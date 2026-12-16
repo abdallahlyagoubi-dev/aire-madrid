@@ -52,7 +52,8 @@ def fmt(v: float) -> str:
 
 def neighbourhood_map(geo: list[dict], estimates: list[dict], stations: list[dict], *,
                       selected: str | None = None, lo: float = 10, hi: float = 30,
-                      year: int | str = "") -> str:
+                      year: int | str = "",
+                      point: tuple[float, float, str] | None = None) -> str:
     """HTML for the map. `geo` holds the outlines, `estimates` the analysis rows
     (name, estimate, low, high, lon, lat), `stations` the measured annual means."""
     est = {e["name"]: e for e in estimates}
@@ -89,7 +90,12 @@ def neighbourhood_map(geo: list[dict], estimates: list[dict], stations: list[dic
             px, py = pct(est[name]["lon"], est[name]["lat"])
             places.append(f'<span class="place" style="left:calc({px:.2f}% + {dx}px);'
                           f'top:calc({py:.2f}% + {dy}px)">{html.escape(label)}</span>')
-    if selected in est:
+    if point is not None:  # an address: pin the door itself, outline its neighbourhood
+        px, py = pct(point[0], point[1])
+        places.append(f'<span class="addr" style="left:{px:.2f}%;top:{py:.2f}%"></span>'
+                      f'<span class="pin" style="left:{px:.2f}%;top:{py:.2f}%">'
+                      f"{html.escape(point[2])}</span>")
+    elif selected in est:
         px, py = pct(est[selected]["lon"], est[selected]["lat"])
         places.append(f'<span class="pin" style="left:{px:.2f}%;top:{py:.2f}%">'
                       f"{html.escape(selected)}</span>")
@@ -167,6 +173,9 @@ MAP_CSS = f"""
   background: {TEXT}; color: {NIGHT}; font-size: 0.78rem; font-weight: 600; padding: 3px 8px;
   border-radius: 6px; white-space: nowrap; pointer-events: none;
   box-shadow: 0 4px 14px rgba(0,0,0,0.4); }}
+.nmap .addr {{ position: absolute; z-index: 5; width: 12px; height: 12px; margin: -6px 0 0 -6px;
+  border-radius: 50%; background: {TEXT}; pointer-events: none;
+  box-shadow: 0 0 0 2px {NIGHT}, 0 0 0 4px {TEXT}, 0 0 18px rgba(237, 241, 244, 0.5); }}
 .nmap .stn {{ position: absolute; z-index: 3; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
   border-radius: 50%; background: #F4F7FA; cursor: default;
   box-shadow: 0 0 0 1.5px {NIGHT}, 0 0 10px rgba(255, 200, 130, 0.45);

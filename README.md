@@ -15,6 +15,7 @@ monitoring stations, January 2014 to today, refreshed automatically every month.
   progress
 - a causal study of the Madrid Central low-emission zone
 - a live forecast of today's and tomorrow's NO₂ at every station, with the weather behind it
+- a street search: type an address and see its neighbourhood, nearest station and today's forecast there
 - a plain-English "ask the data" box with guardrails on the language model
 
 **[Open the live dashboard →](https://aire-madrid.streamlit.app)**
@@ -159,6 +160,16 @@ rain, how high the air mixes) and what moves the number, in µg/m³ (SHAP).
   backtest's errors, by forecast size; the city-wide range is narrower, because station
   errors partly cancel.
 
+### Find your street
+
+Type an address ("c/ alcala 120", "Paseo de la Castellana 100", "Mayor 5, 3º A") and the map
+pins that door, outlines its neighbourhood and gives the estimate there, the nearest
+station measured from the door, and today's forecast at it. The lookup runs inside the app
+on the city's own street directory (214,000 numbered addresses, 1.5 MB), so what people
+type is never sent anywhere and there's no geocoding quota. It forgives accents, "C/",
+"Avda.", "de la" and typos, suggests streets when unsure, and snaps a missing number to
+the nearest one on the same side. `aire streets` rebuilds the list.
+
 ### Ask the data, safely
 
 - **Checked before it runs:** one read-only query, published tables only, no file access,
@@ -238,7 +249,7 @@ make setup                     # pip install -e ".[dev]"
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
 make all                       # ingest → weather → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 112 tests, including an end-to-end run on real data
+make test                      # 126 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:
@@ -282,6 +293,8 @@ docs/decisions.md         design decisions and trade-offs
   reanalysis), via the [Open-Meteo](https://open-meteo.com) archive API, CC BY 4.0.
 - **Weather forecast:** ECMWF IFS, via the [Open-Meteo](https://open-meteo.com) forecast
   API, CC BY 4.0.
+- **Street search:** the same portal's "Callejero oficial del Ayuntamiento de Madrid"
+  (current addresses with coordinates), CC BY 4.0, shipped with the app.
 - **Neighbourhood outlines:** Code for America,
   [click_that_hood](https://github.com/codeforgermany/click_that_hood).
 - **Code:** MIT.
