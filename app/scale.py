@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import streamlit as st
+from touchmap import _relay
 
 from aire.theme import HAIRLINE, MUTED, NIGHT, RAISED, SKY, TEXT
 
@@ -159,7 +161,8 @@ def dot_scale(frames: list[dict], items: dict[str, dict], bands: list[dict], *, 
               key: str, noun: tuple[str, str] = ("station", "stations"), start: int = 0,
               controls: str | None = None, autoplay: bool = False, selected: str | None = None,
               pickable: bool = False, dot: int = 14, stagger: int = 32, flag_max: bool = False,
-              legend: list[tuple[str, str]] | None = None, caption: str = "") -> str | None:
+              legend: list[tuple[str, str]] | None = None, caption: str = "",
+              on_pick: Callable[[str], None] | None = None) -> str | None:
     """frames: [{label, values: [[id, value, low, high, glow colour]], mark: {label, value}}].
     Returns the picked id when a dot was tapped on a pickable scale ('' to clear), else None."""
     payload = {
@@ -171,5 +174,5 @@ def dot_scale(frames: list[dict], items: dict[str, dict], bands: list[dict], *, 
     # what the picture shows, apart from the highlight: a new selection only moves the highlight
     shown = json.dumps([frames, items, bands, max_value, controls, start], sort_keys=True, default=str)
     payload["base"] = f"{key}:{hashlib.sha1(shown.encode()).hexdigest()}"
-    result = _SCALE(data=payload, key=key, on_picked_change=lambda: None)
+    result = _SCALE(data=payload, key=key, on_picked_change=_relay(key, on_pick))
     return getattr(result, "picked", None) if result is not None else None

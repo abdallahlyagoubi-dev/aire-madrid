@@ -18,6 +18,7 @@ draws paths.
 from __future__ import annotations
 
 import html
+from collections.abc import Callable
 
 import numpy as np
 import streamlit as st
@@ -253,8 +254,12 @@ def _geometry(geo_key: str, geo: list[dict]) -> dict:
 
 def touch_map(geo: list[dict], estimates: list[dict], stations: list[dict], *, year: int,
               selected: str | None, pin: tuple[float, float] | None, lo: float, hi: float,
-              key: str = "map") -> str | None:
-    """Draw the map; returns the neighbourhood just tapped ('' for 'Whole city'), else None."""
+              key: str = "map", on_pick: Callable[[str], None] | None = None) -> str | None:
+    """Draw the map; returns the neighbourhood just tapped ('' for 'Whole city'), else None.
+
+    Pass on_pick to act on a tap before the page reruns. Reading the return value instead is
+    one run too late: by then this run has already sent the map the old selection, so the
+    map would jump back to the previous neighbourhood while the card shows the new one."""
     g = _geometry("barrios", geo)
     est = {e["name"]: e for e in estimates}
 
@@ -282,8 +287,17 @@ def touch_map(geo: list[dict], estimates: list[dict], stations: list[dict], *, y
         "areas": areas, "labels": labels, "stations": stn, "selected": selected,
         "pin": dict(zip(("x", "y"), xy(*pin), strict=True)) if pin else None,
     }
-    result = _MAP(data=payload, key=key, on_picked_change=lambda: None)
+    result = _MAP(data=payload, key=key, on_picked_change=_relay(key, on_pick))
     return getattr(result, "picked", None)
+
+
+def _relay(key: str, on_pick: Callable[[str], None] | None) -> Callable[[], None]:
+    """A change callback that hands the tapped name to on_pick (it runs before the rerun)."""
+    def changed() -> None:
+        value = (st.session_state.get(key) or {}).get("picked")
+        if on_pick is not None and value is not None:
+            on_pick(value)
+    return changed
 
 
 # Changing tab should start the new page at the top (Streamlit keeps the scroll position,
