@@ -57,6 +57,7 @@ if _seen["fingerprint"] != (_fingerprint := _source_fingerprint()):
     _seen["fingerprint"] = _fingerprint
 
 from aire import config
+from aire.geo import area_of, to_km
 from aire.theme import FONT, HAIRLINE, HAZE, MUTED, NIGHT, RAISED, SKY, TEXT, ZONES, haze
 from aire.warehouse import open_published
 from aire.webmap import legend, neighbourhood_map
@@ -206,9 +207,9 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
 .st-key-section button:focus-visible, .st-key-pollutant button:focus-visible,
 .st-key-fday button:focus-visible {{
   outline: 2px solid {SKY} !important; outline-offset: 2px; }}
-.st-key-example button {{ border-radius: 999px !important; border-color: {HAIRLINE} !important;
-  background: {RAISED} !important; color: {TEXT} !important; }}
-.st-key-example button:hover {{ border-color: {SKY} !important; }}
+.st-key-example button, .st-key-street_pick button {{ border-radius: 999px !important;
+  border-color: {HAIRLINE} !important; background: {RAISED} !important; color: {TEXT} !important; }}
+.st-key-example button:hover, .st-key-street_pick button:hover {{ border-color: {SKY} !important; }}
 .section-gap {{ height: 4.5rem; }}
 h2.section {{ font-size: clamp(1.7rem, 3.2vw, 2.4rem); font-weight: 650; letter-spacing: -0.02em;
   color: {TEXT}; margin: 2.6rem 0 0.4rem; padding: 0; }}
@@ -227,6 +228,9 @@ div[data-testid="stMetricValue"] {{ font-variant-numeric: tabular-nums; font-wei
 
 /* Neighbourhood card */
 .ncard {{ background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 16px; padding: 24px 26px; }}
+.ncard .addrline {{ color: {MUTED}; font-size: 0.95rem; margin: 0 0 0.35rem; }}
+.ncard .addrline b {{ color: {TEXT}; font-weight: 600; }}
+.ncard .addrnote {{ color: {MUTED}; font-size: 0.84rem; margin: -0.2rem 0 0.5rem; }}
 .ncard .nname {{ display: flex; align-items: center; gap: 10px; color: {TEXT}; font-size: 1.45rem;
   font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; }}
 .ncard .sw {{ flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; }}
@@ -395,6 +399,22 @@ def report(name: str) -> dict | None:
 @st.cache_data
 def barrios() -> list[dict]:
     return json.loads((APP_DIR / "assets" / "madrid_barrios.json").read_text())
+
+
+@st.cache_data(show_spinner=False, max_entries=2000)
+def find_address(text: str, names: list[str]) -> dict | None:
+    """Street and number -> where it is and which neighbourhood, from the city's street
+    directory shipped with the app (nothing typed is sent anywhere)."""
+    from aire.streets import find
+
+    if not text.strip():
+        return None
+    f = find(text)
+    if not f.ok:
+        return {"suggestions": f.suggestions, "asked": f.asked}
+    area = area_of(f.lon, f.lat, barrios())
+    return {"label": f.label, "lon": f.lon, "lat": f.lat, "note": f.note,
+            "barrio": area if area in names else None, "asked": f.asked}
 
 
 def limits(pollutant: str) -> dict[str, float]:
@@ -836,7 +856,25 @@ def color_range(lim: dict[str, float]) -> tuple[float, float]:
     return lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
 
 
-def neighbourhood_card(y: dict, chosen: str | None, lim: dict[str, float]) -> str:
+def nearest_station(y: dict, lon: float, lat: float) -> tuple[dict, float]:
+    st_xy = to_km([s["longitude"] for s in y["stations"]], [s["latitude"] for s in y["stations"]])
+    d = np.hypot(*(st_xy - to_km(lon, lat)).T)
+    i = int(np.argmin(d))
+    return y["stations"][i], float(d[i])
+
+
+def today_at(station_name: str) -> float | None:
+    """Today's forecast at one station, if the nightly forecast is current."""
+    live = report("live_forecast")
+    if not live:
+        return None
+    day = next((d for d in live["days"] if d["date"] == str(madrid_today())), None)
+    hit = next((s for s in day["stations"] if s["name"] == station_name), None) if day else None
+    return hit["value"] if hit else None
+
+
+def neighbourhood_card(y: dict, chosen: str | None, lim: dict[str, float],
+                       addr: dict | None = None) -> str:
     rows = sorted(y["barrios"], key=lambda r: r["estimate"])
     n = len(rows)
     if not chosen and y["method"] == "network_mean":
@@ -884,18 +922,29 @@ def neighbourhood_card(y: dict, chosen: str | None, lim: dict[str, float]) -> st
              f'background:{haze(r["estimate"], *color_range(lim))}">'
              f"</div>{ticks}</div>")
     rank = "The cleanest" if r["rank"] == 1 else f"{ordinal(r['rank'])} cleanest"
+    near_name, near_km = r["nearest_station"], r["nearest_km"]
+    opener = ""
+    if addr and addr.get("barrio") == chosen:
+        near, near_km = nearest_station(y, addr["lon"], addr["lat"])
+        near_name = near["station_name"]
+        opener = (f'<p class="addrline"><b>{html.escape(addr["label"])}</b> is in</p>'
+                  + (f'<p class="addrnote">{html.escape(addr["note"])}</p>' if addr["note"] else ""))
     measured = (f"<li><span>Measured there in {y['year']}</span><b>{near['value']:.1f} µg/m³"
                 f"{' (roadside)' if near['station_type'] == 'urban traffic' else ''}</b></li>"
                 if near else "")
-    return (f'<div class="ncard"><div class="nname"><span class="sw" style="background:'
+    forecast_today = today_at(near_name) if near else None
+    if forecast_today is not None:
+        measured += (f"<li><span>Forecast there today</span><b>{forecast_today:.0f} µg/m³"
+                     "</b></li>")
+    return (f'<div class="ncard">{opener}<div class="nname"><span class="sw" style="background:'
             f'{haze(r["estimate"], *color_range(lim))}"></span>{html.escape(r["name"])}</div>'
             f'<div class="nval"><span class="num">{value(r["estimate"])}</span>'
             f'<span class="unit">µg/m³ NO₂, {y["year"]} average</span></div>'
             f"<p>Likely between <strong>{value(r['low'])}</strong> and <strong>{value(r['high'])}"
             f"</strong> on a typical street away from main roads.</p>{track}"
             f'<ul class="nfacts"><li><span>Compared with the city</span><b>{rank} of {n}</b></li>'
-            f"<li><span>Nearest station</span><b>{html.escape(r['nearest_station'])}, "
-            f"{r['nearest_km']:.1f} km</b></li>{measured}</ul>"
+            f"<li><span>Nearest station</span><b>{html.escape(near_name)}, "
+            f"{near_km:.1f} km</b></li>{measured}</ul>"
             f'<p class="nverdict">{verdict(r, lim)}</p></div>')
 
 
@@ -987,15 +1036,51 @@ if section == "Neighbourhoods":
             slider_col.select_slider(f"Year ({years[0]} to {years[-1]})", options=years,
                                      value=years[-1], key="nyear")
         names = sorted((b["name"] for b in y["barrios"]), key=str.casefold)
+
+        def find_street() -> None:
+            st.session_state["addr"] = find_address(st.session_state.get("street", ""), names)
+            if st.session_state["addr"] and st.session_state["addr"].get("barrio"):
+                st.session_state["barrio"] = st.session_state["addr"]["barrio"]
+
+        def use_suggestion() -> None:
+            pick = st.session_state.get("street_pick")
+            if pick:
+                asked = (st.session_state.get("addr") or {}).get("asked")
+                st.session_state["street"] = f"{pick} {asked}" if asked else pick
+                find_street()
+
+        def picked_neighbourhood() -> None:
+            st.session_state["street"] = ""
+            st.session_state["addr"] = None
+
+        # The search sits above map and card, so on a phone the pin is in view after typing.
+        search, pick = st.columns([3, 2], gap="large")
+        with search:
+            st.text_input("Your street", key="street", on_change=find_street,
+                          placeholder="Your street and number, e.g. Calle de Alcalá 120",
+                          label_visibility="collapsed")
+            addr = st.session_state.get("addr")
+            if addr and addr.get("suggestions") is not None:
+                if addr["suggestions"]:
+                    st.pills("Did you mean", addr["suggestions"], key="street_pick",
+                             on_change=use_suggestion)
+                else:
+                    st.caption("No Madrid street matches that. Try the name as it's signposted.")
+            elif addr and not addr.get("barrio"):
+                st.caption("That address is outside the mapped neighbourhoods.")
+        with pick:
+            chosen = st.selectbox("Or pick a neighbourhood", names, index=None, key="barrio",
+                                  placeholder="Or pick a neighbourhood",
+                                  label_visibility="collapsed", on_change=picked_neighbourhood)
+        here = addr if addr and addr.get("barrio") and addr["barrio"] == chosen else None
         left, right = st.columns([3, 2], gap="large")
         with right:
-            chosen = st.selectbox("Find a neighbourhood", names, index=None, key="barrio",
-                                  placeholder="Find a neighbourhood", label_visibility="collapsed")
-            st.markdown(neighbourhood_card(y, chosen, lim), unsafe_allow_html=True)
+            st.markdown(neighbourhood_card(y, chosen, lim, here), unsafe_allow_html=True)
         with left:
             lo, hi = color_range(lim)
+            point = (here["lon"], here["lat"], here["label"]) if here else None
             st.markdown(neighbourhood_map(barrios(), y["barrios"], y["stations"], selected=chosen,
-                                          lo=lo, hi=hi, year=year) + legend(lo, hi),
+                                          lo=lo, hi=hi, year=year, point=point) + legend(lo, hi),
                         unsafe_allow_html=True)
         best = next(r for r in y["scores"] if r["method"] == y["method"])
         others = sorted((r for r in y["scores"] if r["method"] != y["method"]), key=lambda r: r["mae"])
