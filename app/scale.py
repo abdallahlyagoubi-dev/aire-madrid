@@ -171,8 +171,8 @@ def dot_scale(frames: list[dict], items: dict[str, dict], bands: list[dict], *, 
         "dot": dot, "stagger": stagger, "flag_max": flag_max, "legend": legend or [],
         "caption": caption, "unit": "µg/m³", "selected": selected,
     }
-    # what the picture shows, apart from the highlight: a new selection only moves the highlight
-    shown = json.dumps([frames, items, bands, max_value, controls, start], sort_keys=True, default=str)
+    # a new selection or a new day moves the dots; anything else redraws the picture
+    shown = json.dumps([frames, items, bands, max_value, controls], sort_keys=True, default=str)
     payload["base"] = f"{key}:{hashlib.sha1(shown.encode()).hexdigest()}"
     result = _SCALE(data=payload, key=key, on_picked_change=_relay(key, on_pick))
     return getattr(result, "picked", None) if result is not None else None

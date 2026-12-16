@@ -807,7 +807,7 @@ def station_scale(days: list[dict], names: list[str], start: int) -> None:
     top = max(s_["value"] for d in days for s_ in d["stations"])
     dot_scale(frames, items, daily_bands(WHO_DAILY_NO2, EU_DAILY_NO2, ZONES),
               max_value=max(70.0, float(np.ceil((top + 6) / 5) * 5)), key="today_scale",
-              start=start, controls="tabs", flag_max=True, dot=15, stagger=34,
+              start=start, flag_max=True, dot=15, stagger=34,
               legend=[("bg", "Away from traffic"), ("road", "Roadside")])
 
 
@@ -918,14 +918,15 @@ def show_today() -> None:
     sub("Every station", "Each dot is a monitoring station, placed by its forecast. Switch the "
                          "day to watch them move.")
     names = [day_name(pd.Timestamp(d["date"]), today) for d in days]
-    station_scale(days, names, days.index(current))
-    with st.expander("Station by station, with ranges"):
-        pick = st.segmented_control("Day", names, default=names[days.index(current)], key="fday",
-                                    label_visibility="collapsed") or names[0]
-        chart(station_chart(days[names.index(pick)]))
-        st.markdown('<p class="note">Bars are the forecast; whiskers the range it fell within 8 '
-                    "times in 10 when tested on past years. Roadside stations sit next to traffic "
-                    "and read higher than the streets around them.</p>", unsafe_allow_html=True)
+    pick = st.segmented_control("Day", names, default=names[days.index(current)], key="fday",
+                                label_visibility="collapsed") or names[days.index(current)]
+    shown = names.index(pick)
+    station_scale(days, names, shown)
+    st.markdown('<p class="cap">Station by station</p>', unsafe_allow_html=True)
+    chart(station_chart(days[shown]))
+    st.markdown('<p class="note">Bars are the forecast; whiskers the range it fell within 8 times '
+                "in 10 when tested on past years. Roadside stations sit next to traffic and read "
+                "higher than the streets around them.</p>", unsafe_allow_html=True)
 
     fc = report("forecast")
     with st.expander("How good is the forecast?"):

@@ -27,9 +27,10 @@ export default function (component) {
   if (!data) return;
   const S = parentElement.__scale || (parentElement.__scale = {});
 
-  // Same picture, new selection: move the highlight, keep everything else.
+  // Same picture, new selection or day: move the highlight and the dots, keep the rest.
   if (S.base === data.base && S.api) {
     S.api.select(data.selected);
+    S.api.show(data.start || 0);
     return;
   }
   S.base = data.base;
@@ -323,6 +324,6 @@ export default function (component) {
   });
   ro.observe(layer);
 
-  S.api = { select };
+  S.api = { select, show: f => { if (f !== cur && f >= 0 && f < frames.length) { stop(); go(f); } } };
   S.cleanup = () => { stop(); ro.disconnect(); if (io) io.disconnect(); root.remove(); S.api = null; };
 }
