@@ -45,19 +45,19 @@ Estimates run from 9.5 (El Pardo) to 29.2 (Casco Histórico de Vallecas); 40 of 
 
 ## 3. Weather or progress? (deweathering)
 
-Weather: ERA5 reanalysis (Copernicus), via the Open-Meteo archive API. Modelled days: 2014-01-02 to 2026-11-30. Typical weather is drawn from 4,543 days with complete weather between 2014-01-02 and 2026-12-09.
+Weather: ERA5 reanalysis (Copernicus), via the Open-Meteo archive API. Modelled days: 2014-01-02 to 2026-11-30. Typical weather is drawn from 4,726 days with complete weather between 2014-01-02 and 2026-12-10.
 
-City-wide model, scored on months it never saw: R² 0.89 with weather, 0.35 without, so weather explains about **54%** of the day-to-day variation in NO₂ (mean error 4.0 µg/m³).
+City-wide model, scored on months it never saw: R² 0.90 with weather, 0.34 without, so weather explains about **55%** of the day-to-day variation in NO₂ (mean error 3.9 µg/m³).
 
-What moves NO₂ on a typical day (mean absolute SHAP value, µg/m³): mixing height (7.9), long-term trend (6.2), weekday and holidays (3.2), temperature (2.4).
+What moves NO₂ on a typical day (mean absolute SHAP value, µg/m³): mixing height (7.8), long-term trend (6.2), weekday and holidays (3.1), temperature (2.3).
 
 | 2025 → 2026 (months 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) | City-wide NO₂ |
 |---|---|
 | As measured | 21.9 → 20.4 µg/m³ (**-6.9%**) |
-| Weather removed | 23.1 → 22.6 µg/m³ (**-2.4%**) |
-| Weather's part of the change | -4.6 points |
+| Weather removed | 22.3 → 21.8 µg/m³ (**-2.4%**) |
+| Weather's part of the change | -4.5 points |
 
-Re-fitted 10 times with different random seeds, the weather-removed change ranged from -2.4% to -1.7%.
+Re-fitted 10 times with different random seeds, the weather-removed change ranged from -2.5% to -2.1%.
 
 ## 4. Did Madrid Central cut NO₂? (synthetic control)
 
@@ -73,7 +73,7 @@ Window 2015-01 to 2020-02: 47 months before the scheme, 15 after (stopping befor
 | Placebo in time (fake start Dec 2017) | +0.1 µg/m³ |
 | Naive before/after at Plaza del Carmen (12 months vs 12 months) | -16.4% |
 | Same naive comparison at the control stations | -1.3% |
-| Synthetic control on weather-normalised NO₂ (see section 3) | -3.7 µg/m³ (-9.0%), placebo p = 0.29 |
+| Synthetic control on weather-normalised NO₂ (see section 3) | -3.9 µg/m³ (-9.7%), placebo p = 0.17 |
 
 
 Months filled by interpolation (outages of up to 2 months): 2 at Plaza del Carmen, 8 across the control stations.
@@ -93,11 +93,11 @@ Rolling-origin backtest over 2022–2025 (each year scored by a model trained on
 | Model | MAE (µg/m³) | Skill vs persistence | MAE on days > 50 | Exceedance recall | Precision |
 |---|---|---|---|---|---|
 | Same weekday last week | 11.05 | -47.0% | 21.59 | 0.27 | 0.27 |
-| Persistence (tomorrow = today) | 7.52 | +0.0% | 12.31 | 0.5 | 0.5 |
+| Persistence (tomorrow = today) | 10.01 | +0.0% | 17.48 | 0.33 | 0.33 |
 | Ridge regression | 6.79 | +9.7% | 11.59 | 0.45 | 0.6 |
 | LightGBM | 6.72 | +10.6% | 11.64 | 0.46 | 0.57 |
 
-Most important features (share of gain): no2_t (60%), no_t (8%), no2_roll28 (6%), city_no2_t (5%), target_dow (4%).
+Most important features (share of gain): no2_t (48%), no2_roll28 (8%), no2_roll7 (7%), w1_wind_speed_mean_ms (6%), no_t (5%).
 
 ![Forecast MAE](figures/forecast_mae.png)
 

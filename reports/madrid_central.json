@@ -31,9 +31,9 @@
       "Juan Carlos I": 0.035,
       "El Pardo": 0.02
     },
-    "deweathered_effect_ugm3": -3.71,
-    "deweathered_effect_pct": -9.0,
-    "deweathered_placebo_p_value": 0.292
+    "deweathered_effect_ugm3": -3.94,
+    "deweathered_effect_pct": -9.7,
+    "deweathered_placebo_p_value": 0.167
   },
   "series": [
     {
