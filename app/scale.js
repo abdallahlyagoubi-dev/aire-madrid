@@ -89,6 +89,11 @@ export default function (component) {
     lo = b.to;
   });
   const layer = div('layer', field);
+  // the followed dot leaves a trail of where it was in earlier years
+  const NS = 'http://www.w3.org/2000/svg';
+  const trail = document.createElementNS(NS, 'svg');
+  trail.setAttribute('class', 'trail');
+  field.insertBefore(trail, layer);
   const mark = div('mark', field, '<span></span>');
   const markLabel = mark.firstChild;
   const tip = div('tip', root);
@@ -218,6 +223,37 @@ export default function (component) {
     mark.classList.toggle('flip', x > W * 0.62);
   }
 
+  function drawTrail() {
+    trail.innerHTML = '';
+    const d = selected && dots[selected];
+    if (!data.trail || !d || d.v === null || !entered) return;
+    const W = layer.clientWidth, pts = [];
+    for (let k = 0; k <= cur; k++) {
+      const row = frames[k].values.find(v => v[0] === selected);
+      if (row && row[1] !== null) pts.push([Math.max(4, Math.min(W - 4, row[1] / max * W)), frames[k].label, row[1]]);
+    }
+    if (pts.length < 2) return;
+    trail.setAttribute('viewBox', `0 0 ${W} ${layer.clientHeight}`);
+    const y = d.y;
+    const line = document.createElementNS(NS, 'polyline');
+    line.setAttribute('points', pts.map(p => `${p[0].toFixed(1)},${y}`).join(' '));
+    line.setAttribute('class', 'tline');
+    trail.appendChild(line);
+    pts.slice(0, -1).forEach((p, k) => {
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', p[0].toFixed(1)); c.setAttribute('cy', y);
+      c.setAttribute('r', 3.2); c.setAttribute('class', 'tdot');
+      c.style.opacity = (0.3 + 0.6 * (k / Math.max(pts.length - 2, 1))).toFixed(2);
+      trail.appendChild(c);
+    });
+    const first = pts[0];
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', first[0].toFixed(1)); t.setAttribute('y', y + 18);
+    t.setAttribute('class', 'tlabel'); t.setAttribute('text-anchor', 'middle');
+    t.textContent = `${first[1]}: ${fmt(first[2])}`;
+    trail.appendChild(t);
+  }
+
   function updateFlags() {
     const f = frames[cur];
     const top = f.values.filter(v => v[1] !== null).reduce((a, b) => (b[1] > (a ? a[1] : -1) ? b : a), null);
@@ -227,6 +263,10 @@ export default function (component) {
       d.el.classList.toggle('flagged', (isSel || isTop) && d.v !== null);
       d.flag.textContent = d.v === null ? '' : `${d.it.name} ${fmt(d.v)}`;
     });
+    // after the dots have glided, so the trail meets the dot where it lands
+    clearTimeout(S.trailTimer);
+    trail.innerHTML = '';
+    S.trailTimer = setTimeout(drawTrail, entered ? 1000 : 0);
   }
 
   function go(f) {

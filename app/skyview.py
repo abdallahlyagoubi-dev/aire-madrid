@@ -42,6 +42,8 @@ svg {{ display: block; width: 100%; height: auto; user-select: none;
 .lbl.day {{ fill: {TEXT}; font-size: 13px; font-weight: 600; }}
 .lbl.t {{ fill: {TEXT}; font-size: 12px; font-variant-numeric: tabular-nums; }}
 .lbl.w {{ font-size: 11px; font-variant-numeric: tabular-nums; }}
+.lbl.hr {{ fill: {TEXT}; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }}
+.lbl.hr.dim {{ fill: {MUTED}; font-weight: 500; }}
 .lbl.c {{ fill: #C3CFD9; font-size: 11px; font-style: italic; }}
 .lbl.r {{ fill: #CFE6F8; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }}
 .lbl.lid {{ fill: {TEXT}; font-size: 11.5px; font-weight: 600; paint-order: stroke;
