@@ -113,6 +113,10 @@ input[type=range]::-moz-range-thumb {{ width: 16px; height: 16px; border-radius:
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42); }}
 .tip.on {{ opacity: 1; }}
 .tip b {{ color: {TEXT}; font-weight: 600; font-variant-numeric: tabular-nums; }}
+.trail {{ position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }}
+.trail .tline {{ fill: none; stroke: {SKY}; stroke-width: 1.6; stroke-dasharray: 3 4; opacity: 0.7; }}
+.trail .tdot {{ fill: {SKY}; }}
+.trail .tlabel {{ fill: {SKY}; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }}
 .still .dot, .still .mark {{ transition: none !important; }}
 
 @media (max-width: 640px) {{
@@ -162,14 +166,14 @@ def dot_scale(frames: list[dict], items: dict[str, dict], bands: list[dict], *, 
               controls: str | None = None, autoplay: bool = False, selected: str | None = None,
               pickable: bool = False, dot: int = 14, stagger: int = 32, flag_max: bool = False,
               legend: list[tuple[str, str]] | None = None, caption: str = "",
-              on_pick: Callable[[str], None] | None = None) -> str | None:
+              on_pick: Callable[[str], None] | None = None, trail: bool = False) -> str | None:
     """frames: [{label, values: [[id, value, low, high, glow colour]], mark: {label, value}}].
     Returns the picked id when a dot was tapped on a pickable scale ('' to clear), else None."""
     payload = {
         "frames": frames, "items": items, "bands": bands, "max": max_value, "noun": list(noun),
         "start": start, "controls": controls, "autoplay": autoplay, "pickable": pickable,
         "dot": dot, "stagger": stagger, "flag_max": flag_max, "legend": legend or [],
-        "caption": caption, "unit": "µg/m³", "selected": selected,
+        "caption": caption, "unit": "µg/m³", "selected": selected, "trail": trail,
     }
     # a new selection or a new day moves the dots; anything else redraws the picture
     shown = json.dumps([frames, items, bands, max_value, controls], sort_keys=True, default=str)

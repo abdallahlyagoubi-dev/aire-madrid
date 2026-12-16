@@ -56,7 +56,7 @@ function sky(component) {
   const hmax = Math.max(1200, Math.ceil(Math.max(...hours.map(h => h.m)) / 200) * 200 + 200);
   const yOf = m => ground - Math.min(m, hmax) / hmax * (skyH - 8);
   const xOf = i => L + (i + 0.5) * colW;
-  const H = 486;
+  const H = 508;
 
   const wrap = document.createElement('div'); wrap.className = 'wrap';
   const scroll = document.createElement('div'); scroll.className = 'scroll';
@@ -303,10 +303,21 @@ function sky(component) {
   el('text', { x: W - R + 6, y: 444, class: 'lbl' }, svg, 'km/h');
   el('text', { x: W - R + 6, y: 304, class: 'lbl' }, svg, '°C');
 
-  // time
+  // time: a ribbon that is dark by night and warm by day, with the hours under it; the main
+  // hours (00, 06, 12, 18) bright, the ones between quieter, a small tick for every hour
+  const tBar = H - 34;
+  const dg = el('linearGradient', { id: 'dayg', x1: L, x2: W - R, y1: 0, y2: 0,
+                                     gradientUnits: 'userSpaceOnUse' }, defs);
+  hours.forEach((h, i) => el('stop', { offset: (xOf(i) - L) / (W - L - R),
+    'stop-color': mix('#1E3048', '#F2CB8A', Math.min(Math.max((h.e + 4) / 14, 0), 1)) }, dg));
+  el('rect', { x: L, y: tBar, width: W - L - R, height: 6, rx: 3, fill: 'url(#dayg)' }, svg);
   hours.forEach((h, i) => {
-    if (i % 3) return;
-    el('text', { x: xOf(i), y: H - 6, class: 'lbl', 'text-anchor': 'middle' }, svg, String(h.h).padStart(2, '0'));
+    const major = i % 3 === 0;
+    el('line', { x1: xOf(i), x2: xOf(i), y1: tBar + 9, y2: tBar + (major ? 14 : 11),
+                 stroke: major ? '#7E92A6' : '#3A4E63', 'stroke-width': 1 }, svg);
+    if (!major) return;
+    el('text', { x: xOf(i), y: H - 5, class: h.h % 6 === 0 ? 'lbl hr' : 'lbl hr dim', 'text-anchor': 'middle' },
+       svg, String(h.h).padStart(2, '0'));
   });
 
   // now
@@ -315,6 +326,10 @@ function sky(component) {
     el('line', { x1: x, x2: x, y1: top - 2, y2: ground, stroke: '#7CC4F0', 'stroke-width': 1.5 }, svg);
     el('rect', { x: x - 18, y: top - 4, width: 36, height: 17, rx: 8.5, fill: '#7CC4F0' }, svg);
     el('text', { x, y: top + 8, 'text-anchor': 'middle', fill: '#0E1A26', 'font-size': 11, 'font-weight': 600 }, svg, 'Now');
+    // and on the time ribbon, so you can find the current hour from the bottom too
+    el('line', { x1: x, x2: x, y1: ground, y2: tBar - 2, stroke: '#7CC4F0', 'stroke-width': 1,
+                 'stroke-dasharray': '2 4', opacity: 0.45 }, svg);
+    el('circle', { cx: x, cy: tBar + 3, r: 6, fill: '#7CC4F0', stroke: '#0B1520', 'stroke-width': 2.5 }, svg);
   }
 
   // tap or hover an hour

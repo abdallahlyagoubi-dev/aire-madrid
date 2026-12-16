@@ -72,6 +72,7 @@ from skyview import sky_view
 from touchmap import scroll_to_top_on_change, touch_map
 from wxtiles import CSS as TILES_CSS
 from wxtiles import weather_tiles
+from yearrail import year_rail
 
 from aire import config
 from aire.geo import area_of, to_km
@@ -293,6 +294,8 @@ table.lim th.st {{ position: sticky; left: 0; z-index: 1; background: {NIGHT}; c
   text-align: left; white-space: nowrap; padding-right: 10px; font-weight: 400; }}
 table.lim td {{ min-width: 42px; height: 30px; text-align: center; color: {TEXT}; border-radius: 6px;
   font-variant-numeric: tabular-nums; }}
+table.lim tr.pick th.st {{ color: {SKY}; font-weight: 600; }}
+table.lim tr.pick td {{ box-shadow: inset 0 0 0 1.5px rgba(124, 196, 240, 0.75); }}
 table.lim td.na {{ color: {MUTED}; background: #152435; }}
 .key {{ display: flex; flex-wrap: wrap; gap: 4px 18px; color: {MUTED}; font-size: 0.84rem;
   margin: 0.4rem 0 0; }}
@@ -667,6 +670,23 @@ def pick_barrio(name: str) -> None:
     """A tap on the map or on the dots: '' clears the choice. Runs before the page reruns,
     so everything on it, the map included, is drawn with the new choice."""
     st.session_state["place"] = {"barrio": name} if name else None
+
+
+def pick_year(year: str) -> None:
+    """The map's year rail; runs before the page reruns, so the whole page shows that year."""
+    st.session_state["map_year"] = year
+
+
+def follow_picker(names: list[str]) -> str | None:
+    """Pick one neighbourhood to follow on Trends; it is the same choice as on the map."""
+    chosen = chosen_barrio()
+    if st.session_state.get("follow") != (chosen if chosen in names else None):
+        st.session_state["follow"] = chosen if chosen in names else None
+    st.selectbox("Follow a neighbourhood", [None, *names], key="follow",
+                 format_func=lambda v: "Follow a neighbourhood" if v is None else v,
+                 on_change=lambda: pick_barrio(st.session_state.get("follow") or ""),
+                 label_visibility="collapsed")
+    return st.session_state.get("follow")
 
 
 def chosen_barrio() -> str | None:
@@ -1070,7 +1090,8 @@ def show_map() -> None:
     page("Every neighbourhood",
          "Estimated NO₂ in each of Madrid's 128 neighbourhoods, from the city's monitoring "
          "stations. Tap one, or search a street.")
-    st.session_state.setdefault("map_year", years[0])  # the latest year, until the slider moves
+    if st.session_state.get("map_year") not in n["years"]:
+        st.session_state["map_year"] = years[0]  # the latest year, until the rail moves
     year = st.session_state["map_year"]
     y = n["years"][year]
     names = sorted((b["name"] for b in y["barrios"]), key=str.casefold)
@@ -1081,12 +1102,17 @@ def show_map() -> None:
         name = chosen_barrio()
         pin = ((place["lon"], place["lat"]) if place and "label" in place and place.get("barrio")
                else None)
+        oldest_first = sorted(years)
+        means = [float(np.mean([b["estimate"] for b in n["years"][y_]["barrios"]]))
+                 for y_ in oldest_first]
+        # the rail's colours span its own years, so the change from year to year shows
+        year_rail(oldest_first, means, [haze(m, min(means) - 1, max(means) + 1) for m in means],
+                  year, on_pick=pick_year)
         touch_map(barrios(), y["barrios"], y["stations"], year=int(year), selected=name,
                   pin=pin, lo=lim["who_2021"], hi=2 * lim["eu_2030"] - lim["who_2021"],
                   on_pick=pick_barrio)
         st.markdown(legend_html(lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"], lim),
                     unsafe_allow_html=True)
-        st.select_slider(f"Year, {years[-1]} to {years[0]}", options=sorted(years), key="map_year")
     with right:
         st.markdown(barrio_card(y, name, lim, place), unsafe_allow_html=True)
     sub(f"All {len(y['barrios'])} neighbourhoods, {year}",
@@ -1111,7 +1137,7 @@ def show_map() -> None:
 
 
 # --- Trends ---------------------------------------------------------------------------
-def limits_table(pol: str, std: str) -> tuple[str, str]:
+def limits_table(pol: str, std: str, first: str | None = None) -> tuple[str, str]:
     comp = q("""select station_name, year, passes, observed_value, threshold
                 from mart_annual_compliance
                 where pollutant = ? and standard = ? and metric = 'annual_mean'
@@ -1122,6 +1148,8 @@ def limits_table(pol: str, std: str) -> tuple[str, str]:
     grid = comp.pivot(index="station_name", columns="year", values="observed_value")
     passes = comp.pivot(index="station_name", columns="year", values="passes")
     grid = grid.loc[grid.mean(axis=1).sort_values(ascending=False).index]
+    if first in grid.index:  # the station nearest the followed neighbourhood goes first
+        grid = grid.loc[[first, *(s for s in grid.index if s != first)]]
     years = sorted(grid.columns, reverse=True)  # newest first: what a phone shows first
 
     def cell(v: float, ok) -> str:
@@ -1135,7 +1163,8 @@ def limits_table(pol: str, std: str) -> tuple[str, str]:
 
     head = "".join(f"<th>{y}</th>" for y in years)
     body = "".join(
-        f'<tr><th class="st">{html.escape(s)}</th>'
+        '<tr' + (' class="pick"' if s == first else "") + f' data-station="{html.escape(s)}">'
+        f'<th class="st">{html.escape(s)}</th>'
         + "".join(cell(grid.at[s, y], bool(passes.at[s, y]) if not pd.isna(passes.at[s, y]) else True)
                   for y in years) + "</tr>"
         for s in grid.index)
@@ -1212,20 +1241,34 @@ def show_trends() -> None:
                     unsafe_allow_html=True)
 
     n = neighbourhoods()
+    follow, near = None, None
     if n:
         years = sorted(n["years"])
         lim = limits("NO2")
         lo_, hi_ = lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
         top = max(b["estimate"] for y_ in n["years"].values() for b in y_["barrios"])
         sub("Every neighbourhood, year by year",
-            f"Each dot is a neighbourhood's yearly NO₂. Press play to watch them move from "
-            f"{years[0]} to {years[-1]}.")
+            f"Each dot is a neighbourhood's yearly NO₂. Press play or move the slider to watch "
+            f"them move from {years[0]} to {years[-1]}, or follow one.")
+        follow = follow_picker(sorted({b["name"] for y_ in n["years"].values() for b in y_["barrios"]},
+                                      key=str.casefold))
         dot_scale([barrio_frame(n["years"][y_], y_, lo_, hi_) for y_ in years],
                   {b["name"]: {"name": b["name"], "kind": "barrio"}
                    for y_ in years for b in n["years"][y_]["barrios"]},
                   annual_bands(lim, ZONES), max_value=max(lim["eu_2008"] + 8, top + 4),
                   key="trend_scale", noun=("neighbourhood", "neighbourhoods"),
-                  start=len(years) - 1, controls="slider", autoplay=True, dot=10, stagger=5)
+                  start=len(years) - 1, controls="slider", dot=10, stagger=5,
+                  selected=follow, pickable=True, on_pick=pick_barrio, trail=True)
+        if follow:
+            path = [(y_, b) for y_ in years for b in n["years"][y_]["barrios"] if b["name"] == follow]
+            (y0, b0), (y1, b1) = path[0], path[-1]
+            change = (b1["estimate"] / b0["estimate"] - 1) * 100
+            near = (b1["nearest_station"], b1["nearest_km"])
+            st.markdown(
+                f'<p class="note"><strong>{html.escape(follow)}</strong>: {value(b0["estimate"])} µg/m³ '
+                f"in {y0}, {value(b1['estimate'])} in {y1} ({signed(change, 0)}%). Now "
+                f"{ordinal(b1['rank'])} cleanest of {len(n['years'][y1]['barrios'])}.</p>",
+                unsafe_allow_html=True)
 
     sub("Station by station", "Each station's yearly average against the limits, newest year "
                               "first. On a phone, swipe the table sideways.")
@@ -1238,7 +1281,12 @@ def show_trends() -> None:
         std = st.segmented_control("Compared with", list(STANDARDS), default="eu_2030", key="std",
                                    format_func=STANDARDS.get,
                                    label_visibility="collapsed") or "eu_2030"
-    table, summary = limits_table(pol, std)
+    table, summary = limits_table(pol, std, first=near[0] if near else None)
+    if near:
+        shown = f'data-station="{html.escape(near[0])}"' in table
+        summary += (f" {html.escape(follow)}'s nearest station, <strong>{html.escape(near[0])}</strong> "
+                    f"({near[1]:.1f} km away), is " + ("first, in blue." if shown else
+                    f"not one that measures {POLLUTANT_LABELS[pol]}."))
     st.markdown(f'<p class="note">{summary}</p>{table}', unsafe_allow_html=True)
 
 
