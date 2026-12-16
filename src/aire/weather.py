@@ -204,3 +204,40 @@ def download_and_ingest(*, today: date | None = None, force: bool = False) -> li
 
 def has_bronze() -> bool:
     return any(config.WEATHER_BRONZE_DIR.glob("*.parquet"))
+
+
+# --- Gaps in the reanalysis ----------------------------------------------------------------
+# Open-Meteo's ERA5 has no boundary-layer height for January to June 2024 (checked December
+# 2026; still missing). Dropping those days, or leaving them empty, broke the forecast
+# backtest: a model that never saw a missing mixing height treated it as zero (stagnant
+# air) and over-predicted 2024's first half by 11-15 µg/m³. So the gap is filled from the
+# other weather, which tracks mixing closely: on held-out months the daily mean is
+# estimated with R² 0.91 (MAE 78 m), the minimum with R² 0.71. Filled days are flagged.
+MIXING = ["boundary_layer_mean_m", "boundary_layer_min_m", "boundary_layer_max_m"]
+_MIXING_PREDICTORS = [
+    "wind_speed_mean_ms", "wind_speed_max_ms", "wind_u_ms", "wind_v_ms", "temperature_mean_c",
+    "temperature_range_c", "humidity_mean_pct", "precipitation_mm", "pressure_mean_hpa",
+    "radiation_mj_m2", "cloud_cover_mean_pct", "doy_sin", "doy_cos",
+]
+
+
+def fill_mixing_height(daily: pd.DataFrame) -> pd.DataFrame:
+    """Daily weather (indexed by date) with missing mixing heights estimated and flagged
+    in `mixing_estimated`. Needs `temperature_range_c`."""
+    import lightgbm as lgb
+    import numpy as np
+
+    out = daily.copy()
+    doy = out.index.dayofyear
+    x = out.assign(doy_sin=np.sin(2 * np.pi * doy / 365.25), doy_cos=np.cos(2 * np.pi * doy / 365.25))
+    missing = out[MIXING].isna().any(axis=1)
+    out["mixing_estimated"] = missing
+    if not missing.any() or missing.all():
+        return out
+    known = x[~missing]
+    for col in MIXING:
+        model = lgb.LGBMRegressor(n_estimators=400, learning_rate=0.03, num_leaves=15,
+                                  min_child_samples=20, random_state=42, verbose=-1)
+        model.fit(known[_MIXING_PREDICTORS], known[col])
+        out.loc[missing, col] = np.clip(model.predict(x.loc[missing, _MIXING_PREDICTORS]), 10, None)
+    return out

@@ -57,6 +57,15 @@ def publish(out_dir: Path | None = None) -> list[Path]:
             )
             written.append(path)
             log.info("Published %s", path.name)
+        has_weather = con.execute(
+            "select count(*) from information_schema.tables where table_name = ?",
+            [config.PUBLISHED_WEATHER]).fetchone()[0]
+        if has_weather:
+            path = out_dir / f"{config.PUBLISHED_WEATHER}.parquet"
+            con.execute(f"COPY (SELECT * FROM {config.PUBLISHED_WEATHER}) TO '{path}' "
+                        "(FORMAT parquet, COMPRESSION zstd)")
+            written.append(path)
+            log.info("Published %s", path.name)
     return written
 
 

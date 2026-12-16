@@ -36,6 +36,10 @@ COVID_LOCKDOWN_START = "2020-03-01"  # analysis windows stop before the lockdown
 PLAZA_DEL_CARMEN = 35  # the only monitoring station inside the zone
 
 # Marts exported for the dashboard and exposed to the LLM. Nothing else is queryable.
+# Published next to the tables but kept out of PUBLISHED_TABLES, so the "ask the data"
+# model (and its scored prompt) doesn't change: the live forecast trains on it.
+PUBLISHED_WEATHER = "fct_weather_daily"
+
 PUBLISHED_TABLES = (
     "dim_station",
     "dim_pollutant",

@@ -14,7 +14,7 @@ monitoring stations, January 2014 to today, refreshed automatically every month.
 - the weather taken out of the trend ("deweathering"), so a windy year can't pass for
   progress
 - a causal study of the Madrid Central low-emission zone
-- a next-day NO₂ forecast
+- a live forecast of today's and tomorrow's NO₂ at every station, with the weather behind it
 - a plain-English "ask the data" box with guardrails on the language model
 
 **[Open the live dashboard →](https://aire-madrid.streamlit.app)**
@@ -136,12 +136,28 @@ started" proves nothing. The study:
    - a difference-in-differences estimate as a cross-check
    - the same study on weather-normalised NO₂
 
-### Tomorrow's NO₂
+### Today's and tomorrow's NO₂, live
 
-A next-day forecast for every station, using only what's known the day before: recent
-levels, NO and ozone, the city average, the day of the week and holidays. Each test year is
-predicted by a model trained only on earlier years. To count, LightGBM has to beat two
-free guesses: "tomorrow equals today" and "same weekday last week".
+Every night just after midnight, GitHub Actions reads yesterday's NO₂ from the city's
+real-time feed and ECMWF's weather forecast, forecasts today and tomorrow at every station,
+and commits the result; the site shows it with the weather beside it (temperature, wind,
+rain, how high the air mixes) and what moves the number, in µg/m³ (SHAP).
+
+- **The weather is what makes it work.** Without it, LightGBM beats "same as yesterday" by
+  about a tenth; with the target day's wind and mixing height it beats it by well over a
+  third, and catches most days above the EU daily limit instead of under half. Numbers
+  are in `reports/forecast.json` and on the site.
+- **Tested honestly, then scored live.** Each test year is predicted by a model trained
+  only on earlier years. That test feeds the model the weather that happened (ERA5), a
+  perfect forecast; live it gets ECMWF's real forecast, so every forecast is logged in
+  `reports/forecast_log.csv` and scored once the day is measured. The site shows that
+  track record next to the backtest.
+- **Same quantities in training and live.** The forecast's hourly weather is turned into
+  daily values by the warehouse's own SQL model, and ECMWF is asked for by name: ERA5 is
+  ECMWF's too, and other models define mixing height differently.
+- **Ranges, not just a number.** The 80% range around each forecast comes from the
+  backtest's errors, by forecast size; the city-wide range is narrower, because station
+  errors partly cancel.
 
 ### Ask the data, safely
 
@@ -183,7 +199,7 @@ free guesses: "tomorrow equals today" and "same weekday last week".
 - [x] A monthly refresh on GitHub Actions (air quality and weather), with no one at the
       keyboard
 - [x] Score the "ask the data" layer every month, and show the score on the site
-- [ ] Weather in the forecast
+- [x] Weather in the forecast, and a live forecast every night, scored as it goes
 - [ ] v2: hourly data, for the hourly NO₂ limit and Madrid's traffic-protocol triggers
 
 ## Limitations
@@ -202,10 +218,12 @@ free guesses: "tomorrow equals today" and "same weekday last week".
 - **The neighbourhood map is an estimate from 23 points.** It shows the city-wide
   gradient, not differences between streets, and its ranges are wide (about ±6 µg/m³).
 - **The weather grid is 25 km.** It describes the city's weather, not a street's.
-- **No weather in the forecast yet,** though the warehouse now has it. It's a floor on
-  what a forecast can do.
-- **The forecast is a backtest, not a live service.** Going live would mean connecting the
-  city's real-time feed.
+- **The forecast's backtest assumes perfect weather.** Live errors will be larger; the
+  track record on the site measures by how much.
+- **The real-time feed is provisional.** The city validates it later; the monthly refresh
+  replaces it with the official daily values.
+- **ERA5 has no mixing height for January to June 2024.** Those 181 days are estimated
+  from the other weather (R² 0.91 on held-out months) and flagged; see decision 21.
 
 Design choices and their trade-offs are written up in [`docs/decisions.md`](docs/decisions.md).
 
@@ -220,7 +238,7 @@ make setup                     # pip install -e ".[dev]"
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
 make all                       # ingest → weather → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 105 tests, including an end-to-end run on real data
+make test                      # 112 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:
@@ -251,14 +269,19 @@ evals/questions.yml       evaluation set for "ask the data"
 tests/                    unit and end-to-end tests
 reports/                  generated findings and figures
 docs/decisions.md         design decisions and trade-offs
+.github/workflows/        CI; the monthly refresh; the nightly forecast; the monthly AI score
 ```
 
 ## Credits and licence
 
 - **Air-quality data:** [Ayuntamiento de Madrid open-data portal](https://datos.madrid.es),
   "Calidad del aire. Datos diarios desde 2001", CC BY 4.0.
+- **Live air quality:** the same portal's "Calidad del aire. Datos en tiempo real
+  acumulado" (provisional hourly values, last 31 days), CC BY 4.0.
 - **Weather:** generated using Copernicus Climate Change Service information (ERA5
   reanalysis), via the [Open-Meteo](https://open-meteo.com) archive API, CC BY 4.0.
+- **Weather forecast:** ECMWF IFS, via the [Open-Meteo](https://open-meteo.com) forecast
+  API, CC BY 4.0.
 - **Neighbourhood outlines:** Code for America,
   [click_that_hood](https://github.com/codeforgermany/click_that_hood).
 - **Code:** MIT.

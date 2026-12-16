@@ -11,9 +11,14 @@ Rules this module follows:
 * Evaluation is a rolling-origin backtest: to score year Y, train on every year before
   Y only. That mimics how the model would have been used in practice.
 
-Limitation, stated up front: there is no weather forecast in the features. Wind and
-atmospheric stability drive most day-to-day NO2 swings in Madrid, so this is a floor on
-what a forecast could do, not a ceiling.
+Weather: wind and the height of the mixing layer drive most day-to-day NO2 swings in
+Madrid, so the main model also sees the target day's weather. In the backtest that is
+ERA5, the weather that happened, i.e. a perfect forecast; live (aire.live) it is ECMWF's
+forecast, which is a little off. So the backtest is an upper bound on live skill, and
+the live forecasts are logged and scored against what was then measured.
+
+Two horizons: 1 (the day after the last complete day: "today" when issued just after
+midnight) and 2 ("tomorrow"). The baseline for both is the last complete day.
 """
 
 from __future__ import annotations
@@ -48,6 +53,20 @@ NUMERIC_FEATURES = [
 CATEGORICAL_FEATURES = ["station_code"]
 FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
+# Weather on the target day (w1_), on the last complete day (w0_), and the change.
+WEATHER_TARGET = [
+    "wind_speed_mean_ms", "wind_speed_max_ms", "wind_u_ms", "wind_v_ms",
+    "boundary_layer_mean_m", "boundary_layer_min_m", "temperature_mean_c",
+    "temperature_range_c", "humidity_mean_pct", "precipitation_mm", "pressure_mean_hpa",
+    "radiation_mj_m2", "cloud_cover_mean_pct",
+]
+WEATHER_TODAY = ["wind_speed_mean_ms", "boundary_layer_mean_m", "precipitation_mm"]
+WEATHER_FEATURES = ([f"w1_{c}" for c in WEATHER_TARGET] + [f"w0_{c}" for c in WEATHER_TODAY]
+                    + ["w_wind_change", "w_blh_change"])
+WEATHER_MODEL_FEATURES = FEATURES + WEATHER_FEATURES
+INTERVAL_BINS = [20.0, 30.0, 40.0, 50.0, float("inf")]  # by forecast value: errors grow with it
+INTERVAL = (0.10, 0.90)  # an 80% range
+
 LGBM_PARAMS = dict(
     objective="regression",
     learning_rate=0.03,
@@ -79,8 +98,8 @@ def holiday_calendar(years: range) -> set[pd.Timestamp]:
     return days
 
 
-def build_features(daily: pd.DataFrame) -> pd.DataFrame:
-    """One row per station and day t, with features known on t and the target at t+1."""
+def build_features(daily: pd.DataFrame, horizon: int = 1) -> pd.DataFrame:
+    """One row per station and day t, with features known on t and the target at t+horizon."""
     daily = daily.assign(measured_on=pd.to_datetime(daily["measured_on"]))
     wide = daily.pivot_table(
         index=["station_code", "measured_on"], columns="pollutant", values="value"
@@ -111,11 +130,11 @@ def build_features(daily: pd.DataFrame) -> pd.DataFrame:
         f["city_no2_t"] = city
         f["city_no2_t1"] = city.shift(1)
         f["city_no2_roll7"] = city.rolling(7, min_periods=4).mean()
-        f["target"] = no2.shift(-1)
+        f["target"] = no2.shift(-horizon)
         frames.append(f)
 
     df = pd.concat(frames).rename_axis("date").reset_index()
-    target_date = df["date"] + pd.Timedelta(days=1)
+    target_date = df["date"] + pd.Timedelta(days=horizon)
     df["target_date"] = target_date
     df["target_dow"] = target_date.dt.dayofweek
     df["target_month"] = target_date.dt.month
@@ -127,6 +146,55 @@ def build_features(daily: pd.DataFrame) -> pd.DataFrame:
     df["today_is_holiday"] = df["date"].isin(hols).astype(int)
     df["station_code"] = df["station_code"].astype("category")
     return df
+
+
+def prepare_weather(w: pd.DataFrame, fill: bool = True) -> pd.DataFrame:
+    """fct_weather_daily rows (ERA5, or a forecast run through the same SQL), by date.
+    `fill` estimates missing mixing heights from the other weather (see aire.weather);
+    it needs a long record, so a few forecast days skip it."""
+    from aire.weather import fill_mixing_height
+
+    w = w.assign(measured_on=pd.to_datetime(w["measured_on"])).set_index("measured_on")
+    w = w.sort_index()
+    w["temperature_range_c"] = w["temperature_max_c"] - w["temperature_min_c"]
+    return fill_mixing_height(w) if fill else w
+
+
+def add_weather(features: pd.DataFrame, weather: pd.DataFrame) -> pd.DataFrame:
+    """Join the target day's and the last complete day's weather onto the features."""
+    target = weather[WEATHER_TARGET].add_prefix("w1_")
+    today = weather[WEATHER_TODAY].add_prefix("w0_")
+    out = (features.merge(target, left_on="target_date", right_index=True, how="left")
+                   .merge(today, left_on="date", right_index=True, how="left"))
+    out["w_wind_change"] = out["w1_wind_speed_mean_ms"] - out["w0_wind_speed_mean_ms"]
+    out["w_blh_change"] = out["w1_boundary_layer_mean_m"] - out["w0_boundary_layer_mean_m"]
+    return out
+
+
+def fit_weather_model(features: pd.DataFrame, **params) -> lgb.LGBMRegressor:
+    usable = features.dropna(subset=["target", "w1_wind_speed_mean_ms"])
+    model = lgb.LGBMRegressor(**{**LGBM_PARAMS, **params})
+    return model.fit(usable[WEATHER_MODEL_FEATURES], usable["target"],
+                     categorical_feature=CATEGORICAL_FEATURES)
+
+
+def interval_table(predicted: np.ndarray, actual: np.ndarray) -> list[dict]:
+    """Backtest errors by forecast size: an 80% range to put around a live forecast."""
+    rows, lower = [], -np.inf
+    err = actual - predicted
+    for upper in INTERVAL_BINS:
+        in_bin = (predicted > lower) & (predicted <= upper)
+        e = err[in_bin] if in_bin.sum() >= 50 else err  # thin bins borrow the overall spread
+        rows.append({"upto": None if np.isinf(upper) else upper, "n": int(in_bin.sum()),
+                     "low": round(float(np.quantile(e, INTERVAL[0])), 2),
+                     "high": round(float(np.quantile(e, INTERVAL[1])), 2)})
+        lower = upper
+    return rows
+
+
+def interval_for(value: float, table: list[dict]) -> tuple[float, float]:
+    row = next(r for r in table if r["upto"] is None or value <= r["upto"])
+    return max(0.0, float(value) + row["low"]), float(value) + row["high"]
 
 
 def _ridge() -> object:
@@ -156,9 +224,15 @@ def _metrics(y: np.ndarray, pred: np.ndarray, persistence_mae: float) -> dict:
     }
 
 
-def backtest(features: pd.DataFrame, test_years: list[int]) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Rolling-origin evaluation. Returns (predictions, metrics)."""
+def backtest(features: pd.DataFrame, test_years: list[int],
+             weather: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Rolling-origin evaluation of next-day forecasts. Returns (predictions, metrics)."""
     usable = features.dropna(subset=["target"])
+    if weather is not None:
+        usable = add_weather(usable, weather)
+    models = ["persistence", "seasonal_naive", "ridge", "lightgbm"]
+    if weather is not None:
+        models.append("lightgbm_weather")
     preds, rows = [], []
     for year in test_years:
         train = usable[usable.target_date.dt.year < year]
@@ -176,29 +250,59 @@ def backtest(features: pd.DataFrame, test_years: list[int]) -> tuple[pd.DataFram
         p["seasonal_naive"] = test["no2_t6"]
         p["ridge"] = ridge.predict(test[FEATURES])
         p["lightgbm"] = lgbm.predict(test[FEATURES])
+        if weather is not None:
+            p["lightgbm_weather"] = fit_weather_model(train).predict(test[WEATHER_MODEL_FEATURES])
         p["test_year"] = year
         preds.append(p)
-
-        pers_mae = float(np.abs(p["persistence"] - p["target"]).mean())
-        for model in ("persistence", "seasonal_naive", "ridge", "lightgbm"):
-            rows.append({"test_year": year, "model": model,
-                         **_metrics(p["target"].to_numpy(), p[model].to_numpy(), pers_mae)})
+        rows += _score(p, models, year, horizon=1)
 
     predictions = pd.concat(preds, ignore_index=True)
-    pers_all = float(np.abs(predictions["persistence"] - predictions["target"]).mean())
-    for model in ("persistence", "seasonal_naive", "ridge", "lightgbm"):
-        rows.append({"test_year": "all", "model": model,
-                     **_metrics(predictions["target"].to_numpy(), predictions[model].to_numpy(),
-                                pers_all)})
+    rows += _score(predictions, models, "all", horizon=1)
     return predictions, pd.DataFrame(rows)
 
 
-def feature_importance(features: pd.DataFrame) -> pd.Series:
+def backtest_weather(features: pd.DataFrame, test_years: list[int],
+                     horizon: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The weather model against persistence at any horizon (features already joined)."""
+    usable = features.dropna(subset=["target"])
+    preds, rows = [], []
+    for year in test_years:
+        train = usable[usable.target_date.dt.year < year]
+        test = usable[(usable.target_date.dt.year == year)].dropna(subset=["no2_t"])
+        if train.empty or test.empty:
+            continue
+        p = test[["station_code", "date", "target_date", "target"]].copy()
+        p["persistence"] = test["no2_t"]
+        p["lightgbm_weather"] = fit_weather_model(train).predict(test[WEATHER_MODEL_FEATURES])
+        p["test_year"] = year
+        preds.append(p)
+        rows += _score(p, ["persistence", "lightgbm_weather"], year, horizon)
+    predictions = pd.concat(preds, ignore_index=True)
+    rows += _score(predictions, ["persistence", "lightgbm_weather"], "all", horizon)
+    return predictions, pd.DataFrame(rows)
+
+
+def _city_means(p: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    city = p.groupby("target_date")[["lightgbm_weather", "target"]].mean()
+    return city["lightgbm_weather"].to_numpy(), city["target"].to_numpy()
+
+
+def _score(p: pd.DataFrame, models: list[str], year, horizon: int) -> list[dict]:
+    pers_mae = float(np.abs(p["persistence"] - p["target"]).mean())
+    return [{"test_year": year, "horizon": horizon, "model": m,
+             **_metrics(p["target"].to_numpy(), p[m].to_numpy(), pers_mae)} for m in models]
+
+
+def feature_importance(features: pd.DataFrame, weather: pd.DataFrame | None = None) -> pd.Series:
     """Gain importance from a model trained on all available history."""
     usable = features.dropna(subset=["target"])
+    names = FEATURES
+    if weather is not None:
+        usable = add_weather(usable, weather).dropna(subset=["w1_wind_speed_mean_ms"])
+        names = WEATHER_MODEL_FEATURES
     model = lgb.LGBMRegressor(**LGBM_PARAMS, importance_type="gain")
-    model.fit(usable[FEATURES], usable["target"], categorical_feature=CATEGORICAL_FEATURES)
-    imp = pd.Series(model.feature_importances_, index=FEATURES)
+    model.fit(usable[names], usable["target"], categorical_feature=CATEGORICAL_FEATURES)
+    imp = pd.Series(model.feature_importances_, index=names)
     return (imp / imp.sum() * 100).sort_values(ascending=False).round(1)
 
 
@@ -210,27 +314,48 @@ def default_test_years(features: pd.DataFrame, n: int = 4) -> list[int]:
     return [y for y in range(last_complete - n + 1, last_complete + 1) if y >= first]
 
 
+def load_weather_daily(con) -> pd.DataFrame | None:
+    try:
+        return prepare_weather(con.execute("select * from fct_weather_daily").df())
+    except Exception:  # noqa: BLE001 - no weather table: the forecast runs without weather
+        return None
+
+
 def run(con, out_dir: Path | None = None, test_years: list[int] | None = None) -> pd.DataFrame:
     out_dir = Path(out_dir or config.REPORTS_DIR)
-    features = build_features(load_daily(con))
+    daily = load_daily(con)
+    features = build_features(daily)
+    weather = load_weather_daily(con)
     test_years = test_years or default_test_years(features)
     if not test_years:
         raise ValueError("Not enough history for a backtest (need 3+ years)")
-    predictions, metrics = backtest(features, test_years)
-    importance = feature_importance(features)
+    predictions, metrics = backtest(features, test_years, weather)
+    report = {
+        "test_years": test_years,
+        "training_starts": str(features["date"].min().date()),
+        "weather": weather is not None,
+    }
+    if weather is not None:
+        preds2, metrics2 = backtest_weather(add_weather(build_features(daily, 2), weather),
+                                            test_years, horizon=2)
+        metrics = pd.concat([metrics, metrics2], ignore_index=True)
+        recent1 = predictions[predictions.test_year.isin(test_years[-2:])]
+        preds2 = preds2[preds2.test_year.isin(test_years[-2:])]
+        # Ranges come from the two latest test years: closest to how the model runs now.
+        report["intervals"] = {
+            "1": interval_table(recent1.lightgbm_weather.to_numpy(), recent1.target.to_numpy()),
+            "2": interval_table(preds2.lightgbm_weather.to_numpy(), preds2.target.to_numpy()),
+        }
+        # The city figure is an average of stations, so its errors partly cancel.
+        report["city_intervals"] = {
+            str(h): interval_table(*_city_means(p)) for h, p in ((1, recent1), (2, preds2))
+        }
+    importance = feature_importance(features, weather)
+    report["metrics"] = metrics.to_dict(orient="records")
+    report["feature_importance_pct"] = importance.head(12).to_dict()
+    (out_dir / "forecast.json").write_text(json.dumps(report, indent=2))
 
-    overall = metrics[metrics.test_year == "all"].set_index("model")
-    (out_dir / "forecast.json").write_text(
-        json.dumps(
-            {
-                "test_years": test_years,
-                "training_starts": str(features["date"].min().date()),
-                "metrics": metrics.to_dict(orient="records"),
-                "feature_importance_pct": importance.head(10).to_dict(),
-            },
-            indent=2,
-        )
-    )
+    overall = metrics[(metrics.test_year == "all") & (metrics.horizon == 1)].set_index("model")
     _plot_mae(overall, out_dir / "figures" / "forecast_mae.png")
     _plot_example(predictions, out_dir / "figures" / "forecast_example.png")
     log.info("Forecast backtest:\n%s", overall)
@@ -240,11 +365,13 @@ def run(con, out_dir: Path | None = None, test_years: list[int] | None = None) -
 def _plot_mae(overall: pd.DataFrame, path: Path) -> None:
     labels = {"persistence": "Persistence\n(tomorrow = today)",
               "seasonal_naive": "Same weekday\nlast week",
-              "ridge": "Ridge\nregression", "lightgbm": "LightGBM"}
-    order = ["seasonal_naive", "persistence", "ridge", "lightgbm"]
-    fig, ax = viz.plt.subplots(figsize=(7, 3.8))
+              "ridge": "Ridge\nregression", "lightgbm": "LightGBM",
+              "lightgbm_weather": "LightGBM\n+ weather"}
+    order = [m for m in ["seasonal_naive", "persistence", "ridge", "lightgbm", "lightgbm_weather"]
+             if m in overall.index]
+    fig, ax = viz.plt.subplots(figsize=(7.6, 3.8))
     vals = overall.loc[order, "mae"]
-    colors = [viz.CONTEXT, viz.CONTEXT, viz.CONTEXT, viz.SERIES[0]]
+    colors = [viz.CONTEXT] * (len(order) - 1) + [viz.SERIES[0]]
     bars = ax.bar([labels[m] for m in order], vals, color=colors, width=0.6)
     ax.bar_label(bars, labels=[f"{v:.1f}" for v in vals], padding=3, fontsize=9,
                  color=viz.TEXT)

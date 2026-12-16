@@ -262,3 +262,33 @@ def test_weather_retries_a_dropped_connection(monkeypatch):
     monkeypatch.setattr(weather.time, "sleep", lambda s: None)
     assert weather.fetch_year(2025, today=__import__("datetime").date(2026, 6, 1)) == "ok"
     assert len(calls) == 3
+
+
+def test_missing_mixing_height_is_estimated_and_flagged():
+    """ERA5 via Open-Meteo has no mixing height for Jan-Jun 2024; the gap is filled from the
+    other weather, flagged, and close to the truth when the truth is known."""
+    from aire.weather import MIXING, fill_mixing_height
+
+    rng = np.random.default_rng(1)
+    days = pd.date_range("2018-01-01", "2023-12-31", freq="D")
+    n = len(days)
+    wind = rng.gamma(2, 1.2, n)
+    sun = 15 + 10 * np.sin(2 * np.pi * (days.dayofyear.to_numpy() - 80) / 365.25) + rng.normal(0, 2, n)
+    w = pd.DataFrame({
+        "wind_speed_mean_ms": wind, "wind_speed_max_ms": wind * 1.8, "wind_u_ms": rng.normal(0, 1, n),
+        "wind_v_ms": rng.normal(0, 1, n), "temperature_mean_c": rng.normal(15, 6, n),
+        "temperature_range_c": rng.uniform(4, 16, n), "humidity_mean_pct": rng.uniform(30, 90, n),
+        "precipitation_mm": rng.exponential(1, n), "pressure_mean_hpa": rng.normal(940, 5, n),
+        "radiation_mj_m2": sun, "cloud_cover_mean_pct": rng.uniform(0, 100, n),
+    }, index=days)
+    truth = 150 * wind + 25 * sun + rng.normal(0, 40, n)
+    w["boundary_layer_mean_m"], w["boundary_layer_min_m"], w["boundary_layer_max_m"] = \
+        truth, truth * 0.15, truth * 2.5
+    gap = (days >= "2022-01-01") & (days < "2022-07-01")
+    holed = w.copy()
+    holed.loc[gap, MIXING] = np.nan
+    filled = fill_mixing_height(holed)
+    assert filled.mixing_estimated.sum() == gap.sum() and not filled[MIXING].isna().any().any()
+    err = (filled.loc[gap, "boundary_layer_mean_m"] - truth[gap]).abs().mean()
+    assert err < 0.25 * truth[gap].std()
+    assert (filled.loc[~gap, MIXING] == w.loc[~gap, MIXING]).all().all()  # known days untouched

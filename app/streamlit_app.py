@@ -17,11 +17,13 @@ Design notes
 
 from __future__ import annotations
 
+import datetime as dt
 import html
 import json
 import os
 import sys
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 # Make `aire` importable without installing the package (e.g. on Streamlit Community Cloud).
 APP_DIR = Path(__file__).resolve().parent
@@ -188,18 +190,21 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
 .st-key-section [data-testid="stButtonGroup"] > div::-webkit-scrollbar {{ display: none; }}
 .st-key-section button {{ white-space: nowrap; flex: 0 0 auto; }}
 .st-key-section [data-testid="stButtonGroup"] > div,
-.st-key-pollutant [data-testid="stButtonGroup"] > div {{
+.st-key-pollutant [data-testid="stButtonGroup"] > div, .st-key-fday [data-testid="stButtonGroup"] > div {{
   display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; background: {RAISED};
   border: 1px solid {HAIRLINE}; border-radius: 999px; }}
-.st-key-section button, .st-key-pollutant button {{
+.st-key-section button, .st-key-pollutant button, .st-key-fday button {{
   border: none !important; border-radius: 999px !important; background: transparent !important;
   color: {MUTED} !important; padding: 8px 18px !important; font-weight: 500 !important;
   box-shadow: none !important; transition: background 160ms, color 160ms; }}
-.st-key-pollutant button {{ padding: 6px 14px !important; }}
-.st-key-section button:hover, .st-key-pollutant button:hover {{ color: {TEXT} !important; }}
-.st-key-section button[aria-checked="true"], .st-key-pollutant button[aria-checked="true"] {{
+.st-key-pollutant button, .st-key-fday button {{ padding: 6px 14px !important; }}
+.st-key-section button:hover, .st-key-pollutant button:hover, .st-key-fday button:hover {{
+  color: {TEXT} !important; }}
+.st-key-section button[aria-checked="true"], .st-key-pollutant button[aria-checked="true"],
+.st-key-fday button[aria-checked="true"] {{
   background: {TEXT} !important; color: {NIGHT} !important; }}
-.st-key-section button:focus-visible, .st-key-pollutant button:focus-visible {{
+.st-key-section button:focus-visible, .st-key-pollutant button:focus-visible,
+.st-key-fday button:focus-visible {{
   outline: 2px solid {SKY} !important; outline-offset: 2px; }}
 .st-key-example button {{ border-radius: 999px !important; border-color: {HAIRLINE} !important;
   background: {RAISED} !important; color: {TEXT} !important; }}
@@ -288,6 +293,41 @@ div[data-testid="stMetricValue"] {{ font-variant-numeric: tabular-nums; font-wei
 h3.subhead {{ color: {TEXT}; font-family: {FONT} !important; font-size: 1.2rem; font-weight: 600;
   margin: 3.2rem 0 0.2rem; padding: 0; letter-spacing: -0.01em; }}
 .miss {{ color: {MUTED}; font-size: 0.9rem; }}
+
+/* Forecast day cards: the number, its range on the limits track, the weather behind it */
+.fday {{ background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 16px; padding: 24px 26px;
+  height: 100%; }}
+.fday .fhead {{ display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }}
+.fday .fwhen {{ color: {TEXT}; font-size: 1.45rem; font-weight: 650; letter-spacing: -0.015em; }}
+.fday .fdate {{ color: {MUTED}; font-size: 0.92rem; }}
+.fday .nval {{ display: flex; align-items: baseline; gap: 10px; margin: 0.9rem 0 0.1rem; }}
+.fday .num {{ color: {TEXT}; font-size: 3.6rem; font-weight: 650; letter-spacing: -0.035em;
+  line-height: 0.95; font-variant-numeric: tabular-nums; }}
+.fday .unit {{ color: {MUTED}; font-size: 0.95rem; }}
+.fday p {{ color: {MUTED}; line-height: 1.5; margin: 0.35rem 0 0; }}
+.fday p strong {{ color: {TEXT}; font-weight: 600; font-variant-numeric: tabular-nums; }}
+.fwx {{ list-style: none; padding: 0; margin: 1.2rem 0 0; border-top: 1px solid {HAIRLINE}; }}
+.fwx li {{ display: grid; grid-template-columns: 22px 1fr; gap: 2px 12px; align-items: start;
+  padding: 10px 0; border-bottom: 1px solid {HAIRLINE}; margin: 0; }}
+.fwx svg {{ width: 18px; height: 18px; margin-top: 2px; color: {MUTED}; }}
+.fwx b {{ color: {TEXT}; font-weight: 500; font-variant-numeric: tabular-nums; }}
+.fwx span {{ color: {MUTED}; font-size: 0.92rem; line-height: 1.45; }}
+.fwx em {{ display: block; font-style: normal; color: {MUTED}; font-size: 0.84rem; }}
+.fwhy {{ margin-top: 1.2rem; }}
+.fwhy .cap {{ color: {MUTED}; font-size: 0.84rem; margin-bottom: 8px; }}
+.fwhy .d {{ display: grid; grid-template-columns: 9.5rem 1fr 1fr 3rem; align-items: center;
+  gap: 0 0; margin: 5px 0; font-size: 0.86rem; }}
+.fwhy .g {{ color: {TEXT}; padding-right: 10px; }}
+.fwhy .neg, .fwhy .pos {{ height: 8px; display: flex; }}
+.fwhy .neg {{ justify-content: flex-end; border-right: 1px solid {MUTED}; }}
+.fwhy .neg i, .fwhy .pos i {{ display: block; height: 8px; }}
+.fwhy .neg i {{ background: {HAZE[0]}; border-radius: 4px 0 0 4px; }}
+.fwhy .pos i {{ background: {HAZE[3]}; border-radius: 0 4px 4px 0; }}
+.fwhy .v {{ color: {TEXT}; text-align: right; font-variant-numeric: tabular-nums; }}
+@media (max-width: 640px) {{
+  .fday .num {{ font-size: 3rem; }}
+  .fwhy .d {{ grid-template-columns: 7.5rem 1fr 1fr 2.6rem; }}
+}}
 </style>
 """,
     unsafe_allow_html=True,
@@ -388,6 +428,125 @@ def cached_answer(question: str, stamp: tuple):
     from aire.llm.client import OpenAICompatibleChat
 
     return ask(question, con=open_published(), model=OpenAICompatibleChat.from_env())
+
+
+# --- Forecast helpers ----------------------------------------------------------------
+_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
+         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{}</svg>')
+ICONS = {
+    "temp": _ICON.format('<path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0Z"/>'),
+    "wind": _ICON.format('<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>'),
+    "mix": _ICON.format('<path d="M4 20h16M4 5h16M12 16V9m0 0-3 3m3-3 3 3"/>'),
+    "rain": _ICON.format('<path d="M12 3s6 6.5 6 10.5a6 6 0 0 1-12 0C6 9.5 12 3 12 3Z"/>'),
+}
+WHO_DAILY_NO2 = 25.0  # WHO 2021 24-hour guideline
+EU_DAILY_NO2 = 50.0   # EU 2030 daily limit
+TRACK_MAX = 80.0
+
+
+def madrid_today() -> dt.date:
+    return dt.datetime.now(ZoneInfo("Europe/Madrid")).date()
+
+
+def day_name(date: pd.Timestamp, today: dt.date) -> str:
+    return {0: "Today", 1: "Tomorrow", -1: "Yesterday"}.get((date.date() - today).days,
+                                                          f"{date:%A}")
+
+
+def _deg(v: float) -> str:
+    v = round(v)
+    return f"−{abs(v)}°" if v < 0 else f"{v}°"
+
+
+def _share(rank: float) -> str:
+    pct = round(rank * 100)
+    return "almost all" if pct >= 99 else f"{pct}%"
+
+
+def forecast_card(day: dict, today: dt.date) -> str:
+    date = pd.Timestamp(day["date"])
+    c, w = day["city"], day["weather"]
+    month = f"{date:%B}"
+
+    def pos(v: float) -> float:
+        return min(max(v / TRACK_MAX * 100, 0), 100)
+
+    track = '<div class="ntrack"><div class="rail"></div>'
+    if c["low"] is not None:
+        track += (f'<div class="range" style="left:{pos(c["low"]):.1f}%;'
+                  f'width:{pos(c["high"]) - pos(c["low"]):.1f}%"></div>')
+    track += (f'<div class="mark" style="left:{pos(c["value"]):.1f}%;'
+              f'background:{haze(c["value"], 10, 60)}"></div>'
+              f'<span class="tk" style="left:{pos(WHO_DAILY_NO2):.1f}%">WHO {WHO_DAILY_NO2:.0f}</span>'
+              f'<span class="tk" style="left:{pos(EU_DAILY_NO2):.1f}%">EU limit {EU_DAILY_NO2:.0f}'
+              "</span></div>")
+    n, above = len(day["stations"]), len(day["above_limit"])
+    verdict = (f"<strong>{above} of {n} stations</strong> likely above the EU daily limit."
+               if above else "Every station likely below the EU daily limit.")
+    rng = (f"City average; likely {c['low']:.0f} to {c['high']:.0f}"
+           if c["low"] is not None else "City average")
+
+    wind_r, mix_r = w["wind_rank"], w["mixing_rank"]
+    wind_note = (f"calmer than {_share(1 - wind_r)} of {month} days" if wind_r < 0.5
+                 else f"windier than {_share(wind_r)} of {month} days")
+    mix_note = (f"lower than {_share(1 - mix_r)} of {month} days: fumes stay near the ground"
+                if mix_r < 0.5 else
+                f"higher than {_share(mix_r)} of {month} days: fumes rise and spread")
+    rain = ("<b>Dry</b>" if w["precipitation_mm"] < 0.1 else
+            f'<b>{w["precipitation_mm"]:g} mm</b> of rain<em>over {w["rain_hours"]} '
+            f'hour{"s" if w["rain_hours"] != 1 else ""}</em>')
+    weather_list = (
+        '<ul class="fwx">'
+        f'<li>{ICONS["temp"]}<span><b>{_deg(w["temperature_min_c"])} to '
+        f'{_deg(w["temperature_max_c"])}C</b></span></li>'
+        f'<li>{ICONS["wind"]}<span><b>{w["wind_mean_kmh"]} km/h</b> wind from the '
+        f'{w["wind_from"]}<em>{wind_note}</em></span></li>'
+        f'<li>{ICONS["mix"]}<span>Air mixes up to <b>{w["mixing_mean_m"]:,} m</b>'
+        f"<em>{mix_note}</em></span></li>"
+        f'<li>{ICONS["rain"]}<span>{rain}</span></li></ul>'
+    )
+
+    shown = [d for d in day["drivers"] if d["group"] != "Station"][:4]
+    scale = max([abs(d["ugm3"]) for d in shown] + [5.0])
+    bars = "".join(
+        f'<div class="d"><span class="g">{html.escape(d["group"])}</span>'
+        f'<span class="neg"><i style="width:{max(-d["ugm3"], 0) / scale * 100:.0f}%"></i></span>'
+        f'<span class="pos"><i style="width:{max(d["ugm3"], 0) / scale * 100:.0f}%"></i></span>'
+        f'<span class="v">{signed(d["ugm3"], 0)}</span></div>' for d in shown)
+    why = (f'<div class="fwhy"><div class="cap">What moves it, against an average day of '
+           f'{day["baseline"]:.0f} µg/m³</div>{bars}</div>')
+
+    return (f'<div class="fday"><div class="fhead"><span class="fwhen">{day_name(date, today)}'
+            f'</span><span class="fdate">{date:%A} {date.day} {date:%B}</span></div>'
+            f'<div class="nval"><span class="num">{c["value"]:.0f}</span>'
+            f'<span class="unit">µg/m³ NO₂</span></div><p>{rng}</p>{track}'
+            f"<p>{verdict}</p>{weather_list}{why}</div>")
+
+
+def station_forecast_chart(day: dict) -> go.Figure:
+    rows = list(reversed(day["stations"]))
+    names = [r["name"] + (" (roadside)" if r["type"] == "urban traffic" else "") for r in rows]
+    vals = [r["value"] for r in rows]
+    has_range = rows and rows[0]["low"] is not None
+    fig = go.Figure(go.Bar(
+        x=vals, y=names, orientation="h",
+        marker=dict(color=[haze(v, 10, 80) for v in vals], line=dict(width=0)),
+        error_x=dict(type="data", symmetric=False, color=MUTED, thickness=1.2, width=3,
+                     array=[r["high"] - r["value"] for r in rows],
+                     arrayminus=[r["value"] - r["low"] for r in rows]) if has_range else None,
+        customdata=[[r["low"] or r["value"], r["high"] or r["value"]] for r in rows],
+        hovertemplate=("%{y}: %{x:.0f} µg/m³, likely %{customdata[0]:.0f} to "
+                       "%{customdata[1]:.0f}<extra></extra>") if has_range
+        else "%{y}: %{x:.0f} µg/m³<extra></extra>",
+    ))
+    fig.add_vline(x=EU_DAILY_NO2, line=dict(color=TEXT, width=1, dash="dot"))
+    fig.add_annotation(x=EU_DAILY_NO2, y=1, yref="paper", yanchor="bottom", showarrow=False,
+                       text="EU daily limit", font=dict(color=MUTED, size=12), xanchor="left",
+                       xshift=4)
+    fig.update_layout(bargap=0.18, barcornerradius=4, showlegend=False,
+                      xaxis=dict(title="NO₂, µg/m³", rangemode="tozero"),
+                      yaxis=dict(automargin=True))
+    return style(fig, 26 * len(rows) + 90, hover="closest")
 
 
 def scorecard(ev: dict) -> None:
@@ -1175,39 +1334,108 @@ unusual or just noise.</li>
 
 # --- Forecast -------------------------------------------------------------------------
 elif section == "Forecast":
-    heading("Tomorrow's NO₂",
-            "A next-day forecast for every station, tested on years it never saw. To be "
-            "worth anything it has to beat two free guesses: tomorrow equals today, and "
-            "tomorrow equals the same weekday last week.")
+    live = report("live_forecast")
     fc = report("forecast")
-    if not fc:
+    today = madrid_today()
+    heading("Today and tomorrow",
+            "NO₂ forecast for every station, from yesterday's measurements and ECMWF's weather "
+            "forecast. It updates every night just after midnight.")
+    if live:
+        based = pd.Timestamp(live["based_on"])
+        obs = live["observed"]
+        stale = (today - based.date()).days > 2
         st.markdown(
-            """<div class="panel"><h3>Results arrive with the 2015–2024 data</h3>
-<p>The model and its tests are built; scoring it needs several years of history. Each test
-year will be predicted by a model trained only on earlier years, the way it would have been
-used in practice. No weather data is used, so the result is a floor on what a forecast can
-do, not a ceiling.</p></div>""",
-            unsafe_allow_html=True,
-        )
+            f'<p class="note">{day_name(based, today)}, {based:%A} {based.day} {based:%B}, the '
+            f'city averaged <strong>{obs["city"]:.0f} µg/m³</strong> across {obs["stations"]} '
+            "stations."
+            + (f" This forecast was made on {pd.Timestamp(live['issued_at']):%d %B}; the "
+               "nightly update hasn't run since." if stale else "") + "</p>",
+            unsafe_allow_html=True)
+        cols = st.columns(len(live["days"]), gap="medium")
+        for col, day in zip(cols, live["days"], strict=True):
+            col.markdown(forecast_card(day, today), unsafe_allow_html=True)
+
+        names = [day_name(pd.Timestamp(d["date"]), today) for d in live["days"]]
+        st.markdown('<h3 class="subhead">Station by station</h3>', unsafe_allow_html=True)
+        pick = st.segmented_control("Day", names, default=names[0], key="fday",
+                                    label_visibility="collapsed") or names[0]
+        day = live["days"][names.index(pick)]
+        st.plotly_chart(station_forecast_chart(day), width="stretch", config=PLOT_CONFIG)
+        st.markdown('<p class="note">Bars show the forecast; whiskers the range that held 8 '
+                    "times in 10 in the backtest. Roadside stations sit next to traffic and "
+                    "read higher than the streets around them. Live measurements: the city's "
+                    "real-time feed (provisional). Weather forecast: ECMWF, via Open-Meteo "
+                    "(CC BY 4.0).</p>", unsafe_allow_html=True)
+
+        tr = live.get("track_record", {}).get("1", {})
+        st.markdown('<h3 class="subhead">Track record</h3>', unsafe_allow_html=True)
+        if tr.get("days", 0) >= 3:
+            tr2 = live["track_record"]["2"]
+            st.markdown(
+                f'<div class="stats">'
+                f'<div><span class="lbl">Off by, on average (today)</span>'
+                f'<span class="big">{tr["mae"]:.1f} µg/m³</span>'
+                f'<span class="sub">"same as yesterday" was off by {tr["persistence_mae"]:.1f}'
+                f"</span></div>"
+                f'<div><span class="lbl">Off by, on average (tomorrow)</span>'
+                f'<span class="big">{tr2.get("mae", float("nan")):.1f} µg/m³</span>'
+                f'<span class="sub">"same as yesterday" was off by '
+                f'{tr2.get("persistence_mae", float("nan")):.1f}</span></div>'
+                f'<div><span class="lbl">Days scored</span><span class="big">{tr["days"]}</span>'
+                f'<span class="sub">since {pd.Timestamp(tr["since"]):%d %B %Y}</span></div>'
+                "</div>", unsafe_allow_html=True)
+        else:
+            st.markdown('<p class="note">Every forecast is kept and scored against what the '
+                        "stations then measure. The live record starts with this forecast; "
+                        "the first results appear after a few days. Until then, the test on "
+                        "past years below is the guide.</p>", unsafe_allow_html=True)
     else:
+        st.markdown('<div class="panel"><h3>Not issued yet</h3><p>The nightly job '
+                    "(<code>aire tomorrow</code>) writes the forecast here.</p></div>",
+                    unsafe_allow_html=True)
+
+    st.markdown('<h3 class="subhead">How good is it?</h3>', unsafe_allow_html=True)
+    if fc:
         m = pd.DataFrame(fc["metrics"])
-        overall = m[m.test_year == "all"].set_index("model")
-        c1, c2 = st.columns(2)
-        c1.metric("Average error", f"{overall.loc['lightgbm', 'mae']:.1f} µg/m³")
-        c2.metric("Better than 'tomorrow equals today' by",
-                  f"{overall.loc['lightgbm', 'skill_vs_persistence_pct']:.0f}%")
-        per_year = m[m.test_year != "all"]
+        if "horizon" not in m:
+            m["horizon"] = 1
+        overall = m[(m.test_year == "all")].set_index(["horizon", "model"])
+        weather_model = (1, "lightgbm_weather") in overall.index
+        if weather_model:
+            o1, o2 = overall.loc[(1, "lightgbm_weather")], overall.loc[(2, "lightgbm_weather")]
+            plain = overall.loc[(1, "lightgbm")]
+            st.markdown(
+                f'<p class="note">Tested on {fc["test_years"][0]} to {fc["test_years"][-1]}, '
+                "each year predicted by a model trained only on the years before it. The test "
+                "feeds the model the weather that happened; live it gets a forecast, which is "
+                "less exact, so expect the track record to come out a little worse.</p>"
+                f'<div class="stats">'
+                f'<div><span class="lbl">Off by, on average</span>'
+                f'<span class="big">{o1["mae"]:.1f} µg/m³</span>'
+                f'<span class="sub">today; {o2["mae"]:.1f} for tomorrow</span></div>'
+                f'<div><span class="lbl">Better than "same as yesterday"</span>'
+                f'<span class="big">{o1["skill_vs_persistence_pct"]:.0f}%</span>'
+                f'<span class="sub">without the weather: '
+                f'{plain["skill_vs_persistence_pct"]:.0f}%</span></div>'
+                f'<div><span class="lbl">Days above the EU limit caught</span>'
+                f'<span class="big">{o1["exceedance_recall"]:.0%}</span>'
+                f'<span class="sub">{o1["exceedance_precision"]:.0%} of its warnings were right'
+                "</span></div></div>", unsafe_allow_html=True)
+        per_year = m[(m.test_year != "all") & (m.horizon == 1)]
         fig = go.Figure()
-        colors = {"lightgbm": SKY, "ridge": HAZE[3], "persistence": MUTED,
+        colors = {"lightgbm_weather": SKY, "lightgbm": HAZE[2], "persistence": MUTED,
                   "seasonal_naive": "#3A5166"}
-        names = {"lightgbm": "LightGBM", "ridge": "Ridge regression",
-                 "persistence": "Tomorrow equals today",
-                 "seasonal_naive": "Same weekday last week"}
+        names = {"lightgbm_weather": "With the weather", "lightgbm": "Without the weather",
+                 "persistence": "Same as yesterday", "seasonal_naive": "Same weekday last week"}
         for model, color in colors.items():
             d = per_year[per_year.model == model]
+            if d.empty:
+                continue
             fig.add_scatter(x=d.test_year.astype(str), y=d.mae, mode="lines+markers",
-                            name=names[model], line=dict(color=color, width=2.2))
-        fig.update_layout(title="Average error by test year (µg/m³, lower is better)")
+                            name=names[model], line=dict(color=color, width=2.2),
+                            marker=dict(size=8))
+        fig.update_layout(title="Average error by year, µg/m³",
+                          xaxis=dict(type="category"), yaxis=dict(rangemode="tozero"))
         st.plotly_chart(style(fig, 400), width="stretch", config=PLOT_CONFIG)
 
 # --- Ask the data ---------------------------------------------------------------------
