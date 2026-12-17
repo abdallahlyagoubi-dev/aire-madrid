@@ -21,11 +21,15 @@ from __future__ import annotations
 from pathlib import Path
 
 import streamlit as st
+from i18n import T, lang
 
 from aire.skyline import H as SKY_H
 from aire.skyline import buildings
 from aire.theme import HAIRLINE, MUTED, RAISED, TEXT
 
+# an hour's rain as AEMET names it: under 2 mm, to 15, to 30, above (Spanish needs the feminine)
+RAIN_WORDS = {"en": ["Light", "Moderate", "Heavy", "Very heavy"],
+              "es": ["débil", "moderada", "fuerte", "muy fuerte"]}
 TOWER_UNITS = 71.0   # Torre de Cristal in the skyline drawing...
 TOWER_METRES = 249.0  # ...and in reality
 
@@ -66,9 +70,25 @@ _SKY = st.components.v2.component("aire_sky", css=CSS, js=JS)
 def sky_view(days: list[dict], now_index: int | None, summary: str, key: str = "sky") -> None:
     """days: [{label, sub, short, color, strength, hourly: [24 records]}]."""
     payload = {
-        "sig": "|".join(f"{d['label']}{d['sub']}{d['color']}" for d in days) + f"|{now_index}",
-        "days": days, "now": now_index, "summary": summary,
+        "sig": "|".join(f"{d['label']}{d['sub']}{d['color']}" for d in days)
+        + f"|{now_index}|{lang()}",
+        "days": days, "now": now_index, "summary": summary, "lang": lang(), "text": text(),
         "buildings": buildings(), "sky_h": SKY_H,
         "tower_units": TOWER_UNITS, "tower_m": TOWER_METRES,
     }
     _SKY(data=payload, key=key)
+
+
+def text() -> dict:
+    """The words on the picture, in the page's language."""
+    return {
+        "compass": T("N NE E SE S SW W NW").split(),
+        "rainWords": RAIN_WORDS[lang()],
+        "skyWords": [T("clear"), T("some cloud"), T("cloudy"), T("overcast")],
+        "now": T("Now"), "cloud": T("cloud"), "rain": T("rain"), "noRain": T("No rain"),
+        "dry": T("No rain in these two days"),
+        "wind": T("Wind {w} km/h from the {dir}"),
+        "mixes": T("Air mixes up to <b>{m} m</b>"),
+        "rainy": T("{word} rain, <b>{mm} mm</b>"),
+        "cover": T(", cloud {c}%"),
+    }

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import streamlit as st
+from i18n import T, lang
 from touchmap import _relay
 
 from aire.theme import HAIRLINE, MUTED, NIGHT, RAISED, SKY, TEXT
@@ -62,5 +63,7 @@ def year_rail(years: list[str], means: list[float], colors: list[str], selected:
               key: str = "year_rail", on_pick: Callable[[str], None] | None = None) -> None:
     """years oldest first; means and colors are each year's average and its haze colour."""
     payload = {"years": [int(y) for y in years], "means": [f"{m:.0f}" for m in means],
-               "colors": colors, "selected": int(selected), "sig": "|".join(years) + "|".join(colors)}
+               "colors": colors, "selected": int(selected),
+               "text": {"year": T("Year"), "average": T("µg/m³ on average")},
+               "sig": "|".join(years) + "|".join(colors) + lang()}
     _RAIL(data=payload, key=key, on_picked_change=_relay(key, on_pick))

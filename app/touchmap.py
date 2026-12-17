@@ -22,9 +22,10 @@ from collections.abc import Callable
 
 import numpy as np
 import streamlit as st
+from i18n import T, lang, num, value
 
 from aire.theme import HAIRLINE, MUTED, NIGHT, RAISED, SKY, TEXT, haze
-from aire.webmap import PAD, PLACES, _project, fmt
+from aire.webmap import PAD, PLACES, _project
 
 CSS = f"""
 :host {{ display: block; }}
@@ -92,7 +93,7 @@ export default function (component) {
     wrap.className = 'wrap';
     parentElement.appendChild(wrap);
     const svg = el('svg', { viewBox: `0 0 ${data.w} ${data.h}`, role: 'img',
-                            'aria-label': 'Map of Madrid neighbourhoods' }, wrap);
+                            'aria-label': data.text.map }, wrap);
     s.svg = svg; s.wrap = wrap;
     s.gAreas = el('g', {}, svg);
     s.paths = {};
@@ -115,12 +116,12 @@ export default function (component) {
     s.pin = el('circle', { class: 'pin', r: 0, cx: -99, cy: -99 }, svg);
     s.tip = document.createElement('div'); s.tip.className = 'tip'; wrap.appendChild(s.tip);
     s.reset = document.createElement('button');
-    s.reset.className = 'reset'; s.reset.type = 'button'; s.reset.textContent = 'Whole city';
+    s.reset.className = 'reset'; s.reset.type = 'button'; s.reset.textContent = data.text.whole;
     wrap.appendChild(s.reset);
     s.selbar = document.createElement('div'); s.selbar.className = 'selbar'; wrap.appendChild(s.selbar);
     s.hint = document.createElement('div'); s.hint.className = 'hint';
     const mouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    s.hint.textContent = (mouse ? 'Click' : 'Tap') + ' a neighbourhood'; wrap.appendChild(s.hint);
+    s.hint.textContent = mouse ? data.text.click : data.text.tap; wrap.appendChild(s.hint);
 
     const toClient = (x, y) => {
       const r = svg.getBoundingClientRect(), [vx, vy, vw, vh] = s.view;
@@ -269,27 +270,35 @@ def touch_map(geo: list[dict], estimates: list[dict], stations: list[dict], *, y
         return round(float(x - g["x0"]), 1), round(float(y - g["y0"]), 1)
 
     areas = [{"n": html.escape(name), "d": d, "f": haze(est[name]["estimate"], lo, hi),
-              "v": fmt(est[name]["estimate"]),
-              "r": f"likely {fmt(est[name]['low'])} to {fmt(est[name]['high'])}"}
+              "v": value(est[name]["estimate"]),
+              "r": T("likely {lo} to {hi}", lo=value(est[name]["low"]),
+                     hi=value(est[name]["high"]))}
              for name, d in g["paths"].items() if name in est]
     labels = []
     for name, (label, _dx, dy) in PLACES.items():
         if name in est:
             x, y = xy(est[name]["lon"], est[name]["lat"])
-            labels.append({"t": label, "x": x, "y": y + (6 if dy > 0 else -5)})
+            labels.append({"t": _place(label), "x": x, "y": y + (6 if dy > 0 else -5)})
     stn = [{"n": html.escape(s["station_name"]),
-            "v": f"{s['value']:.1f}", "road": s["station_type"] == "urban traffic",
-            "k": (note or f"Measured in {year}") + (", by a busy road"
-                                                   if s["station_type"] == "urban traffic" else ""),
+            "v": num(s["value"], 1), "road": s["station_type"] == "urban traffic",
+            "k": (note or T("Measured in {year}", year=year))
+            + (T(", by a busy road") if s["station_type"] == "urban traffic" else ""),
             **dict(zip(("x", "y"), xy(s["longitude"], s["latitude"]), strict=True))}
            for s in stations]
     payload = {
-        "sig": "barrios-v1", "w": round(g["w"], 1), "h": round(g["h"], 1),
+        "sig": f"barrios-v1-{lang()}", "w": round(g["w"], 1), "h": round(g["h"], 1),
+        "text": {"map": T("Map of Madrid neighbourhoods"), "whole": T("Whole city"),
+                 "click": T("Click a neighbourhood"), "tap": T("Tap a neighbourhood")},
         "areas": areas, "labels": labels, "stations": stn, "selected": selected,
         "pin": dict(zip(("x", "y"), xy(*pin), strict=True)) if pin else None,
     }
     result = _MAP(data=payload, key=key, on_picked_change=_relay(key, on_pick))
     return getattr(result, "picked", None)
+
+
+def _place(label: str) -> str:
+    """The map's place labels are names, the same in both languages, except the airport."""
+    return T("Barajas airport") if label == "Barajas airport" else label
 
 
 def _relay(key: str, on_pick: Callable[[str], None] | None) -> Callable[[], None]:

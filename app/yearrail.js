@@ -16,7 +16,7 @@ export default function (component) {
   root.className = 'rail';
   root.tabIndex = 0;
   root.setAttribute('role', 'slider');
-  root.setAttribute('aria-label', 'Year');
+  root.setAttribute('aria-label', data.text.year);
   root.setAttribute('aria-valuemin', years[0]);
   root.setAttribute('aria-valuemax', years[n - 1]);
   parentElement.appendChild(root);
@@ -59,11 +59,11 @@ export default function (component) {
     pill.classList.toggle('r', pct > 80);  // near an end, the label opens inwards
     pill.classList.toggle('l', pct < 20);
     pill.innerHTML = `<b>${years[i]}</b><span>${data.means[i]} µg/m³</span>`;
-    head.innerHTML = '<span>Year</span>';
+    head.innerHTML = `<span>${data.text.year}</span>`;
     stops.forEach((s, k) => s.classList.toggle('past', k <= i));
     labelEls.forEach((l, k) => l.classList.toggle('on', k === i));
     root.setAttribute('aria-valuenow', years[i]);
-    root.setAttribute('aria-valuetext', `${years[i]}, ${data.means[i]} µg/m³ on average`);
+    root.setAttribute('aria-valuetext', `${years[i]}, ${data.means[i]} ${data.text.average}`);
     if (commit && i !== committed) { committed = i; setTriggerValue('picked', String(years[i])); }
   }
 

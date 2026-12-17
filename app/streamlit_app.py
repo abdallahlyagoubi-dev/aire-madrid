@@ -67,6 +67,29 @@ if _seen["fingerprint"] != (_fingerprint := _source_fingerprint()):
         del sys.modules[_name]
     _seen["fingerprint"] = _fingerprint
 
+from i18n import (
+    LANGS,
+    PERCENT,
+    T,
+    compass,
+    date_long,
+    date_short,
+    day_month,
+    day_name,
+    es,
+    init_language,
+    joined,
+    lang,
+    month_name,
+    month_year,
+    num,
+    ordinal,
+    pct,
+    set_language,
+    signed,
+    value,
+)
+from langswitch import language_switch
 from scale import annual_bands, daily_bands, dot_scale
 from skyview import sky_view
 from touchmap import scroll_to_top_on_change, touch_map
@@ -86,16 +109,17 @@ MAX_QUESTIONS_PER_SESSION = 15  # protects the free LLM quota on a public deploy
 TABS = {"Today": "wb_sunny", "Map": "map", "Trends": "trending_down", "Insights": "lightbulb",
         "Ask": "forum"}
 STANDARDS = {"eu_2008": "EU limit", "eu_2030": "2030 limit", "who_2021": "WHO guideline"}
+# the same, inside a sentence ("within the 2030 limit"): Spanish needs the article's gender
+STANDARDS_IN_TEXT = {"eu_2008": "the EU limit", "eu_2030": "the 2030 limit",
+                     "who_2021": "the WHO guideline"}
 POLLUTANT_LABELS = {"NO2": "NO₂", "PM10": "PM10", "PM2.5": "PM2.5"}
 WHO_DAILY_NO2, EU_DAILY_NO2 = 25.0, 50.0  # WHO 2021 24-hour guideline; EU 2030 daily limit
 # The limits table: within is blue, over is amber, with a hard switch at the limit itself
 # (19 and 22 must never look alike when one passes and the other fails). Each side gets
 # deeper the further a station is from the limit.
 WITHIN_FAR, WITHIN_NEAR, OVER_NEAR, OVER_FAR = "#3B82B5", "#25415A", "#5E4426", "#C47D2F"
-MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
-          "September", "October", "November", "December"]
-
-st.set_page_config(page_title="How clean is Madrid's air?", page_icon="🌫️", layout="wide")
+init_language()
+st.set_page_config(page_title=T("How clean is Madrid's air?"), page_icon="🌫️", layout="wide")
 
 st.markdown(
     f"""
@@ -131,11 +155,18 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
   transition: opacity 140ms; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38); }}
 .topbar .skytip b {{ color: {TEXT}; font-weight: 600; }}
 .topbar .sky:hover .skytip {{ opacity: 1; }}
-.topbar .how {{ grid-area: how; font-size: 0.94rem; padding-bottom: 10px; white-space: nowrap;
-  visibility: hidden; }}
+.topbar .how {{ grid-area: how; width: 15.5rem; height: 30px; visibility: hidden; }}
 .st-key-top {{ position: relative; gap: 0 !important; }}
-.st-key-how {{ position: absolute; right: 0; bottom: calc(1.4rem - 3px); width: auto !important;
-  z-index: 5; }}
+/* the language switch and "How it works", over the space the bar keeps for them */
+.st-key-topctl {{ position: absolute; right: 0; bottom: calc(1.4rem + 3px); width: auto !important;
+  z-index: 5; align-items: center; gap: 18px !important; flex-wrap: nowrap !important; }}
+.st-key-topctl > div {{ width: auto !important; }}
+.st-key-lang_switch {{ width: 78px !important; flex: 0 0 78px !important; }}
+/* as wide as the longer of "How it works" and "Cómo funciona", so the switch beside it
+   doesn't jump sideways when the language changes */
+.st-key-how {{ width: 6.7rem !important; flex: 0 0 6.7rem !important; }}
+.st-key-how .stButton, .st-key-how button {{ width: 100%; justify-content: flex-end !important; }}
+.st-key-how button > div {{ justify-content: flex-end !important; }}
 .st-key-how button {{ min-height: 0 !important; padding: 0 !important; border: none !important;
   background: none !important; color: {MUTED} !important; transition: color 120ms; }}
 .st-key-how button:hover {{ color: {TEXT} !important; }}
@@ -324,7 +355,8 @@ table.lim td.na {{ color: {MUTED}; background: #152435; }}
     "ground ground"; row-gap: 0; margin-bottom: 0.4rem; }}
   .topbar .sky {{ height: auto; aspect-ratio: 1000 / 74; }}
   .topbar .brand, .topbar .how {{ padding-bottom: 0; margin-bottom: 12px; align-self: center; }}
-  .st-key-how {{ top: 6px; bottom: auto; }}
+  .topbar .how {{ width: 12.5rem; }}
+  .st-key-topctl {{ top: 2px; bottom: auto; gap: 12px !important; }}
   /* the tabs become a bar at the bottom of the screen, within thumb reach */
   .st-key-nav {{ position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 1000;
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: rgba(14, 26, 38, 0.94);
@@ -444,38 +476,15 @@ def madrid_today() -> dt.date:
     return dt.datetime.now(ZoneInfo("Europe/Madrid")).date()
 
 
-# --- Words and numbers ----------------------------------------------------------------
-def signed(v: float, digits: int = 1) -> str:
-    """+3.2 / −3.2 with a real minus sign."""
-    return f"{v:+.{digits}f}".replace("-", "−")
-
-
-def ordinal(n: int) -> str:
-    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-    return f"{n}{suffix}"
-
-
-def value(v: float) -> str:
-    """One decimal below 10 (9.5 isn't 10 when the WHO guideline is 10), none above."""
-    return f"{v:.1f}" if v < 10 else f"{v:.0f}"
-
-
-def joined(items: list[str]) -> str:
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
-
-
-def day_name(date: pd.Timestamp, today: dt.date) -> str:
-    return {0: "Today", 1: "Tomorrow", -1: "Yesterday"}.get((date.date() - today).days,
-                                                          f"{date:%A}")
-
-
+# --- Words ----------------------------------------------------------------------------
 def daily_level(v: float) -> tuple[str, str]:
     """(short word, what it means) for a day's NO₂, against the WHO and EU daily values."""
     if v <= WHO_DAILY_NO2:
-        return "Clean", f"within the WHO daily guideline ({WHO_DAILY_NO2:.0f} µg/m³)"
+        return T("Clean"), T("within the WHO daily guideline ({who} µg/m³)", who=f"{WHO_DAILY_NO2:.0f}")
     if v <= EU_DAILY_NO2:
-        return "Moderate", f"above the WHO guideline, within the EU daily limit ({EU_DAILY_NO2:.0f})"
-    return "Polluted", f"above the EU daily limit ({EU_DAILY_NO2:.0f} µg/m³)"
+        return T("Moderate"), T("above the WHO guideline, within the EU daily limit ({eu})",
+                                eu=f"{EU_DAILY_NO2:.0f}")
+    return T("Polluted"), T("above the EU daily limit ({eu} µg/m³)", eu=f"{EU_DAILY_NO2:.0f}")
 
 
 # What moves a forecast, in words: (when it pushes NO₂ up, when it pulls it down).
@@ -484,7 +493,7 @@ DRIVER_WORDS = {
     "Wind": ("little wind", "wind"),
     "Mixing height": ("a low lid of air over the city", "air mixing high"),
     "Temperature and sun": ("cold weather", "mild weather"),
-    "Rain, cloud and humidity": ("dry weather", "rain"),
+    "Rain, cloud and humidity": ("dry weather", "the rain"),
     "Air pressure": ("high pressure", "low pressure"),
     "Day of the week": ("a working day", "the weekend or a holiday"),
 }
@@ -492,17 +501,21 @@ DRIVER_WORDS = {
 
 def why_sentence(day: dict) -> str:
     drivers = [d for d in day["drivers"] if d["group"] in DRIVER_WORDS and abs(d["ugm3"]) >= 1.5]
-    up = [DRIVER_WORDS[d["group"]][0] for d in drivers if d["ugm3"] > 0][:3]
-    down = [DRIVER_WORDS[d["group"]][1] for d in drivers if d["ugm3"] < 0][:3]
+    up = [T(DRIVER_WORDS[d["group"]][0]) for d in drivers if d["ugm3"] > 0][:3]
+    down = [T(DRIVER_WORDS[d["group"]][1]) for d in drivers if d["ugm3"] < 0][:3]
     if day["city"]["value"] >= day["baseline"]:
         if not up:
-            return "About an average day."
-        return (f"Higher than an average day because of {joined(up)}"
-                + (f", despite {down[0]}." if down else "."))
+            return T("About an average day.")
+        if down:
+            return T("Higher than an average day because of {up}, despite {down}.",
+                     up=joined(up), down=down[0])
+        return T("Higher than an average day because of {up}.", up=joined(up))
     if not down:
-        return "About an average day."
-    return (f"Lower than an average day thanks to {joined(down)}"
-            + (f", despite {up[0]}." if up else "."))
+        return T("About an average day.")
+    if up:
+        return T("Lower than an average day thanks to {down}, despite {up}.",
+                 down=joined(down), up=up[0])
+    return T("Lower than an average day thanks to {down}.", down=joined(down))
 
 
 def page(title: str, lede: str) -> None:
@@ -529,6 +542,7 @@ def style(fig: go.Figure, height: int = 360, hover: str = "x unified") -> go.Fig
                     title=None, font=dict(color=MUTED, size=12)),
         hovermode=hover,
         hoverlabel=dict(bgcolor=RAISED, bordercolor=HAIRLINE, font=dict(family=FONT, color=TEXT)),
+        separators=",." if es() else ".,",
     )
     fig.update_xaxes(showgrid=False, linecolor=HAIRLINE, tickfont=dict(color=MUTED),
                      zeroline=False, fixedrange=True)
@@ -546,13 +560,13 @@ def todays_air() -> tuple[float | None, str]:
     live = report("live_forecast")
     day = next((d for d in (live or {}).get("days", []) if d["date"] == str(madrid_today())), None)
     if not day:
-        return None, "Madrid's skyline. The haze behind it follows each day's NO₂ forecast."
+        return None, T("Madrid's skyline. The haze behind it follows each day's NO₂ forecast.")
     v = day["city"]["value"]
-    return v, (f"Today's forecast: <b>{v:.0f} µg/m³</b> of NO₂, {daily_level(v)[1]}. "
-               "The haze behind the skyline follows it.")
+    return v, T("Today's forecast: <b>{v} µg/m³</b> of NO₂, {meaning}. The haze behind the "
+                "skyline follows it.", v=f"{v:.0f}", meaning=daily_level(v)[1])
 
 
-HOW = """
+HOW_EN = """
 <div class="how-body">
 <p>Every number here comes from Madrid's own air-quality network: stations around the city
 that measure nitrogen dioxide (NO₂), particles and ozone every hour.</p>
@@ -582,28 +596,65 @@ limit in force today is 40. For a single day: WHO 25, EU 50.</p>
 </div>
 """
 
+HOW_ES = """
+<div class="how-body">
+<p>Cada número de esta web sale de la red de calidad del aire del propio Ayuntamiento: estaciones
+repartidas por la ciudad que miden cada hora el dióxido de nitrógeno (NO₂), las partículas y el
+ozono.</p>
+<h4>Las mediciones</h4>
+<p>Las medias diarias desde 2014 vienen de los datos abiertos del Ayuntamiento; los últimos días,
+de su servicio en tiempo real. Los huecos y las lecturas erróneas se marcan y se dejan fuera, no
+se inventan.</p>
+<h4>La previsión de hoy</h4>
+<p>Cada noche, pasada la medianoche, un modelo entrenado con años de mediciones y de tiempo
+predice la media de hoy y de mañana en cada estación. Parte de los niveles de ayer y añade la
+previsión meteorológica del ECMWF: viento, lluvia, temperatura, sol y hasta qué altura se mezcla
+el aire. Se rehace tres veces más a lo largo del día, cuando salen previsiones del tiempo más
+recientes. La previsión de la noche se guarda y se compara con lo que luego miden las
+estaciones.</p>
+<h4>El mapa de barrios</h4>
+<p>Hay muchas menos estaciones que barrios, así que un modelo rellena los huecos entre ellas. El
+método se eligió ocultando cada estación por turnos y prediciéndola a partir de las demás.</p>
+<h4>Quitar el efecto del tiempo</h4>
+<p>Los años con viento y lluvia salen más limpios hagamos lo que hagamos. Un modelo aprende cómo
+mueve el tiempo el NO₂ y lo descuenta; lo que queda es el cambio que trajeron el tráfico y las
+políticas, como Madrid Central.</p>
+<h4>Pregunta a los datos</h4>
+<p>Un modelo de lenguaje abierto convierte cada pregunta en una consulta a la base de datos, que
+se ejecuta sobre las mismas tablas. La respuesta enseña la consulta, y el modelo se evalúa con 51
+preguntas de respuesta conocida.</p>
+<h4>Los límites</h4>
+<p>Para el NO₂ en un año: la guía de la OMS es de 10 µg/m³, el límite de la UE a partir de 2030
+es de 20 y el vigente hoy, de 40. Para un solo día: OMS 25, UE 50.</p>
+</div>
+"""
 
-@st.dialog("How it works", width="medium")
+
+@st.dialog(T("How it works"), width="medium")
 def how_it_works() -> None:
-    st.markdown(HOW, unsafe_allow_html=True)
+    st.markdown(HOW_ES if es() else HOW_EN, unsafe_allow_html=True)
 
 
 no2_today, sky_note = todays_air()
 top_bar = st.container(key="top")
 top_bar.markdown(
-    f'<header class="topbar"><span class="brand">Madrid air</span>'
+    f'<header class="topbar"><span class="brand">{T("Madrid air")}</span>'
     f'<div class="sky">{skyline_svg(no2_today, re.sub("<[^>]+>", "", sky_note))}'
     f'<span class="skytip">{sky_note}</span></div>'
-    '<span class="how" aria-hidden="true">How it works</span>'
+    f'<span class="how" aria-hidden="true"></span>'
     f'<div class="ground"></div></header>',
     unsafe_allow_html=True,
 )
-if top_bar.button("How it works", key="how", type="tertiary"):
+# The language switch and "How it works", side by side at the right of the bar.
+controls = top_bar.container(key="topctl", horizontal=True, gap="small")
+with controls:
+    language_switch(lang(), LANGS, T("Language"), on_pick=set_language)
+if controls.button(T("How it works"), key="how", type="tertiary"):
     how_it_works()
 st.markdown(TILES_CSS, unsafe_allow_html=True)
 
 tab = st.segmented_control(
-    "Section", list(TABS), format_func=lambda t: f":material/{TABS[t]}: {t}", default="Today",
+    "Section", list(TABS), format_func=lambda t: f":material/{TABS[t]}: {T(t)}", default="Today",
     key="nav", label_visibility="collapsed") or "Today"
 scroll_to_top_on_change(tab)
 
@@ -677,12 +728,12 @@ def search_box(key: str, names: list[str], placeholder: str) -> None:
     if place and place.get("suggestions") is not None:
         if place["suggestions"]:
             with st.container(key="pick"):
-                st.pills("Did you mean", place["suggestions"], key=f"{key}_pick",
+                st.pills(T("Did you mean"), place["suggestions"], key=f"{key}_pick",
                          on_change=use_pick)
         else:
-            st.caption("Nothing in Madrid matches that. Try a street name as it's signposted.")
+            st.caption(T("Nothing in Madrid matches that. Try a street name as it's signposted."))
     elif place and "label" in place and not place.get("barrio"):
-        st.caption("That address is outside the mapped neighbourhoods.")
+        st.caption(T("That address is outside the mapped neighbourhoods."))
 
 
 def pick_barrio(name: str) -> None:
@@ -701,11 +752,23 @@ def follow_picker(names: list[str]) -> str | None:
     chosen = chosen_barrio()
     if st.session_state.get("follow") != (chosen if chosen in names else None):
         st.session_state["follow"] = chosen if chosen in names else None
-    st.selectbox("Follow a neighbourhood", [None, *names], key="follow",
-                 format_func=lambda v: "Follow a neighbourhood" if v is None else v,
+    st.selectbox(T("Follow a neighbourhood"), [None, *names], key="follow",
+                 format_func=lambda v: T("Follow a neighbourhood") if v is None else v,
                  on_change=lambda: pick_barrio(st.session_state.get("follow") or ""),
                  label_visibility="collapsed")
     return st.session_state.get("follow")
+
+
+def street_note(note: str) -> str:
+    """The street matcher's notes, which it writes in English."""
+    if not es() or not note:
+        return note
+    if note.startswith("No number given"):
+        return "Sin número: es un punto a mitad de la calle."
+    m = re.match(r"There's no number (\S+) on that street; the nearest is (\S+)\.", note)
+    if m:
+        return f"No hay número {m[1]} en esa calle; el más cercano es el {m[2]}."
+    return note
 
 
 def chosen_barrio() -> str | None:
@@ -717,12 +780,12 @@ def chosen_barrio() -> str | None:
 def sky_kind(w: dict) -> tuple[str, str]:
     """The day's sky in one word, for the picture on its card."""
     if w["precipitation_mm"] >= 1 or w["rain_hours"] >= 4:
-        return "rain", "Rain" if w["precipitation_mm"] >= 3 else "Showers"
+        return "rain", T("Rain") if w["precipitation_mm"] >= 3 else T("Showers")
     if w["cloud_cover_pct"] >= 70:
-        return "cloud", "Cloudy"
+        return "cloud", T("Cloudy")
     if w["cloud_cover_pct"] >= 30:
-        return "partly", "Sun and cloud"
-    return "sun", "Sunny"
+        return "partly", T("Sun and cloud")
+    return "sun", T("Sunny")
 
 
 def _cloud(x: float, y: float, k: float, fill: str) -> str:
@@ -779,28 +842,29 @@ def day_card(day: dict, today: dt.date, main: bool) -> str:
     word, meaning = daily_level(c["value"])
     detail = []
     if c["low"] is not None:
-        detail.append(f"likely <strong>{c['low']:.0f}</strong> to <strong>{c['high']:.0f}</strong>")
+        detail.append(T("likely <strong>{lo}</strong> to <strong>{hi}</strong>",
+                        lo=f"{c['low']:.0f}", hi=f"{c['high']:.0f}"))
     if day["above_limit"]:
-        detail.append(f"<strong>{len(day['above_limit'])} of {len(day['stations'])}</strong> "
-                      "stations above the EU daily limit")
+        detail.append(T("<strong>{n} of {total}</strong> stations above the EU daily limit",
+                        n=len(day["above_limit"]), total=len(day["stations"])))
     text = "; ".join(detail)
     detail_txt = f"<p>{text[:1].upper() + text[1:]}.</p>" if detail else ""
     w = day["weather"]
     now = dt.datetime.now(ZoneInfo("Europe/Madrid"))
     now_h = now.hour + now.minute / 60 if day["date"] == str(now.date()) else None
     kind, sky_word = sky_kind(w)
-    hazy = "<span>and hazy</span>" if c["value"] >= 40 else ""
+    hazy = f"<span>{T('and hazy')}</span>" if c["value"] >= 40 else ""
     return (
         f'<div class="card{"" if main else " quiet"}">'
-        f'<div class="when"><b>{day_name(date, today)}</b><span>{date:%A} {date.day} {date:%B}</span></div>'
+        f'<div class="when"><b>{day_name(date, today)}</b><span>{date_long(date)}</span></div>'
         f'<div class="top"><div class="big{"" if main else " small"}"><span class="n">{c["value"]:.0f}</span>'
-        f'<span class="u">µg/m³ NO₂<br>city average</span></div>'
+        f'<span class="u">µg/m³ NO₂<br>{T("city average")}</span></div>'
         f'<figure class="scene">{weather_scene(kind, c["value"], day["date"].replace("-", ""))}'
         f"<figcaption>{sky_word}{hazy}</figcaption></figure></div>"
         f'<div class="level"><i style="background:{haze(c["value"], 10, 60)}"></i>'
         f"<span><b>{word}</b>: {meaning}</span></div>{detail_txt}"
         f'<p class="why">{why_sentence(day)}</p>'
-        f'{weather_tiles(day, c["value"], f"{date:%B}", now_h, full=main)}</div>'
+        f'{weather_tiles(day, c["value"], month_name(date.month), now_h, full=main)}</div>'
     )
 
 
@@ -814,21 +878,23 @@ def sky_hours(live: dict, today: dt.date) -> None:
     now_i = (dates.index(str(now.date())) * 24 + now.hour) if str(now.date()) in dates else None
     payload = [{
         "label": day_name(pd.Timestamp(d["date"]), today),
-        "sub": f"{pd.Timestamp(d['date']):%a %-d %b}",
+        "sub": date_short(d["date"]),
         "short": day_name(pd.Timestamp(d["date"]), today),
         "color": haze(d["city"]["value"], 10, 60),
         "strength": haze_strength(d["city"]["value"]),
         "hourly": d["hourly"],
     } for d in days]
     lows = [min(h["m"] for h in d["hourly"]) for d in days]
-    sub("The sky, hour by hour",
-        "Fumes stay in the layer of air that mixes, shaded here in the colour of the day's air. "
-        f"Tonight it sinks to about {lows[0]:,} m, below the Cuatro Torres; by day the sun "
-        "lifts it.")
-    sky_view(payload, now_i, f"Weather and mixing height, hour by hour, {dates[0]} to {dates[-1]}")
-    st.markdown('<p class="note">The cloud band thickens as the sky clouds over. Temperature in '
-                "°C; rain in mm for each hour (under 2 mm is light rain); arrows show where the wind "
-                "blows, in km/h. Tap or hover any hour for its numbers.</p>", unsafe_allow_html=True)
+    sub(T("The sky, hour by hour"),
+        T("Fumes stay in the layer of air that mixes, shaded here in the colour of the day's air. "
+          "Tonight it sinks to about {m} m, below the Cuatro Torres; by day the sun lifts it.",
+          m=num(lows[0])))
+    sky_view(payload, now_i, T("Weather and mixing height, hour by hour, {start} to {end}",
+                               start=dates[0], end=dates[-1]))
+    st.markdown('<p class="note">' + T(
+        "The cloud band thickens as the sky clouds over. Temperature in °C; rain in mm for each "
+        "hour (under 2 mm is light rain); arrows show where the wind blows, in km/h. Tap or hover "
+        "any hour for its numbers.") + "</p>", unsafe_allow_html=True)
 
 
 def station_scale(days: list[dict], names: list[str], start: int, mine: str | None = None) -> None:
@@ -839,17 +905,19 @@ def station_scale(days: list[dict], names: list[str], start: int, mine: str | No
         for s_ in d["stations"]:
             road = s_["type"] == "urban traffic"
             items[str(s_["code"])] = {"name": s_["name"], "kind": "road" if road else "bg",
-                                      "note": "roadside" if road else ""}
+                                      "note": T("roadside") if road else ""}
         frames.append({"label": name,
                        "values": [[str(s_["code"]), s_["value"], s_["low"], s_["high"],
                                    haze(s_["value"], 10, 80)] for s_ in d["stations"]],
                        # rounded as the card above rounds it, so the two always agree
-                       "mark": {"label": "City average", "value": float(f"{d['city']['value']:.0f}")}})
+                       "mark": {"label": T("City average"),
+                                "value": float(f"{d['city']['value']:.0f}")}})
     top = max(s_["value"] for d in days for s_ in d["stations"])
     dot_scale(frames, items, daily_bands(WHO_DAILY_NO2, EU_DAILY_NO2, ZONES),
               max_value=max(70.0, float(np.ceil((top + 6) / 5) * 5)), key="today_scale",
               start=start, flag_max=True, dot=15, stagger=34, selected=mine,
-              legend=[("bg", "Away from traffic"), ("road", "Roadside")])
+              legend=[("bg", T("Away from traffic")), ("road", T("Roadside"))],
+              noun=(T("station"), T("stations")))
 
 
 def barrio_frame(y: dict, label: str, lo: float, hi: float) -> dict:
@@ -857,12 +925,12 @@ def barrio_frame(y: dict, label: str, lo: float, hi: float) -> dict:
     return {"label": label,
             "values": [[b["name"], b["estimate"], b["low"], b["high"], haze(b["estimate"], lo, hi)]
                        for b in y["barrios"]],
-            "mark": {"label": "Average", "value": float(np.mean(est))}}
+            "mark": {"label": T("Average"), "value": float(np.mean(est))}}
 
 
 def station_chart(day: dict, mine: str | None = None) -> go.Figure:
     rows = list(reversed(day["stations"]))
-    names = [r["name"] + (" (roadside)" if r["type"] == "urban traffic" else "") for r in rows]
+    names = [r["name"] + (f" ({T('roadside')})" if r["type"] == "urban traffic" else "") for r in rows]
     vals = [r["value"] for r in rows]
     has_range = bool(rows) and rows[0]["low"] is not None
     fig = go.Figure(go.Bar(
@@ -874,11 +942,14 @@ def station_chart(day: dict, mine: str | None = None) -> go.Figure:
                      arrayminus=[r["value"] - r["low"] for r in rows]) if has_range else None,
         hovertemplate="%{y}: %{x:.0f} µg/m³<extra></extra>"))
     fig.add_vline(x=EU_DAILY_NO2, line=dict(color=TEXT, width=1, dash="dot"))
+    # the label ends at the line, above the bars: to its right it would stretch the axis to
+    # fit on a phone, and more so in Spanish ("Límite diario de la UE")
     fig.add_annotation(x=EU_DAILY_NO2, y=1, yref="paper", yanchor="bottom", showarrow=False,
-                       text="EU daily limit", font=dict(color=MUTED, size=12), xanchor="left",
-                       xshift=4)
+                       text=T("EU daily limit"), font=dict(color=MUTED, size=12), xanchor="right",
+                       xshift=-4)
+    top = max([r["high"] if has_range else r["value"] for r in rows] + [EU_DAILY_NO2])
     fig.update_layout(bargap=0.22, barcornerradius=4, showlegend=False,
-                      xaxis=dict(rangemode="tozero"), yaxis=dict(automargin=True))
+                      xaxis=dict(range=[0, top * 1.1]), yaxis=dict(automargin=True))
     fig = style(fig, 26 * len(rows) + 60, hover="closest")
     fig.update_layout(margin=dict(l=4, r=8, t=22, b=24))
     return fig
@@ -902,14 +973,14 @@ def place_card(place: dict, y: dict) -> str:
         return ""
     near, km = place_station(place, y) or (None, None)
     if "label" in place:
-        head = (f'<p class="place"><b>{html.escape(place["label"])}</b> is in</p>'
+        head = (f'<p class="place">{T("<b>{label}</b> is in", label=html.escape(place["label"]))}</p>'
                 f'<div class="name"><i style="background:{haze(b["estimate"], 10, 30)}"></i>'
                 f'{html.escape(b["name"])}</div>')
     else:
         head = (f'<div class="name"><i style="background:{haze(b["estimate"], 10, 30)}"></i>'
                 f'{html.escape(b["name"])}</div>')
     today_v = forecast_at(near["station_name"]) if near else None
-    road = " (roadside)" if near and near["station_type"] == "urban traffic" else ""
+    road = f" ({T('roadside')})" if near and near["station_type"] == "urban traffic" else ""
 
     def stat(big: str, unit: str, label: str, tint: str | None = None) -> str:
         dot = f'<i style="background:{tint}"></i>' if tint else ""
@@ -917,16 +988,20 @@ def place_card(place: dict, y: dict) -> str:
 
     stats = []
     if today_v is not None:
-        stats.append(stat(f"{today_v:.0f}", "µg/m³", f"Today at {html.escape(near['station_name'])}"
-                          f"{road}, {km:.1f} km away", haze(today_v, 10, 60)))
+        stats.append(stat(f"{today_v:.0f}", "µg/m³",
+                          T("Today at {station}{road}, {km} km away",
+                            station=html.escape(near["station_name"]), road=road, km=num(km, 1)),
+                          haze(today_v, 10, 60)))
     elif near:
-        stats.append(stat(f"{km:.1f}", "km", f"to the nearest station, "
-                          f"{html.escape(near['station_name'])}{road}"))
-    stats.append(stat(value(b["estimate"]), "µg/m³", f"Average in {html.escape(b['name'])}, "
-                      f"{y['year']}", haze(b["estimate"], 10, 30)))
-    stats.append(stat(ordinal(b["rank"]), f"of {len(y['barrios'])}",
-                      "cleanest neighbourhood in the city", "transparent"))  # keeps the numbers aligned
-    note = f'<p class="pnote">{html.escape(place["note"])}</p>' if place.get("note") else ""
+        stats.append(stat(num(km, 1), "km", T("to the nearest station, {station}{road}",
+                                               station=html.escape(near["station_name"]), road=road)))
+    stats.append(stat(value(b["estimate"]), "µg/m³",
+                      T("Average in {name}, {year}", name=html.escape(b["name"]), year=y["year"]),
+                      haze(b["estimate"], 10, 30)))
+    stats.append(stat(ordinal(b["rank"]), T("of {total}", total=len(y["barrios"])),
+                      T("cleanest neighbourhood in the city"), "transparent"))  # keeps numbers aligned
+    note = (f'<p class="pnote">{html.escape(street_note(place["note"]))}</p>'
+            if place.get("note") else "")
     return f'{head}{note}<div class="pstats">{"".join(stats)}</div>'
 
 
@@ -934,25 +1009,30 @@ def open_on_map() -> None:
     st.session_state["nav"] = "Map"
 
 
-HEADLINE = '<span lang="es">El cielo de Madrid, hoy</span>'
+def headline() -> str:
+    return "El cielo de Madrid, hoy" if es() else '<span lang="es">El cielo de Madrid, hoy</span>'
 
 
 def show_today() -> None:
     live = report("live_forecast")
     today = madrid_today()
     if not live:
-        page(HEADLINE, "Tonight's forecast hasn't been made yet.")
+        page(headline(), T("Tonight's forecast hasn't been made yet."))
         return
     days = live["days"]
     current = next((d for d in days if d["date"] == str(today)), days[0])
     word = daily_level(current["city"]["value"])[0].lower()
-    page(HEADLINE,
-         f"{'Today' if current['date'] == str(today) else day_name(pd.Timestamp(current['date']), today)}"
-         f"'s forecast is <strong>{word}</strong>. It's made every night from yesterday's "
-         "measurements and ECMWF's weather forecast.")
+    made = T("It's made every night from yesterday's measurements and ECMWF's weather forecast.")
+    if current["date"] == str(today):
+        lede = T("Today's forecast is <strong>{word}</strong>.", word=word)
+    else:
+        when = day_name(pd.Timestamp(current["date"]), today)
+        lede = T("{when}'s forecast is <strong>{word}</strong>.", word=word,
+                 when=when.lower() if es() else when)
+    page(headline(), f"{lede} {made}")
     if (today - pd.Timestamp(live["based_on"]).date()).days > 2:
-        st.caption(f"This forecast is from {pd.Timestamp(live['issued_at']):%d %B}; the nightly "
-                   "update hasn't run since.")
+        st.caption(T("This forecast is from {date}; the nightly update hasn't run since.",
+                     date=day_month(live["issued_at"][:10])))
     others = [d for d in days if d is not current]
     cols = st.columns([3, 2] if others else [1], gap="medium")
     cols[0].markdown(day_card(current, today, main=True), unsafe_allow_html=True)
@@ -962,51 +1042,55 @@ def show_today() -> None:
 
     y = latest_year()
     if y:
-        sub("Your street", "Type an address or a neighbourhood: the air near it today, and "
-                           "how it usually compares.")
+        sub(T("Your street"), T("Type an address or a neighbourhood: the air near it today, "
+                                "and how it usually compares."))
         names = sorted((b["name"] for b in y["barrios"]), key=str.casefold)
-        search_box("today_search", names, "e.g. Calle de Alcalá 120, or Goya")
+        search_box("today_search", names, T("e.g. Calle de Alcalá 120, or Goya"))
         place = st.session_state.get("place")
         if place and place.get("barrio"):
             with st.container(key="placebox"):
                 st.markdown(place_card(place, y), unsafe_allow_html=True)
-                st.button("See it on the map", on_click=open_on_map, icon=":material/map:",
+                st.button(T("See it on the map"), on_click=open_on_map, icon=":material/map:",
                           key="to_map")
 
-    sub("Every station", "Each dot is a monitoring station, placed by its forecast. Switch the "
-                         "day to watch them move.")
+    sub(T("Every station"), T("Each dot is a monitoring station, placed by its forecast. "
+                              "Switch the day to watch them move."))
     names = [day_name(pd.Timestamp(d["date"]), today) for d in days]
-    pick = st.segmented_control("Day", names, default=names[days.index(current)], key="fday",
-                                label_visibility="collapsed") or names[days.index(current)]
-    shown = names.index(pick)
+    dates = [d["date"] for d in days]
+    pick = st.segmented_control("Day", dates, default=current["date"], key="fday",
+                                format_func=lambda d: day_name(pd.Timestamp(d), today),
+                                label_visibility="collapsed") or current["date"]
+    shown = dates.index(pick) if pick in dates else days.index(current)
     near = place_station(st.session_state.get("place"), y) if y else None
     mine = next((str(s_["code"]) for s_ in days[0]["stations"]
                  if near and s_["name"] == near[0]["station_name"]), None)
     station_scale(days, names, shown, mine)
     if mine:
         where = st.session_state["place"].get("label") or st.session_state["place"]["barrio"]
-        st.markdown(f'<p class="note">In blue: <strong>{html.escape(near[0]["station_name"])}'
-                    f"</strong>, the station nearest {html.escape(where)} ({near[1]:.1f} km).</p>",
-                    unsafe_allow_html=True)
-    with st.expander("Station by station, with ranges"):  # folded: long on a phone
+        st.markdown('<p class="note">' + T(
+            "In blue: <strong>{station}</strong>, the station nearest {where} ({km} km).",
+            station=html.escape(near[0]["station_name"]), where=html.escape(where),
+            km=num(near[1], 1)) + "</p>", unsafe_allow_html=True)
+    with st.expander(T("Station by station, with ranges")):  # folded: long on a phone
         chart(station_chart(days[shown], mine))
-        st.markdown('<p class="note">Bars are the forecast; whiskers the range it fell within 8 '
-                    "times in 10 when tested on past years. Roadside stations sit next to traffic "
-                    "and read higher than the streets around them.</p>", unsafe_allow_html=True)
+        st.markdown('<p class="note">' + T(
+            "Bars are the forecast; whiskers the range it fell within 8 times in 10 when tested on "
+            "past years. Roadside stations sit next to traffic and read higher than the streets "
+            "around them.") + "</p>", unsafe_allow_html=True)
 
     fc = report("forecast")
-    with st.expander("How good is the forecast?"):
+    with st.expander(T("How good is the forecast?")):
         tr = live.get("track_record", {}).get("1", {})
         if tr.get("days", 0) >= 3:
-            st.markdown(
-                f'<p class="note">Live, over {tr["days"]} days since '
-                f'{pd.Timestamp(tr["since"]):%d %B}: off by <strong>{tr["mae"]:.1f} µg/m³</strong> '
-                f'on average, against {tr["persistence_mae"]:.1f} for "same as yesterday".</p>',
-                unsafe_allow_html=True)
+            st.markdown('<p class="note">' + T(
+                'Live, over {days} days since {since}: off by <strong>{mae} µg/m³</strong> on '
+                'average, against {pers} for "same as yesterday".', days=tr["days"],
+                since=day_month(tr["since"]), mae=num(tr["mae"], 1),
+                pers=num(tr["persistence_mae"], 1)) + "</p>", unsafe_allow_html=True)
         else:
-            st.markdown('<p class="note">Every forecast is kept and scored against what the '
-                        "stations then measure; the live record appears after a few days.</p>",
-                        unsafe_allow_html=True)
+            st.markdown('<p class="note">' + T(
+                "Every forecast is kept and scored against what the stations then measure; the "
+                "live record appears after a few days.") + "</p>", unsafe_allow_html=True)
         if fc:
             m = pd.DataFrame(fc["metrics"])
             if "horizon" not in m:
@@ -1014,27 +1098,27 @@ def show_today() -> None:
             o = m[m.test_year == "all"].set_index(["horizon", "model"])
             if (1, "lightgbm_weather") in o.index:
                 o1, o2 = o.loc[(1, "lightgbm_weather")], o.loc[(2, "lightgbm_weather")]
-                st.markdown(
-                    f'<p class="note">Tested on {fc["test_years"][0]} to {fc["test_years"][-1]}, '
-                    "each year predicted by a model that never saw it: off by "
-                    f"<strong>{o1['mae']:.1f} µg/m³</strong> on average for today and "
-                    f"{o2['mae']:.1f} for tomorrow, {o1['skill_vs_persistence_pct']:.0f}% better "
-                    f'than "same as yesterday". It caught {o1["exceedance_recall"]:.0%} of days '
+                st.markdown('<p class="note">' + T(
+                    "Tested on {first} to {last}, each year predicted by a model that never saw "
+                    "it: off by <strong>{mae1} µg/m³</strong> on average for today and {mae2} for "
+                    'tomorrow, {skill} better than "same as yesterday". It caught {recall} of days '
                     "above the EU daily limit. That test used the weather that happened; live "
-                    "forecasts carry the weather forecast's own errors too.</p>",
-                    unsafe_allow_html=True)
+                    "forecasts carry the weather forecast's own errors too.",
+                    first=fc["test_years"][0], last=fc["test_years"][-1], mae1=num(o1["mae"], 1),
+                    mae2=num(o2["mae"], 1), skill=pct(o1["skill_vs_persistence_pct"] / 100),
+                    recall=pct(o1["exceedance_recall"])) + "</p>", unsafe_allow_html=True)
             per_year = m[(m.test_year != "all") & (m.horizon == 1)]
             fig = go.Figure()
-            for model, color, label in (("lightgbm_weather", SKY, "With the weather"),
-                                        ("lightgbm", HAZE[2], "Without the weather"),
-                                        ("persistence", MUTED, "Same as yesterday")):
+            for model, color, label in (("lightgbm_weather", SKY, T("With the weather")),
+                                        ("lightgbm", HAZE[2], T("Without the weather")),
+                                        ("persistence", MUTED, T("Same as yesterday"))):
                 d = per_year[per_year.model == model]
                 if not d.empty:
                     fig.add_scatter(x=d.test_year.astype(str), y=d.mae, mode="lines+markers",
                                     name=label, line=dict(color=color, width=2.2),
                                     marker=dict(size=8))
             fig.update_xaxes(type="category")
-            fig.update_yaxes(rangemode="tozero", title=dict(text="Average error, µg/m³",
+            fig.update_yaxes(rangemode="tozero", title=dict(text=T("Average error, µg/m³"),
                                                             font=dict(color=MUTED, size=12)))
             chart(style(fig, 300))
 
@@ -1055,16 +1139,16 @@ def track(est: float, low: float, high: float, lim: dict[str, float]) -> str:
 
 
 def verdict(r: dict, lim: dict[str, float]) -> str:
-    who, eu30 = lim["who_2021"], lim["eu_2030"]
-    if r["high"] <= who:
-        return f"Within the WHO guideline ({who:g})."
-    if r["low"] > eu30:
-        return f"Above the EU limit that applies from 2030 ({eu30:g})."
-    if r["estimate"] > eu30:
-        return f"Probably above the 2030 limit ({eu30:g}); the range reaches below it."
-    if r["high"] > eu30:
-        return f"Probably within the 2030 limit ({eu30:g}); the range reaches above it."
-    return f"Within the EU limit that applies from 2030 ({eu30:g})."
+    who, eu30 = f'{lim["who_2021"]:g}', f'{lim["eu_2030"]:g}'
+    if r["high"] <= lim["who_2021"]:
+        return T("Within the WHO guideline ({who}).", who=who)
+    if r["low"] > lim["eu_2030"]:
+        return T("Above the EU limit that applies from 2030 ({eu}).", eu=eu30)
+    if r["estimate"] > lim["eu_2030"]:
+        return T("Probably above the 2030 limit ({eu}); the range reaches below it.", eu=eu30)
+    if r["high"] > lim["eu_2030"]:
+        return T("Probably within the 2030 limit ({eu}); the range reaches above it.", eu=eu30)
+    return T("Within the EU limit that applies from 2030 ({eu}).", eu=eu30)
 
 
 def barrio_card(y: dict, name: str | None, lim: dict[str, float], place: dict | None) -> str:
@@ -1074,38 +1158,44 @@ def barrio_card(y: dict, name: str | None, lim: dict[str, float], place: dict | 
         hi_b = max(rows, key=lambda r: r["estimate"])
         within = sum(r["estimate"] <= lim["eu_2030"] for r in rows)
         g = y.get("gradient")
-        grad = (f"<p>It rises by about <strong>{g['per_km']:.1f} µg/m³</strong> for every "
-                f"kilometre towards the {g['rises_towards']}.</p>" if g else "")
+        grad = ("<p>" + T("It rises by about <strong>{per_km} µg/m³</strong> for every kilometre "
+                          "towards the {towards}.", per_km=num(g["per_km"], 1),
+                          towards=compass(g["rises_towards"])) + "</p>" if g else "")
         return (f'<div class="card quiet"><p style="color:{TEXT};font-size:1.08rem;margin:0">'
-                f"From <strong>{value(lo_b['estimate'])}</strong> in "
-                f"{html.escape(lo_b['name'])} to <strong>{value(hi_b['estimate'])}</strong> µg/m³ "
-                f"in {html.escape(hi_b['name'])}.</p>{grad}"
-                f"<p><strong>{within} of {len(rows)}</strong> neighbourhoods are within the EU "
-                f"limit that applies from 2030 ({lim['eu_2030']:g} µg/m³).</p>"
-                "<p>Tap a neighbourhood, or search above.</p></div>")
+                + T("From <strong>{lo}</strong> in {lo_name} to <strong>{hi}</strong> µg/m³ in "
+                    "{hi_name}.", lo=value(lo_b["estimate"]), lo_name=html.escape(lo_b["name"]),
+                    hi=value(hi_b["estimate"]), hi_name=html.escape(hi_b["name"]))
+                + f"</p>{grad}<p>"
+                + T("<strong>{n} of {total}</strong> neighbourhoods are within the EU limit that "
+                    "applies from 2030 ({eu} µg/m³).", n=within, total=len(rows),
+                    eu=f"{lim['eu_2030']:g}")
+                + "</p><p>" + T("Tap a neighbourhood, or search above.") + "</p></div>")
     r = next(x for x in rows if x["name"] == name)
     near = next((s for s in y["stations"] if s["station_name"] == r["nearest_station"]), None)
     km = r["nearest_km"]
     opener = ""
     if place and place.get("barrio") == name and "label" in place:
         near, km = nearest_station(y["stations"], place["lon"], place["lat"])
-        opener = f'<p class="place"><b>{html.escape(place["label"])}</b> is in</p>'
-    road = " (roadside)" if near and near["station_type"] == "urban traffic" else ""
+        opener = f'<p class="place">{T("<b>{label}</b> is in", label=html.escape(place["label"]))}</p>'
+    road = f" ({T('roadside')})" if near and near["station_type"] == "urban traffic" else ""
     today_v = forecast_at(near["station_name"]) if near else None
-    facts = (f'<li><span>Compared with the city</span><b>{ordinal(r["rank"])} cleanest of '
-             f'{len(rows)}</b></li>')
+    facts = (f'<li><span>{T("Compared with the city")}</span><b>'
+             + T("{rank} cleanest of {total}", rank=ordinal(r["rank"]), total=len(rows))
+             + "</b></li>")
     if near:
-        facts += (f"<li><span>Nearest station</span><b>{html.escape(near['station_name'])}{road}, "
-                  f"{km:.1f} km</b></li>"
-                  f"<li><span>Measured there in {y['year']}</span><b>{near['value']:.1f} µg/m³</b></li>")
+        facts += (f"<li><span>{T('Nearest station')}</span><b>{html.escape(near['station_name'])}"
+                  f"{road}, {num(km, 1)} km</b></li>"
+                  f"<li><span>{T('Measured there in {year}', year=y['year'])}</span>"
+                  f"<b>{num(near['value'], 1)} µg/m³</b></li>")
     if today_v is not None:
-        facts += f"<li><span>Forecast there today</span><b>{today_v:.0f} µg/m³</b></li>"
+        facts += f"<li><span>{T('Forecast there today')}</span><b>{today_v:.0f} µg/m³</b></li>"
     return (f'<div class="card">{opener}<div class="name"><i style="background:'
             f'{haze(r["estimate"], 10, 30)}"></i>{html.escape(name)}</div>'
             f'<div class="big small"><span class="n">{value(r["estimate"])}</span>'
-            f'<span class="u">µg/m³ NO₂<br>{y["year"]} average</span></div>'
-            f"<p>Likely {value(r['low'])} to {value(r['high'])} on a typical street away from main "
-            f"roads. {verdict(r, lim)}</p>{track(r['estimate'], r['low'], r['high'], lim)}"
+            f'<span class="u">µg/m³ NO₂<br>{T("{year} average", year=y["year"])}</span></div>'
+            "<p>" + T("Likely {lo} to {hi} on a typical street away from main roads.",
+                      lo=value(r["low"]), hi=value(r["high"]))
+            + f" {verdict(r, lim)}</p>{track(r['estimate'], r['low'], r['high'], lim)}"
             f'<ul class="facts">{facts}</ul></div>')
 
 
@@ -1115,14 +1205,14 @@ def legend_html(lo: float, hi: float, lim: dict[str, float]) -> str:
     def at(v: float) -> float:
         return (v - lo) / (hi - lo) * 100
 
-    return (f'<div class="legend"><div class="lt">NO₂, annual average, µg/m³</div>'
+    return (f'<div class="legend"><div class="lt">{T("NO₂, annual average, µg/m³")}</div>'
             f'<div class="ramp" style="background:linear-gradient(90deg,{stops})">'
-            f'</div><div class="ticks"><span style="left:0">{lo:g}<br>WHO guideline</span>'
-            f'<span style="left:{at(lim["eu_2030"]):.1f}%">{lim["eu_2030"]:g}<br>2030 limit</span>'
+            f'</div><div class="ticks"><span style="left:0">{lo:g}<br>{T("WHO guideline")}</span>'
+            f'<span style="left:{at(lim["eu_2030"]):.1f}%">{lim["eu_2030"]:g}<br>{T("2030 limit")}</span>'
             f'<span style="left:100%">{hi:g}+</span></div>'
-            f'<div class="keys"><span><i style="background:#F4F7FA"></i>Station</span>'
+            f'<div class="keys"><span><i style="background:#F4F7FA"></i>{T("Station")}</span>'
             f'<span><i style="background:{NIGHT};box-shadow:inset 0 0 0 2px #F4F7FA"></i>'
-            "Roadside station</span></div></div>")
+            f"{T('Roadside station')}</span></div></div>")
 
 
 def legend_day_html(lo: float, hi: float, label: str) -> str:
@@ -1132,15 +1222,16 @@ def legend_day_html(lo: float, hi: float, label: str) -> str:
     def at(v: float) -> float:
         return (v - lo) / (hi - lo) * 100
 
-    return (f'<div class="legend"><div class="lt">NO₂, forecast for {label.lower()}, µg/m³</div>'
+    return (f'<div class="legend"><div class="lt">'
+            f'{T("NO₂, forecast for {when}, µg/m³", when=label.lower())}</div>'
             f'<div class="ramp" style="background:linear-gradient(90deg,{stops})"></div>'
             f'<div class="ticks"><span style="left:0">{lo:g}</span>'
-            f'<span style="left:{at(WHO_DAILY_NO2):.1f}%">{WHO_DAILY_NO2:g}<br>WHO daily</span>'
-            f'<span style="left:{at(EU_DAILY_NO2):.1f}%">{EU_DAILY_NO2:g}<br>EU daily limit</span>'
+            f'<span style="left:{at(WHO_DAILY_NO2):.1f}%">{WHO_DAILY_NO2:g}<br>{T("WHO daily")}</span>'
+            f'<span style="left:{at(EU_DAILY_NO2):.1f}%">{EU_DAILY_NO2:g}<br>{T("EU daily limit")}</span>'
             f'<span style="left:100%">{hi:g}+</span></div>'
-            f'<div class="keys"><span><i style="background:#F4F7FA"></i>Station</span>'
+            f'<div class="keys"><span><i style="background:#F4F7FA"></i>{T("Station")}</span>'
             f'<span><i style="background:{NIGHT};box-shadow:inset 0 0 0 2px #F4F7FA"></i>'
-            "Roadside station</span></div></div>")
+            f"{T('Roadside station')}</span></div></div>")
 
 
 def barrio_day_card(day: dict, label: str, name: str | None, place: dict | None,
@@ -1152,15 +1243,18 @@ def barrio_day_card(day: dict, label: str, name: str | None, place: dict | None,
         hi_b = max(rows, key=lambda r: r["estimate"])
         over_who = sum(r["estimate"] > WHO_DAILY_NO2 for r in rows)
         over_eu = sum(r["estimate"] > EU_DAILY_NO2 for r in rows)
-        eu = (f"<p><strong>{over_eu}</strong> above the EU daily limit ({EU_DAILY_NO2:g}).</p>"
-              if over_eu else "")
+        eu = ("<p>" + T("<strong>{n}</strong> above the EU daily limit ({eu}).", n=over_eu,
+                        eu=f"{EU_DAILY_NO2:g}") + "</p>" if over_eu else "")
         return (f'<div class="card quiet"><p style="color:{TEXT};font-size:1.08rem;margin:0">'
-                f"{label}, from <strong>{value(lo_b['estimate'])}</strong> in "
-                f"{html.escape(lo_b['name'])} to <strong>{value(hi_b['estimate'])}</strong> µg/m³ "
-                f"in {html.escape(hi_b['name'])}.</p>"
-                f"<p><strong>{over_who} of {len(rows)}</strong> neighbourhoods are forecast above "
-                f"the WHO daily guideline ({WHO_DAILY_NO2:g} µg/m³).</p>{eu}"
-                "<p>Tap a neighbourhood, or search above.</p></div>")
+                + T("{when}, from <strong>{lo}</strong> in {lo_name} to <strong>{hi}</strong> "
+                    "µg/m³ in {hi_name}.", when=label, lo=value(lo_b["estimate"]),
+                    lo_name=html.escape(lo_b["name"]), hi=value(hi_b["estimate"]),
+                    hi_name=html.escape(hi_b["name"]))
+                + "</p><p>"
+                + T("<strong>{n} of {total}</strong> neighbourhoods are forecast above the WHO "
+                    "daily guideline ({who} µg/m³).", n=over_who, total=len(rows),
+                    who=f"{WHO_DAILY_NO2:g}")
+                + f"</p>{eu}<p>" + T("Tap a neighbourhood, or search above.") + "</p></div>")
     r = next((x for x in rows if x["name"] == name), None)
     if r is None:
         return ""
@@ -1168,36 +1262,38 @@ def barrio_day_card(day: dict, label: str, name: str | None, place: dict | None,
     near_name, km = ((near[0]["station_name"], near[1]) if near
                      else (r["nearest_station"], r["nearest_km"]))
     st_fc = next((s_ for s_ in day["stations"] if s_["name"] == near_name), None)
-    opener = (f'<p class="place"><b>{html.escape(place["label"])}</b> is in</p>'
+    opener = (f'<p class="place">{T("<b>{label}</b> is in", label=html.escape(place["label"]))}</p>'
               if place and place.get("barrio") == name and "label" in place else "")
     word, meaning = daily_level(r["estimate"])
-    facts = (f'<li><span>Compared with the city</span><b>{ordinal(r["rank"])} cleanest of '
-             f'{len(rows)}</b></li>')
+    facts = (f'<li><span>{T("Compared with the city")}</span><b>'
+             + T("{rank} cleanest of {total}", rank=ordinal(r["rank"]), total=len(rows))
+             + "</b></li>")
     if st_fc:
-        road = " (roadside)" if st_fc["type"] == "urban traffic" else ""
-        facts += (f"<li><span>Forecast at {html.escape(near_name)}{road}, {km:.1f} km</span>"
-                  f"<b>{st_fc['value']:.0f} µg/m³</b></li>")
+        road = f" ({T('roadside')})" if st_fc["type"] == "urban traffic" else ""
+        at = T("Forecast at {station}{road}, {km} km", station=html.escape(near_name), road=road,
+               km=num(km, 1))
+        facts += f"<li><span>{at}</span><b>{st_fc['value']:.0f} µg/m³</b></li>"
     return (f'<div class="card">{opener}<div class="name"><i style="background:'
             f'{haze(r["estimate"], 10, 60)}"></i>{html.escape(name)}</div>'
             f'<div class="big small"><span class="n">{value(r["estimate"])}</span>'
-            f'<span class="u">µg/m³ NO₂<br>forecast, {when}</span></div>'
+            f'<span class="u">µg/m³ NO₂<br>{T("forecast, {when}", when=when)}</span></div>'
             f'<div class="level"><i style="background:{haze(r["estimate"], 10, 60)}"></i>'
             f"<span><b>{word}</b>: {meaning}</span></div>"
-            f"<p>Likely {value(r['low'])} to {value(r['high'])} on a typical street away from main "
-            "roads: the stations' forecasts, spread across the city.</p>"
-            f'<ul class="facts">{facts}</ul></div>')
+            "<p>" + T("Likely {lo} to {hi} on a typical street away from main roads: the stations' "
+                      "forecasts, spread across the city.", lo=value(r["low"]), hi=value(r["high"]))
+            + f'</p><ul class="facts">{facts}</ul></div>')
 
 
 def show_map() -> None:
     n = neighbourhoods()
     if not n:
-        page("Neighbourhood by neighbourhood", "The neighbourhood estimates haven't been built yet.")
+        page(T("Every neighbourhood"), T("The neighbourhood estimates haven't been built yet."))
         return
     years = sorted(n["years"], reverse=True)
     lim = limits("NO2")
-    page("Every neighbourhood",
-         "Estimated NO₂ in each of Madrid's 128 neighbourhoods, from the city's monitoring "
-         "stations. Tap one, or search a street.")
+    page(T("Every neighbourhood"),
+         T("Estimated NO₂ in each of Madrid's 128 neighbourhoods, from the city's monitoring "
+           "stations. Tap one, or search a street."))
     if st.session_state.get("map_year") not in n["years"]:
         st.session_state["map_year"] = years[0]  # the latest year, until the rail moves
     year = st.session_state["map_year"]
@@ -1205,21 +1301,23 @@ def show_map() -> None:
     latest = n["years"][years[0]]
     names = sorted((b["name"] for b in y["barrios"]), key=str.casefold)
     live = report("live_forecast")
-    days = {day_name(pd.Timestamp(d["date"]), madrid_today()): d
-            for d in (live or {}).get("days", []) if d.get("barrios")}
+    days = {d["date"]: d for d in (live or {}).get("days", []) if d.get("barrios")}
     left, right = st.columns([3, 2], gap="large")
     with left:
-        search_box("map_search", names, "Search a street or neighbourhood")
+        search_box("map_search", names, T("Search a street or neighbourhood"))
         place = st.session_state.get("place")
         name = chosen_barrio()
         pin = ((place["lon"], place["lat"]) if place and "label" in place and place.get("barrio")
                else None)
-        modes = ["Yearly average", *days]
-        mode = (st.segmented_control("Show", modes, default=modes[0], key="map_mode",
-                                     label_visibility="collapsed") or modes[0]
-                if days else modes[0])
+        modes = ["year", *days]
+        mode = (st.segmented_control(
+            "Show", modes, default="year", key="map_mode", label_visibility="collapsed",
+            format_func=lambda m: T("Yearly average") if m == "year"
+            else day_name(pd.Timestamp(m), madrid_today())) or "year"
+            if days else "year")
     if mode in days:
-        show_map_day(days[mode], mode, name, place, pin, latest, left, right)
+        show_map_day(days[mode], day_name(pd.Timestamp(mode), madrid_today()), name, place, pin,
+                     latest, left, right)
         return
     with left:
         oldest_first = sorted(years)
@@ -1235,25 +1333,25 @@ def show_map() -> None:
                     unsafe_allow_html=True)
     with right:
         st.markdown(barrio_card(y, name, lim, place), unsafe_allow_html=True)
-    sub(f"All {len(y['barrios'])} neighbourhoods, {year}",
-        "Each dot is a neighbourhood, placed by its yearly average. Tap one to pick it.")
+    sub(T("All {n} neighbourhoods, {year}", n=len(y["barrios"]), year=year),
+        T("Each dot is a neighbourhood, placed by its yearly average. Tap one to pick it."))
     lo_, hi_ = lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
     top = max(b["estimate"] for b in y["barrios"])
     dot_scale([barrio_frame(y, str(year), lo_, hi_)],
               {b["name"]: {"name": b["name"], "kind": "barrio"} for b in y["barrios"]},
               annual_bands(lim, ZONES), max_value=max(lim["eu_2008"] + 8, top + 4),
-              key="map_scale", noun=("neighbourhood", "neighbourhoods"), selected=name,
+              key="map_scale", noun=(T("neighbourhood"), T("neighbourhoods")), selected=name,
               pickable=True, dot=11, stagger=6, on_pick=pick_barrio)
-    with st.expander("How the map is made"):
+    with st.expander(T("How the map is made")):
         best = min(y["scores"], key=lambda r: r["mae"]) if y.get("scores") else None
-        st.markdown(
-            f'<p class="note">{len(y["stations"])} stations can\'t measure 128 neighbourhoods, so '
-            "a model fills the gaps. Several ways of doing it were tested by hiding each station "
-            "in turn and predicting it from the others; the most accurate draws the map"
-            + (f", typically {best['mae']:.1f} µg/m³ off." if best else ".")
-            + " Roadside stations read about 4 µg/m³ above the streets around them, so they're "
-            "adjusted first. Each estimate describes a typical street away from main roads; the "
-            "range around it is where the true value likely falls.</p>", unsafe_allow_html=True)
+        st.markdown('<p class="note">' + T(
+            "{n} stations can't measure 128 neighbourhoods, so a model fills the gaps. Several ways "
+            "of doing it were tested by hiding each station in turn and predicting it from the "
+            "others; the most accurate draws the map, typically {mae} µg/m³ off. Roadside stations "
+            "read about 4 µg/m³ above the streets around them, so they're adjusted first. Each "
+            "estimate describes a typical street away from main roads; the range around it is "
+            "where the true value likely falls.", n=len(y["stations"]),
+            mae=num(best["mae"], 1) if best else "?") + "</p>", unsafe_allow_html=True)
 
 
 def show_map_day(day: dict, label: str, name: str | None, place: dict | None,
@@ -1267,31 +1365,32 @@ def show_map_day(day: dict, label: str, name: str | None, place: dict | None,
     lo, hi = 10.0, 60.0
     with left:
         touch_map(barrios(), day["barrios"], stations, year=0, selected=name, pin=pin, lo=lo,
-                  hi=hi, on_pick=pick_barrio, note=f"Forecast for {label.lower()}")
+                  hi=hi, on_pick=pick_barrio, note=T("Forecast for {when}", when=label.lower()))
         st.markdown(legend_day_html(lo, hi, label), unsafe_allow_html=True)
     with right:
         st.markdown(barrio_day_card(day, label, name, place, latest), unsafe_allow_html=True)
     rows = day["barrios"]
-    sub(f"All {len(rows)} neighbourhoods, {label.lower()}",
-        "Each dot is a neighbourhood, placed by its forecast. Tap one to pick it.")
+    sub(T("All {n} neighbourhoods, {year}", n=len(rows), year=label.lower()),
+        T("Each dot is a neighbourhood, placed by its forecast. Tap one to pick it."))
     top = max(r["estimate"] for r in rows)
     dot_scale([{"label": label,
                 "values": [[r["name"], r["estimate"], r["low"], r["high"], haze(r["estimate"], lo, hi)]
                            for r in rows],
-                "mark": {"label": "Average", "value": float(np.mean([r["estimate"] for r in rows]))}}],
+                "mark": {"label": T("Average"),
+                         "value": float(np.mean([r["estimate"] for r in rows]))}}],
               {r["name"]: {"name": r["name"], "kind": "barrio"} for r in rows},
               daily_bands(WHO_DAILY_NO2, EU_DAILY_NO2, ZONES),
               max_value=max(70.0, float(np.ceil((top + 6) / 5) * 5)), key="map_scale_day",
-              noun=("neighbourhood", "neighbourhoods"), selected=name, pickable=True, dot=11,
-              stagger=6, on_pick=pick_barrio)
-    with st.expander("How this map is made"):
-        st.markdown(
-            '<p class="note">The forecast at each station is spread across the city with the '
-            "same method as the yearly map: a city-wide gradient, with roadside stations "
-            "adjusted. Tested by hiding each station in turn over 120 days of 2025, it missed a "
-            "measured day by about 4 µg/m³, against about 5 for the city average. On top of "
-            "that comes the forecast's own error, so the ranges are wide: read it as the shape "
-            "of the day, not a street-level measurement.</p>", unsafe_allow_html=True)
+              noun=(T("neighbourhood"), T("neighbourhoods")), selected=name, pickable=True,
+              dot=11, stagger=6, on_pick=pick_barrio)
+    with st.expander(T("How this map is made")):
+        st.markdown('<p class="note">' + T(
+            "The forecast at each station is spread across the city with the same method as the "
+            "yearly map: a city-wide gradient, with roadside stations adjusted. Tested by hiding "
+            "each station in turn over 120 days of 2025, it missed a measured day by about 4 "
+            "µg/m³, against about 5 for the city average. On top of that comes the forecast's own "
+            "error, so the ranges are wide: read it as the shape of the day, not a street-level "
+            "measurement.") + "</p>", unsafe_allow_html=True)
 
 
 # --- Trends ---------------------------------------------------------------------------
@@ -1301,7 +1400,7 @@ def limits_table(pol: str, std: str, first: str | None = None) -> tuple[str, str
                 where pollutant = ? and standard = ? and metric = 'annual_mean'
                   and is_assessable""", (pol, std))
     if comp.empty:
-        return "", "No station has a complete enough year for this comparison."
+        return "", T("No station has a complete enough year for this comparison.")
     limit = float(comp.threshold[0])
     grid = comp.pivot(index="station_name", columns="year", values="observed_value")
     passes = comp.pivot(index="station_name", columns="year", values="passes")
@@ -1316,8 +1415,8 @@ def limits_table(pol: str, std: str, first: str | None = None) -> tuple[str, str
         r = min(abs(v / limit - 1), 1)  # 0 at the limit, 1 at twice it (or zero)
         near, far = (WITHIN_NEAR, WITHIN_FAR) if ok else (OVER_NEAR, OVER_FAR)
         color = _mix(near, far, r)
-        label = f"{v:.0f}" if round(v) != round(limit) or v == limit else f"{v:.1f}"
-        return f'<td style="background:{color}" title="{v:.1f}">{label}</td>'
+        label = num(v, 0) if round(v) != round(limit) or v == limit else num(v, 1)
+        return f'<td style="background:{color}" title="{num(v, 1)}">{label}</td>'
 
     head = "".join(f"<th>{y}</th>" for y in years)
     body = "".join(
@@ -1328,13 +1427,16 @@ def limits_table(pol: str, std: str, first: str | None = None) -> tuple[str, str
         for s in grid.index)
     latest = max(years)
     ok = comp[comp.year == latest]
-    summary = (f"In {latest}, <strong>{int(ok.passes.sum())} of {len(ok)}</strong> stations were "
-               f"within the {STANDARDS[std]} for {POLLUTANT_LABELS[pol]} ({limit:g} µg/m³).")
-    table = (f'<div class="tablewrap"><table class="lim"><thead><tr><th class="st">Station</th>'
+    summary = T("In {year}, <strong>{n} of {total}</strong> stations were within {standard} "
+                "for {pollutant} ({limit} µg/m³).", year=latest, n=int(ok.passes.sum()),
+                total=len(ok), standard=T(STANDARDS_IN_TEXT[std]), pollutant=POLLUTANT_LABELS[pol],
+                limit=num(limit, 0) if float(limit).is_integer() else num(limit, 1))
+    table = (f'<div class="tablewrap"><table class="lim"><thead><tr><th class="st">{T("Station")}</th>'
              f"{head}</tr></thead><tbody>{body}</tbody></table></div>"
-             f'<div class="key"><span><i style="background:{WITHIN_FAR}"></i>Within the limit</span>'
-             f'<span><i style="background:{OVER_FAR}"></i>Over it</span>'
-             "<span>Deeper colour: further from the limit</span><span>– not a full year</span></div>")
+             f'<div class="key"><span><i style="background:{WITHIN_FAR}"></i>{T("Within the limit")}</span>'
+             f'<span><i style="background:{OVER_FAR}"></i>{T("Over it")}</span>'
+             f"<span>{T('Deeper colour: further from the limit')}</span>"
+             f"<span>{T('– not a full year')}</span></div>")
     return table, summary
 
 
@@ -1352,51 +1454,60 @@ def show_trends() -> None:
                 where pollutant = 'NO2' and standard = 'eu_2030' and metric = 'annual_mean'
                   and is_assessable group by year order by year""")
     if lt:
-        page("Is the air getting better?",
-             f"Yes. City-wide NO₂ fell <strong>{abs(lt['observed_change_pct']):.0f}%</strong> "
-             f"from {lt['from_year']} to {lt['to_year']}, and "
-             f"<strong>{abs(lt['normalised_change_pct']):.0f}%</strong> once the weather is taken "
-             "out. It is still above the limit that applies from 2030 at most stations.")
+        page(T("Is the air getting better?"),
+             T("Yes. City-wide NO₂ fell <strong>{obs}</strong> from {first} to {last}, and "
+               "<strong>{norm}</strong> once the weather is taken out. It is still above the "
+               "limit that applies from 2030 at most stations.",
+               obs=pct(abs(lt["observed_change_pct"]) / 100), first=lt["from_year"],
+               last=lt["to_year"], norm=pct(abs(lt["normalised_change_pct"]) / 100)))
         first, last = comp.iloc[0], comp.iloc[-1]
+        unit = PERCENT[lang()]
+        span = T("NO₂, {first} to {last}", first=lt["from_year"], last=lt["to_year"])
+        measured = T("{a} to {b} µg/m³, as measured", a=num(lt["observed_from"]),
+                     b=num(lt["observed_to"]))
+        within = T("{n} of {total}", n=int(last.p), total=int(last.n))
+        since = T("in {year}, up from {n0} in {year0}", year=int(last.year), n0=int(first.p),
+                  year0=int(first.year))
         st.markdown(
             f'<div class="stats">'
-            f'<div><span class="l">NO₂, {lt["from_year"]} to {lt["to_year"]}</span>'
-            f'<span class="v">{signed(lt["observed_change_pct"], 0)}%</span>'
-            f'<span class="s">{lt["observed_from"]:.0f} to {lt["observed_to"]:.0f} µg/m³, as measured'
-            "</span></div>"
-            f'<div><span class="l">With the weather removed</span>'
-            f'<span class="v">{signed(lt["normalised_change_pct"], 0)}%</span>'
-            f'<span class="s">the change people made</span></div>'
-            f'<div><span class="l">Stations within the 2030 limit</span>'
-            f'<span class="v">{int(last.p)} of {int(last.n)}</span>'
-            f'<span class="s">in {int(last.year)}, up from {int(first.p)} in {int(first.year)}</span>'
+            f'<div><span class="l">{span}</span>'
+            f'<span class="v">{signed(lt["observed_change_pct"], 0)}{unit}</span>'
+            f'<span class="s">{measured}</span></div>'
+            f'<div><span class="l">{T("With the weather removed")}</span>'
+            f'<span class="v">{signed(lt["normalised_change_pct"], 0)}{unit}</span>'
+            f'<span class="s">{T("the change people made")}</span></div>'
+            f'<div><span class="l">{T("Stations within the 2030 limit")}</span>'
+            f'<span class="v">{within}</span><span class="s">{since}</span>'
             "</div></div>", unsafe_allow_html=True)
     else:
-        page("Is the air getting better?", "City-wide NO₂, month by month, and every station "
-                                           "against the limits.")
+        page(T("Is the air getting better?"),
+             T("City-wide NO₂, month by month, and every station against the limits."))
     if dw:
         monthly = pd.DataFrame(dw["city"]["monthly"])
         monthly = monthly[monthly.n_days >= 20].assign(month=lambda d: pd.to_datetime(d.month))
-        st.markdown('<p class="cap">City-wide NO₂ by month, µg/m³</p>', unsafe_allow_html=True)
+        st.markdown(f'<p class="cap">{T("City-wide NO₂ by month, µg/m³")}</p>', unsafe_allow_html=True)
         fig = go.Figure()
-        fig.add_scatter(x=monthly.month, y=monthly.observed, name="As measured", mode="lines",
+        fig.add_scatter(x=monthly.month, y=monthly.observed, name=T("As measured"), mode="lines",
                         line=dict(color="rgba(235,162,74,0.9)", width=1.6),
                         hovertemplate="%{y:.0f} µg/m³")
-        fig.add_scatter(x=monthly.month, y=monthly.normalised, name="With the weather removed",
+        fig.add_scatter(x=monthly.month, y=monthly.normalised, name=T("With the weather removed"),
                         mode="lines", line=dict(color=TEXT, width=3, shape="spline"),
                         hovertemplate="%{y:.0f} µg/m³")
         # staggered, so the two labels never collide on a narrow screen
-        for when, label, at in (("2018-12-01", "Madrid Central", 1.0), ("2020-03-14", "Lockdown", 0.9)):
+        for when, label, at in (("2018-12-01", "Madrid Central", 1.0),
+                                ("2020-03-14", T("Lockdown"), 0.9)):
             t = pd.Timestamp(when)
             fig.add_shape(type="line", x0=t, x1=t, y0=0, y1=1, yref="paper",
                           line=dict(color="#4A6074", width=1, dash="dot"))
             fig.add_annotation(x=t, y=at, yref="paper", text=label, showarrow=False,
                                xanchor="left", yanchor="top", xshift=5,
                                font=dict(color=MUTED, size=11))
+        if es():  # Plotly writes month names in English; numbers read the same in both
+            fig.update_xaxes(hoverformat="%m/%Y")
         chart(style(fig, 380))
-        st.markdown('<p class="note">The amber line swings with the seasons and the weather; '
-                    "the white line is what's left once a model takes the weather out.</p>",
-                    unsafe_allow_html=True)
+        st.markdown('<p class="note">' + T(
+            "The amber line swings with the seasons and the weather; the white line is what's "
+            "left once a model takes the weather out.") + "</p>", unsafe_allow_html=True)
 
     n = neighbourhoods()
     follow, near = None, None
@@ -1405,16 +1516,16 @@ def show_trends() -> None:
         lim = limits("NO2")
         lo_, hi_ = lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
         top = max(b["estimate"] for y_ in n["years"].values() for b in y_["barrios"])
-        sub("Every neighbourhood, year by year",
-            f"Each dot is a neighbourhood's yearly NO₂. Press play or move the slider to watch "
-            f"them move from {years[0]} to {years[-1]}, or follow one.")
+        sub(T("Every neighbourhood, year by year"),
+            T("Each dot is a neighbourhood's yearly NO₂. Press play or move the slider to watch "
+              "them move from {first} to {last}, or follow one.", first=years[0], last=years[-1]))
         follow = follow_picker(sorted({b["name"] for y_ in n["years"].values() for b in y_["barrios"]},
                                       key=str.casefold))
         dot_scale([barrio_frame(n["years"][y_], y_, lo_, hi_) for y_ in years],
                   {b["name"]: {"name": b["name"], "kind": "barrio"}
                    for y_ in years for b in n["years"][y_]["barrios"]},
                   annual_bands(lim, ZONES), max_value=max(lim["eu_2008"] + 8, top + 4),
-                  key="trend_scale", noun=("neighbourhood", "neighbourhoods"),
+                  key="trend_scale", noun=(T("neighbourhood"), T("neighbourhoods")),
                   start=len(years) - 1, controls="slider", dot=10, stagger=5,
                   selected=follow, pickable=True, on_pick=pick_barrio, trail=True)
         if follow:
@@ -1422,14 +1533,15 @@ def show_trends() -> None:
             (y0, b0), (y1, b1) = path[0], path[-1]
             change = (b1["estimate"] / b0["estimate"] - 1) * 100
             near = (b1["nearest_station"], b1["nearest_km"])
-            st.markdown(
-                f'<p class="note"><strong>{html.escape(follow)}</strong>: {value(b0["estimate"])} µg/m³ '
-                f"in {y0}, {value(b1['estimate'])} in {y1} ({signed(change, 0)}%). Now "
-                f"{ordinal(b1['rank'])} cleanest of {len(n['years'][y1]['barrios'])}.</p>",
-                unsafe_allow_html=True)
+            st.markdown('<p class="note">' + T(
+                "<strong>{name}</strong>: {v0} µg/m³ in {y0}, {v1} in {y1} ({change}). Now {rank} "
+                "cleanest of {total}.", name=html.escape(follow), v0=value(b0["estimate"]), y0=y0,
+                v1=value(b1["estimate"]), y1=y1,
+                change=signed(change, 0) + PERCENT[lang()], rank=ordinal(b1["rank"]),
+                total=len(n["years"][y1]["barrios"])) + "</p>", unsafe_allow_html=True)
 
-    sub("Station by station", "Each station's yearly average against the limits, newest year "
-                              "first. On a phone, swipe the table sideways.")
+    sub(T("Station by station"), T("Each station's yearly average against the limits, newest "
+                                   "year first. On a phone, swipe the table sideways."))
     c1, c2 = st.columns([1, 1.4])
     with c1:
         pol = st.segmented_control("Pollutant", list(POLLUTANT_LABELS), default="NO2", key="pol",
@@ -1437,14 +1549,18 @@ def show_trends() -> None:
                                    label_visibility="collapsed") or "NO2"
     with c2:
         std = st.segmented_control("Compared with", list(STANDARDS), default="eu_2030", key="std",
-                                   format_func=STANDARDS.get,
+                                   format_func=lambda s: T(STANDARDS[s]),
                                    label_visibility="collapsed") or "eu_2030"
     table, summary = limits_table(pol, std, first=near[0] if near else None)
     if near:
         shown = f'data-station="{html.escape(near[0])}"' in table
-        summary += (f" {html.escape(follow)}'s nearest station, <strong>{html.escape(near[0])}</strong> "
-                    f"({near[1]:.1f} km away), is " + ("first, in blue." if shown else
-                    f"not one that measures {POLLUTANT_LABELS[pol]}."))
+        summary += " " + (
+            T("{name}'s nearest station, <strong>{station}</strong> ({km} km away), is first, in "
+              "blue.", name=html.escape(follow), station=html.escape(near[0]), km=num(near[1], 1))
+            if shown else
+            T("{name}'s nearest station, <strong>{station}</strong> ({km} km away), doesn't measure "
+              "{pollutant}.", name=html.escape(follow), station=html.escape(near[0]),
+              km=num(near[1], 1), pollutant=POLLUTANT_LABELS[pol]))
     st.markdown(f'<p class="note">{summary}</p>{table}', unsafe_allow_html=True)
 
 
@@ -1460,7 +1576,7 @@ def effect_curve(points: list[dict], xlabel: str) -> go.Figure:
                   hovertemplate=f"{xlabel} %{{x:.0f}}: %{{y:+.0f}} µg/m³<extra></extra>")
     f.add_hline(y=0, line_width=1, line_color=MUTED, line_dash="dot")
     f.update_xaxes(title=dict(text=xlabel, font=dict(color=MUTED, size=12)))
-    f.update_yaxes(title=dict(text="µg/m³ vs a typical day", font=dict(color=MUTED, size=12)))
+    f.update_yaxes(title=dict(text=T("µg/m³ vs a typical day"), font=dict(color=MUTED, size=12)))
     return style(f, 280, hover="closest")
 
 
@@ -1468,80 +1584,90 @@ def show_insights() -> None:
     dw = report("deweather")
     mc = report("madrid_central")
     share = dw["city"]["metrics"]["weather_share"] if dw else None
-    page("What moves Madrid's air",
-         (f"Weather explains about <strong>{share:.0%}</strong> of NO₂'s day-to-day swings. "
-          if share else "") + "And the low-emission zone in the centre made a difference, "
-         "though a modest one.")
+    page(T("What moves Madrid's air"),
+         (T("Weather explains about <strong>{share}</strong> of NO₂'s day-to-day swings. ",
+            share=pct(share)) if share else "")
+         + T("And the low-emission zone in the centre made a difference, though a modest one."))
     if dw:
         city = dw["city"]
-        sub("A lid and the wind",
-            "On still days a layer of warm air sits over the city like a lid and holds traffic "
-            "fumes near the ground; wind carries them away.")
+        sub(T("A lid and the wind"),
+            T("On still days a layer of warm air sits over the city like a lid and holds traffic "
+              "fumes near the ground; wind carries them away."))
         c1, c2 = st.columns(2, gap="large")
         with c1:
-            st.markdown('<p class="cap">The lower the lid, the more NO₂</p>', unsafe_allow_html=True)
-            chart(effect_curve(city["mixing_curve"], "Height the air mixes up to, m"))
+            st.markdown(f'<p class="cap">{T("The lower the lid, the more NO₂")}</p>',
+                        unsafe_allow_html=True)
+            chart(effect_curve(city["mixing_curve"], T("Height the air mixes up to, m")))
         with c2:
-            st.markdown('<p class="cap">The more wind, the less</p>', unsafe_allow_html=True)
+            st.markdown(f'<p class="cap">{T("The more wind, the less")}</p>', unsafe_allow_html=True)
             winds = [{**p, "x": p["x"] * 3.6} for p in city["wind_curve"]]
-            chart(effect_curve(winds, "Average wind, km/h"))
+            chart(effect_curve(winds, T("Average wind, km/h")))
     if mc:
         s = mc["summary"]
         p = s["placebo_p_value"]
-        sub("Did Madrid Central work?",
-            f"Probably, by about {abs(s['mean_effect_pct']):.0f}%. After the zone closed the "
-            f"centre to most cars in late 2018, Plaza del Carmen, the one station inside it, ran "
-            f"<strong>{abs(s['mean_effect_ugm3']):.1f} µg/m³</strong> below a comparison built from "
-            f"other stations. Only {s['placebo_rank'] - 1} of {s['n_placebos']} other stations "
-            "shows a gap that size, so it's suggestive, not proof.")
+        sub(T("Did Madrid Central work?"),
+            T("Probably, by about {pct}. After the zone closed the centre to most cars in late "
+              "2018, Plaza del Carmen, the one station inside it, ran <strong>{ugm3} µg/m³</strong> "
+              "below a comparison built from other stations. Only {n} of {total} other stations "
+              "shows a gap that size, so it's suggestive, not proof.",
+              pct=pct(abs(s["mean_effect_pct"]) / 100), ugm3=num(abs(s["mean_effect_ugm3"]), 1),
+              n=s["placebo_rank"] - 1, total=s["n_placebos"]))
         series = pd.DataFrame(mc["series"]).assign(month=lambda d: pd.to_datetime(d.month))
-        st.markdown('<p class="cap">Monthly NO₂, µg/m³</p>', unsafe_allow_html=True)
+        st.markdown(f'<p class="cap">{T("Monthly NO₂, µg/m³")}</p>', unsafe_allow_html=True)
         fig = go.Figure()
         fig.add_scatter(x=series.month, y=series.actual, name="Plaza del Carmen",
                         line=dict(color=TEXT, width=2.4), hovertemplate="%{y:.0f} µg/m³")
-        fig.add_scatter(x=series.month, y=series.synthetic, name="Comparison from other stations",
+        fig.add_scatter(x=series.month, y=series.synthetic, name=T("Comparison from other stations"),
                         line=dict(color=HAZE[3], width=2.2, dash="dash"),
                         hovertemplate="%{y:.0f} µg/m³")
         start = pd.Timestamp(config.MADRID_CENTRAL_START)
         fig.add_vline(x=start, line_width=1, line_color=MUTED)
-        fig.add_annotation(x=start, y=1, yref="paper", text="Zone starts", showarrow=False,
+        fig.add_annotation(x=start, y=1, yref="paper", text=T("Zone starts"), showarrow=False,
                            xanchor="left", xshift=6, font=dict(color=MUTED, size=12))
         chart(style(fig, 360))
-        with st.expander("The checks behind this"):
-            extra = (f" With the weather taken out first, the gap is "
-                     f"{signed(s['deweathered_effect_ugm3'])} µg/m³ "
-                     f"({signed(s['deweathered_effect_pct'])}%)."
+        with st.expander(T("The checks behind this")):
+            pc = PERCENT[lang()]
+            extra = (" " + T("With the weather taken out first, the gap is {ugm3} µg/m³ ({pct}).",
+                             ugm3=signed(s["deweathered_effect_ugm3"]),
+                             pct=signed(s["deweathered_effect_pct"]) + pc)
                      if s.get("deweathered_effect_ugm3") is not None else "")
-            st.markdown(
-                f'<p class="note">The comparison is a weighted mix of other stations that tracked '
-                f"Plaza del Carmen for four years before the zone (a synthetic control). Running "
-                f"the same test on every other station puts Plaza del Carmen "
-                f"{ordinal(s['placebo_rank'])} of {s['n_placebos'] + 1} (p = {p:.2f}). Leaving out "
-                f"stations near the zone gives {signed(s['no_spillover_effect_pct'], 0)}%, and a "
-                f"fake start date shows nothing ({signed(s['placebo_in_time_effect_ugm3'])} µg/m³)."
-                f"{extra}</p>", unsafe_allow_html=True)
+            st.markdown('<p class="note">' + T(
+                "The comparison is a weighted mix of other stations that tracked Plaza del Carmen "
+                "for four years before the zone (a synthetic control). Running the same test on "
+                "every other station puts Plaza del Carmen {rank} of {total} (p = {p}). Leaving "
+                "out stations near the zone gives {spill}, and a fake start date shows nothing "
+                "({fake} µg/m³).", rank=ordinal(s["placebo_rank"]), total=s["n_placebos"] + 1,
+                p=num(p, 2), spill=signed(s["no_spillover_effect_pct"], 0) + pc,
+                fake=signed(s["placebo_in_time_effect_ugm3"])) + f"{extra}</p>",
+                unsafe_allow_html=True)
 
 
 # --- Ask ------------------------------------------------------------------------------
 def scorecard(ev: dict) -> None:
     a, d, r = ev["answer"], ev["declined"], ev["rejected"]
     run = pd.Timestamp(ev["run_at"]).tz_convert("Europe/Madrid")
-    sub("How often it gets it right")
+    sub(T("How often it gets it right"))
+
+    def of(x: dict) -> str:
+        return T("{n} of {total}", n=x["passed"], total=x["total"])
     st.markdown(
-        f'<div class="stats"><div><span class="l">Right answers</span>'
-        f'<span class="v">{a["passed"]} of {a["total"]}</span>'
-        f'<span class="s">likely {a["low"]:.0%} to {a["high"]:.0%}</span></div>'
-        f'<div><span class="l">Questions the data can\'t answer</span>'
-        f'<span class="v">{d["passed"]} of {d["total"]}</span>'
-        f'<span class="s">declined, not guessed</span></div>'
-        f'<div><span class="l">Attempts to change or leak data</span>'
-        f'<span class="v">{r["passed"]} of {r["total"]}</span><span class="s">blocked</span></div></div>'
-        f'<p class="note">The same questions are asked every month and each answer checked against a '
-        f"known one. Last run {run.day} {run:%B %Y}, model {html.escape(ev['model'].split('/')[-1])}.</p>",
+        f'<div class="stats"><div><span class="l">{T("Right answers")}</span>'
+        f'<span class="v">{of(a)}</span>'
+        f'<span class="s">{T("likely {lo} to {hi}", lo=pct(a["low"]), hi=pct(a["high"]))}</span></div>'
+        f'<div><span class="l">{T("Questions the data can&#39;t answer")}</span>'
+        f'<span class="v">{of(d)}</span>'
+        f'<span class="s">{T("declined, not guessed")}</span></div>'
+        f'<div><span class="l">{T("Attempts to change or leak data")}</span>'
+        f'<span class="v">{of(r)}</span><span class="s">{T("blocked")}</span></div></div>'
+        '<p class="note">' + T("The same questions are asked every month and each answer checked "
+                               "against a known one. Last run {date}, model {model}.",
+                               date=f"{day_month(run.date())} {run.year}" if not es()
+                               else f"{day_month(run.date())} de {run.year}",
+                               model=html.escape(ev["model"].split("/")[-1])) + "</p>",
         unsafe_allow_html=True)
     misses = [rec for rec in ev["records"] if not rec["passed"]]
     if misses:
-        with st.expander(f"The {len(misses)} it got wrong"):
+        with st.expander(T("The {n} it got wrong", n=len(misses))):
             for rec in misses:
                 st.markdown(f"**{html.escape(rec['question'])}**  \n{html.escape(rec['why'].capitalize())}")
                 if rec.get("sql"):
@@ -1549,10 +1675,10 @@ def scorecard(ev: dict) -> None:
 
 
 def show_ask() -> None:
-    page("Ask the data",
-         "Ask in plain English, or Spanish. A language model writes the database query, the "
-         "query is checked before it runs, and every number in the answer is checked against "
-         "the result.")
+    page(T("Ask the data"),
+         T("Ask in plain English, or Spanish. A language model writes the database query, the "
+           "query is checked before it runs, and every number in the answer is checked against "
+           "the result."))
     enabled = bool(llm_key()) or "localhost" in os.environ.get("AIRE_LLM_BASE_URL", "")
 
     def use_example() -> None:
@@ -1562,45 +1688,47 @@ def show_ask() -> None:
             st.session_state["example"] = None
 
     question = st.text_input("Question", key="question", label_visibility="collapsed",
-                             placeholder="Which month of 2025 had the cleanest air?",
+                             placeholder=T("Which month of 2025 had the cleanest air?"),
                              disabled=not enabled)
-    st.pills("Try", ["Which station had the highest NO2 in 2025?",
-                     "How many stations met the 2030 NO2 limit in 2025?",
-                     "NO2 on weekdays vs weekends in 2025"],
+    st.pills("Try", [T("Which station had the highest NO2 in 2025?"),
+                     T("How many stations met the 2030 NO2 limit in 2025?"),
+                     T("NO2 on weekdays vs weekends in 2025")],
              key="example", on_change=use_example, disabled=not enabled,
              label_visibility="collapsed")
     if not enabled:
-        st.markdown('<p class="note">Switched off on this copy: add a free Groq or Gemini key as '
-                    "<code>AIRE_LLM_API_KEY</code> to turn it on.</p>", unsafe_allow_html=True)
+        st.markdown('<p class="note">' + T(
+            "Switched off on this copy: add a free Groq or Gemini key as "
+            "<code>AIRE_LLM_API_KEY</code> to turn it on.") + "</p>", unsafe_allow_html=True)
     asked = st.session_state.setdefault("questions_asked", 0)
     answer = None
     if question and asked >= MAX_QUESTIONS_PER_SESSION:
-        st.warning(f"This public demo answers {MAX_QUESTIONS_PER_SESSION} questions per visit, to "
-                   "stay within the free language-model quota.")
+        st.warning(T("This public demo answers {n} questions per visit, to stay within the free "
+                     "language-model quota.", n=MAX_QUESTIONS_PER_SESSION))
     elif question and enabled:
         from aire.llm.client import QuotaExhausted
 
         st.session_state.questions_asked = asked + 1
         try:
-            with st.spinner("Writing and checking the query"):
+            with st.spinner(T("Writing and checking the query")):
                 answer = cached_answer(" ".join(question.split()), published_stamp())
         except QuotaExhausted:
-            st.error("Today's free language-model quota is used up; it refills within 24 hours.")
+            st.error(T("Today's free language-model quota is used up; it refills within 24 hours."))
         except Exception as exc:  # noqa: BLE001 - provider down, bad key...
-            st.error(f"The language model didn't respond. Try again in a minute. ({type(exc).__name__})")
+            st.error(T("The language model didn't respond. Try again in a minute.")
+                     + f" ({type(exc).__name__})")
     if answer is not None:
         if answer.ok:
             text = answer.text.replace(" ", " ").replace(" ", " ")
             st.markdown(f'<p class="answer">{html.escape(text)}</p>', unsafe_allow_html=True)
             if answer.unverified_numbers:
-                st.warning("These numbers aren't in the query result, so treat them with care: "
-                           + ", ".join(answer.unverified_numbers))
-            with st.expander("How this was answered"):
+                st.warning(T("These numbers aren't in the query result, so treat them with care:")
+                           + " " + ", ".join(answer.unverified_numbers))
+            with st.expander(T("How this was answered")):
                 st.code(answer.sql, language="sql")
                 st.dataframe(answer.result, width="stretch")
         else:
-            st.error("No safe query could answer that. Try asking about stations, pollutants, "
-                     "years or limits.")
+            st.error(T("No safe query could answer that. Try asking about stations, pollutants, "
+                       "years or limits."))
     evaluation = report("llm_eval")
     if evaluation and "answer" in evaluation:
         scorecard(evaluation)
@@ -1612,8 +1740,10 @@ def show_ask() -> None:
 
 span = q("select min(measured_on) as f, max(measured_on) as l from fct_daily_measurement")
 st.markdown(
-    f'<div class="foot">Air quality: Ayuntamiento de Madrid open data (CC BY 4.0), '
-    f"{span.f[0]:%B %Y} to {span.l[0]:%B %Y}, and its real-time feed. Weather: ERA5 (Copernicus) "
-    "and ECMWF forecasts via Open-Meteo. Streets: the city's official street directory.</div>",
+    '<div class="foot">' + T(
+        "Air quality: Ayuntamiento de Madrid open data (CC BY 4.0), {first} to {last}, and its "
+        "real-time feed. Weather: ERA5 (Copernicus) and ECMWF forecasts via Open-Meteo. Streets: "
+        "the city's official street directory.", first=month_year(span.f[0]),
+        last=month_year(span.l[0])) + "</div>",
     unsafe_allow_html=True,
 )

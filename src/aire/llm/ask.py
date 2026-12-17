@@ -69,13 +69,15 @@ SQL that was run:
 Result (CSV, first {n} rows):
 {table}
 
-Answer the question in one to three sentences, using ONLY numbers that appear in the
-result. Name the pollutant and include units. Write months as names (July, not 7). If the
+Answer the question in one to three sentences, in the language of the question, using ONLY
+numbers that appear in the result. Name the pollutant and include units. Write months as
+names (July, or julio in Spanish; not 7). If the
 question named no pollutant and the SQL used NO2, say that the answer is for nitrogen
 dioxide. If the result is empty, say that no data matched."""
 
 _SQL_BLOCK = re.compile(r"```(?:sql)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?")
+_DECIMAL_COMMA = re.compile(r"(?<=\d),(?=\d{1,2}(?!\d))")  # 22,5 in a Spanish answer is 22.5
 _POLLUTANT_TOKENS = re.compile(r"PM2\.5|PM10|NO2|NOx|SO2|O3|µg/m³|mg/m³|m³|m3", re.IGNORECASE)
 
 
@@ -130,7 +132,7 @@ def grounding_check(answer: str, result: pd.DataFrame, question: str = "") -> li
     that appears nowhere in the data is a red flag worth showing the reader.
     """
     def numbers(text: str) -> list[str]:
-        return _NUMBER.findall(_POLLUTANT_TOKENS.sub(" ", text))
+        return _NUMBER.findall(_DECIMAL_COMMA.sub(".", _POLLUTANT_TOKENS.sub(" ", text)))
 
     known_text = " ".join(result.astype(str).to_numpy().ravel().tolist()) + " " + question
     known_tokens = set(numbers(known_text))
