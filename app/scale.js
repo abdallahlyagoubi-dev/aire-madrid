@@ -18,7 +18,13 @@ function hash(s) {
   return ((h >>> 0) % 1000) / 1000;
 }
 
-const fmt = v => (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v).toString());
+// numbers as the page writes them: 9.5 in English, 9,5 in Spanish
+let comma = false;
+const fmt = v => {
+  const s = Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v).toString();
+  return comma ? s.replace('.', ',') : s;
+};
+const fill = (t, kw) => t.replace(/\{(\w+)\}/g, (_, k) => kw[k]);
 const PLAY = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>';
 
@@ -35,6 +41,8 @@ export default function (component) {
   }
   S.base = data.base;
   if (S.cleanup) S.cleanup();
+  comma = data.lang === 'es';
+  const tx = data.text || {};
 
   const frames = data.frames, items = data.items, max = data.max;
   let cur = Math.min(Math.max(data.start || 0, 0), frames.length - 1);
@@ -61,13 +69,13 @@ export default function (component) {
     const bar = div('ctrl slide', root);
     playBtn = document.createElement('button');
     playBtn.type = 'button'; playBtn.className = 'play';
-    playBtn.setAttribute('aria-label', 'Play');
+    playBtn.setAttribute('aria-label', tx.play || 'Play');
     playBtn.innerHTML = PLAY;
     bar.appendChild(playBtn);
     yearEl = div('yr', bar);
     slider = document.createElement('input');
     slider.type = 'range'; slider.min = 0; slider.max = frames.length - 1; slider.step = 1;
-    slider.setAttribute('aria-label', data.slider_label || 'Year');
+    slider.setAttribute('aria-label', data.slider_label || tx.year || 'Year');
     bar.appendChild(slider);
     slider.addEventListener('input', () => { stop(); go(+slider.value); });
     playBtn.addEventListener('click', () => (playing ? stop() : play()));
@@ -292,7 +300,7 @@ export default function (component) {
     const d = dots[id];
     if (!d || d.v === null) return;
     const row = d.row, range = row[2] !== null && row[2] !== undefined
-      ? `<br>likely ${fmt(row[2])} to ${fmt(row[3])}` : '';
+      ? `<br>${fill(tx.likely || 'likely {lo} to {hi}', { lo: fmt(row[2]), hi: fmt(row[3]) })}` : '';
     tip.innerHTML = `<b>${d.it.name}</b>${d.it.note ? ` <span>${d.it.note}</span>` : ''}` +
       `<br><b>${fmt(d.v)}</b> ${data.unit}${range}`;
     const fr = field.getBoundingClientRect(), rr = root.getBoundingClientRect();
@@ -314,7 +322,7 @@ export default function (component) {
   function play() {
     if (cur >= frames.length - 1) go(0);
     playing = true;
-    playBtn.innerHTML = PAUSE; playBtn.setAttribute('aria-label', 'Pause');
+    playBtn.innerHTML = PAUSE; playBtn.setAttribute('aria-label', tx.pause || 'Pause');
     const step = () => {
       if (!playing) return;
       if (cur >= frames.length - 1) { stop(); return; }
@@ -325,7 +333,7 @@ export default function (component) {
   }
   function stop() {
     playing = false; clearTimeout(timer);
-    if (playBtn) { playBtn.innerHTML = PLAY; playBtn.setAttribute('aria-label', 'Play'); }
+    if (playBtn) { playBtn.innerHTML = PLAY; playBtn.setAttribute('aria-label', tx.play || 'Play'); }
   }
 
   // --- first view: the dots settle in, then (for years) play once

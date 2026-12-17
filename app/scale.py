@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import streamlit as st
+from i18n import T, lang
 from touchmap import _relay
 
 from aire.theme import HAIRLINE, MUTED, NIGHT, RAISED, SKY, TEXT
@@ -144,10 +145,10 @@ _SCALE = st.components.v2.component("aire_scale", css=CSS, js=JS)
 def daily_bands(who: float, eu: float, colors: list[str]) -> list[dict]:
     """A day's NO₂: the WHO 24-hour guideline and the EU daily limit."""
     return [
-        {"to": who, "label": "WHO guideline met", "short": f"≤{who:g}", "color": colors[0]},
-        {"to": eu, "label": "Within the EU limit", "short": f"{who:g}–{eu:g}",
+        {"to": who, "label": T("WHO guideline met"), "short": f"≤{who:g}", "color": colors[0]},
+        {"to": eu, "label": T("Within the EU limit"), "short": f"{who:g}–{eu:g}",
          "color": colors[2]},
-        {"to": 10_000, "label": "Above the EU limit", "short": f">{eu:g}", "color": colors[3]},
+        {"to": 10_000, "label": T("Above the EU limit"), "short": f">{eu:g}", "color": colors[3]},
     ]
 
 
@@ -155,12 +156,12 @@ def annual_bands(lim: dict[str, float], colors: list[str]) -> list[dict]:
     """A year's average: WHO guideline, the 2030 limit, today's limit."""
     who, eu30, eu08 = lim["who_2021"], lim["eu_2030"], lim["eu_2008"]
     return [
-        {"to": who, "label": "WHO guideline met", "short": f"≤{who:g}", "color": colors[0]},
-        {"to": eu30, "label": "2030 limit met", "short": f"{who:g}–{eu30:g}",
+        {"to": who, "label": T("WHO guideline met"), "short": f"≤{who:g}", "color": colors[0]},
+        {"to": eu30, "label": T("2030 limit met"), "short": f"{who:g}–{eu30:g}",
          "color": colors[1]},
-        {"to": eu08, "label": "Today's limit met", "short": f"{eu30:g}–{eu08:g}",
+        {"to": eu08, "label": T("Today's limit met"), "short": f"{eu30:g}–{eu08:g}",
          "color": colors[2]},
-        {"to": 10_000, "label": "Above the limit", "short": f">{eu08:g}", "color": colors[3]},
+        {"to": 10_000, "label": T("Above the limit"), "short": f">{eu08:g}", "color": colors[3]},
     ]
 
 
@@ -177,9 +178,12 @@ def dot_scale(frames: list[dict], items: dict[str, dict], bands: list[dict], *, 
         "start": start, "controls": controls, "autoplay": autoplay, "pickable": pickable,
         "dot": dot, "stagger": stagger, "flag_max": flag_max, "legend": legend or [],
         "caption": caption, "unit": "µg/m³", "selected": selected, "trail": trail,
+        "lang": lang(), "text": {"likely": T("likely {lo} to {hi}"), "play": T("Play"),
+                                 "pause": T("Pause"), "year": T("Year")},
     }
     # a new selection or a new day moves the dots; anything else redraws the picture
-    shown = json.dumps([frames, items, bands, max_value, controls], sort_keys=True, default=str)
+    shown = json.dumps([frames, items, bands, max_value, controls, lang()], sort_keys=True,
+                       default=str)
     payload["base"] = f"{key}:{hashlib.sha1(shown.encode()).hexdigest()}"
     result = _SCALE(data=payload, key=key, on_picked_change=_relay(key, on_pick))
     return getattr(result, "picked", None) if result is not None else None

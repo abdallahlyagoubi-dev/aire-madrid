@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import math
 
+from i18n import T, compass, es, num
+
 from aire.theme import HAIRLINE, MUTED, NIGHT, TEXT, haze
 
 W, H = 160, 60
@@ -119,11 +121,12 @@ def lid_tile(w: dict, hourly: list[dict] | None, no2: float, month: str, uid: st
              f'<line x1="0" x2="{W}" y1="{ground}" y2="{ground}" stroke="{HAIRLINE}" stroke-width="1"/>')
     below = mean < 230
     rank = w.get("mixing_rank", 0.5)
-    note = (", very low for " + month) if rank <= 0.15 else (", high for " + month) if rank >= 0.85 else ""
-    caption = ("Below the tops of the Cuatro Torres: fumes stay near the street" if below
-               else "Above the Cuatro Torres: fumes spread up and thin out") + note + "."
-    return tile("Lid of air", f"{mean:,}<small>m</small>",
-                _svg(body, f"Air mixes up to {mean} metres on average"), caption)
+    note = (T(", very low for {month}", month=month) if rank <= 0.15
+            else T(", high for {month}", month=month) if rank >= 0.85 else "")
+    caption = (T("Below the tops of the Cuatro Torres: fumes stay near the street") if below
+               else T("Above the Cuatro Torres: fumes spread up and thin out")) + note + "."
+    return tile(T("Lid of air"), f"{num(mean)}<small>m</small>",
+                _svg(body, T("Air mixes up to {m} metres on average", m=num(mean))), caption)
 
 
 # --- wind --------------------------------------------------------------------------------
@@ -156,24 +159,25 @@ def wind_tile(w: dict, hourly: list[dict] | None, month: str) -> str:
                  f'opacity="0.07"/><path d="{line}" fill="none" stroke="{MUTED}" stroke-width="1.4"/>'
                  f'<line x1="64" x2="{W - 4}" y1="54" y2="54" stroke="{HAIRLINE}"/>'
                  f'<text x="{W - 4}" y="{min(p[1] for p in pts) - 4:.1f}" text-anchor="end" '
-                 f'font-size="9.5" fill="{MUTED}">up to {max(speeds)}</text>')
+                 f'font-size="9.5" fill="{MUTED}">{T("up to {n}", n=max(speeds))}</text>')
     rank = w.get("wind_rank", 0.5)
-    note = (f", very calm for {month}" if rank <= 0.15 else f", windy for {month}" if rank >= 0.85
-            else "")
-    return tile("Wind", f"{w['wind_mean_kmh']}<small>km/h</small>",
-                _svg(body, f"Wind from the {w['wind_from']}"),
-                f"From the {w['wind_from']}{note}.")
+    note = (T(", very calm for {month}", month=month) if rank <= 0.15
+            else T(", windy for {month}", month=month) if rank >= 0.85 else "")
+    where = compass(w["wind_from"])
+    return tile(T("Wind"), f"{w['wind_mean_kmh']}<small>km/h</small>",
+                _svg(body, T("Wind from the {where}", where=where)),
+                T("From the {where}", where=where) + f"{note}.")
 
 
 # --- temperature -------------------------------------------------------------------------
 def temp_tile(w: dict, hourly: list[dict] | None, uid: str, now_h: float | None) -> str:
     lo_t, hi_t = w["temperature_min_c"], w["temperature_max_c"]
-    value = f"{_deg(lo_t)} to {_deg(hi_t)}"
+    value = T("{lo} to {hi}", lo=_deg(lo_t), hi=_deg(hi_t))
     if not hourly:
         body = (f'<defs><linearGradient id="tb{uid}"><stop offset="0" stop-color="{temp_color(lo_t)}"/>'
                 f'<stop offset="1" stop-color="{temp_color(hi_t)}"/></linearGradient></defs>'
                 f'<rect x="4" y="22" width="{W - 8}" height="6" rx="3" fill="url(#tb{uid})"/>')
-        return tile("Temperature", value, _svg(body, "Temperature range"), "")
+        return tile(T("Temperature"), value, _svg(body, T("Temperature range")), "")
     ts = [h["t"] for h in hourly]
     lo, hi = min(ts), max(ts)
     span = max(hi - lo, 5.0)
@@ -202,8 +206,9 @@ def temp_tile(w: dict, hourly: list[dict] | None, uid: str, now_h: float | None)
                  f'stroke="{TEXT}" stroke-width="1" opacity="0.25"/>'
                  f'<circle cx="{_hour_x(now_h):.1f}" cy="{y(t_now):.1f}" r="3.8" fill="{TEXT}" '
                  f'stroke="{NIGHT}" stroke-width="2"/>')
-    caption = f"Coldest around {hourly[i_lo]['h']:02d}:00, warmest around {hourly[i_hi]['h']:02d}:00."
-    return tile("Temperature", value, _svg(body, "Temperature through the day"), caption)
+    caption = T("Coldest around {cold}, warmest around {warm}.",
+                cold=f"{hourly[i_lo]['h']:02d}:00", warm=f"{hourly[i_hi]['h']:02d}:00")
+    return tile(T("Temperature"), value, _svg(body, T("Temperature through the day")), caption)
 
 
 def _deg(v: float) -> str:
@@ -215,9 +220,10 @@ def _deg(v: float) -> str:
 def rain_tile(w: dict, hourly: list[dict] | None) -> str:
     mm = w["precipitation_mm"]
     dry = mm < 0.1
-    value = "Dry" if dry else f"{mm:g}<small>mm</small>"
+    value = T("Dry") if dry else f"{_mm(mm)}<small>mm</small>"
     if not hourly:
-        return tile("Rain", value, "", "No rain expected." if dry else f"Over {w['rain_hours']} h.")
+        return tile(T("Rain"), value, "", T("No rain expected.") if dry
+                    else T("Over {n} h.", n=w["rain_hours"]))
     ps = [h["p"] for h in hourly]
     top = max(max(ps), 1.5)
     base, room, bw = H - 10, H - 16, 3.6
@@ -234,18 +240,23 @@ def rain_tile(w: dict, hourly: list[dict] | None) -> str:
                    f'fill="{MUTED}">{h:02d}</text>' for h in (0, 12, 23))
     body = bars + axis
     if dry:
-        caption = "No rain expected."
+        caption = T("No rain expected.")
     else:
         wet = ps.index(max(ps))
-        caption = f"Over {w['rain_hours']} h, heaviest around {hourly[wet]['h']:02d}:00. Rain washes NO₂ out."
-    return tile("Rain", value, _svg(body, "Rain hour by hour"), caption)
+        caption = T("Over {n} h, heaviest around {when}. Rain washes NO₂ out.",
+                    n=w["rain_hours"], when=f"{hourly[wet]['h']:02d}:00")
+    return tile(T("Rain"), value, _svg(body, T("Rain hour by hour")), caption)
+
+
+def _mm(mm: float) -> str:
+    return f"{mm:g}".replace(".", ",") if es() else f"{mm:g}"
 
 
 # --- cloud -------------------------------------------------------------------------------
 def sky_tile(w: dict, hourly: list[dict] | None, uid: str) -> str:
-    value = f"{w['cloud_cover_pct']}<small>% cloud</small>"
+    value = T("{pct}<small>% cloud</small>", pct=w["cloud_cover_pct"])
     if not hourly:
-        return tile("Sky", value, "", "")
+        return tile(T("Sky"), value, "", "")
     cells, cw = "", (W - 10) / 24
     for i, h in enumerate(hourly):
         e = h["e"]
@@ -257,9 +268,9 @@ def sky_tile(w: dict, hourly: list[dict] | None, uid: str) -> str:
     axis = "".join(f'<text x="{5 + (hh + 0.5) * cw:.1f}" y="{H - 4}" text-anchor="middle" font-size="9.5" '
                    f'fill="{MUTED}">{hh:02d}</text>' for hh in (0, 12, 23))
     clearest = min(range(6, 20), key=lambda i: hourly[i]["c"])
-    caption = (f"Clearest around {hourly[clearest]['h']:02d}:00. Humidity {w['humidity_pct']}%."
-               if "humidity_pct" in w else "")
-    return tile("Sky", value, _svg(cells + axis, "Cloud cover hour by hour"), caption)
+    caption = (T("Clearest around {when}. Humidity {rh}%.", when=f"{hourly[clearest]['h']:02d}:00",
+                 rh=w["humidity_pct"]) if "humidity_pct" in w else "")
+    return tile(T("Sky"), value, _svg(cells + axis, T("Cloud cover hour by hour")), caption)
 
 
 # --- daylight ----------------------------------------------------------------------------
@@ -300,15 +311,16 @@ def daylight_tile(sun: dict, uid: str, now_h: float | None) -> str:
     for x, when in ((p[0][0], sun["rise"]), (p[3][0], sun["set"])):
         body += f'<text x="{x}" y="{H}" text-anchor="middle" font-size="9.5" fill="{MUTED}">{when}</text>'
     if f is None:
-        caption = "Sunrise to sunset."
+        caption = T("Sunrise to sunset.")
     elif f < 0:
-        caption = f"The sun rises at {sun['rise']}."
+        caption = T("The sun rises at {time}.", time=sun["rise"])
     elif f > 1:
-        caption = f"The sun set at {sun['set']}."
+        caption = T("The sun set at {time}.", time=sun["set"])
     else:
-        caption = f"The sun sets at {sun['set']}."
-    return tile("Daylight", f"{mins // 60}<small>h</small> {mins % 60:02d}<small>min</small>",
-                _svg(body, f"Sunrise {sun['rise']}, sunset {sun['set']}"), caption)
+        caption = T("The sun sets at {time}.", time=sun["set"])
+    return tile(T("Daylight"), f"{mins // 60}<small>h</small> {mins % 60:02d}<small>min</small>",
+                _svg(body, T("Sunrise {rise}, sunset {set}", rise=sun["rise"], set=sun["set"])),
+                caption)
 
 
 def weather_tiles(day: dict, no2: float, month: str, now_h: float | None, full: bool) -> str:

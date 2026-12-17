@@ -11,11 +11,23 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const x = hex(a), y = hex(b);
   return '#' + x.map((v, i) => Math.round(lerp(v, y[i], t)).toString(16).padStart(2, '0')).join(''); };
-const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+// Every word on the picture comes from Python in the page's language (data.text); these
+// are the English ones, for a payload without them.
+const EN = {
+  compass: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+  rainWords: ['Light', 'Moderate', 'Heavy', 'Very heavy'],
+  skyWords: ['clear', 'some cloud', 'cloudy', 'overcast'],
+  now: 'Now', cloud: 'cloud', rain: 'rain', noRain: 'No rain', dry: 'No rain in these two days',
+  wind: 'Wind {w} km/h from the {dir}', mixes: 'Air mixes up to <b>{m} m</b>',
+  rainy: '{word} rain, <b>{mm} mm</b>', cover: ', cloud {c}%',
+};
+let tx = EN, locale = 'en';
+const fill = (t, kw) => t.replace(/\{(\w+)\}/g, (_, k) => kw[k]);
+const dec = s => (locale === 'es' ? String(s).replace('.', ',') : String(s));
 // rain in an hour, as AEMET names it: light under 2 mm, moderate to 15, heavy to 30
-const rainWord = mm => (mm < 2 ? 'Light' : mm < 15 ? 'Moderate' : mm < 30 ? 'Heavy' : 'Very heavy');
+const rainWord = mm => tx.rainWords[mm < 2 ? 0 : mm < 15 ? 1 : mm < 30 ? 2 : 3];
 const rainK = mm => Math.min(Math.sqrt(mm / 6), 1);  // 0 to 1, how hard it rains, for drawing
-const compass = d => COMPASS[Math.round(((d % 360) + 360) % 360 / 45) % 8];
+const compass = d => tx.compass[Math.round(((d % 360) + 360) % 360 / 45) % 8];
 
 function skyColor(e, cloud) {
   // night -> twilight -> day, by the sun's elevation; cloud greys it a little
@@ -46,6 +58,8 @@ function sky(component) {
   if (st.sig === data.sig) return;
   st.sig = data.sig;
   if (st.wrap) st.wrap.remove();
+  tx = { ...EN, ...(data.text || {}) };
+  locale = data.lang || 'en';
 
   const hours = data.days.flatMap((d, di) => d.hourly.map(h => ({ ...h, di })));
   // as wide as the page on a computer; on a phone, wider than the screen and swiped sideways
@@ -179,7 +193,7 @@ function sky(component) {
     [[lo, 'below'], [hi, 'above']].forEach(([[h, i], where]) => {
       const y = yOf(h.m) + (where === 'above' ? -8 : 16);
       el('text', { x: xOf(i), y: Math.max(top + 14, Math.min(ground - 4, y)), class: 'lbl lid', 'text-anchor': 'middle' },
-         svg, `${h.m.toLocaleString('en')} m`);
+         svg, `${h.m.toLocaleString(locale)} m`);
     });
   });
 
@@ -220,7 +234,7 @@ function sky(component) {
   const lit = h => Math.min(Math.max((h.e + 6) / 16, 0), 1);
   hours.forEach((h, i) => el('stop', { offset: (xOf(i) - L) / (W - L - R),
     'stop-color': mix('#4D5D70', '#E6ECF1', lit(h)) }, cg));
-  const skyWord = c => (c < 12 ? 'clear' : c < 45 ? 'some cloud' : c < 85 ? 'cloudy' : 'overcast');
+  const skyWord = c => tx.skyWords[c < 12 ? 0 : c < 45 ? 1 : c < 85 ? 2 : 3];
   const thick = c => 1 + (c / 100) * 11;
   const bank = el('g', { fill: 'url(#cloudg)', opacity: 0.92 }, svg);
   const topEdge = hours.map((h, i) => [xOf(i), cMid + 4 - thick(h.c)]);
@@ -245,7 +259,7 @@ function sky(component) {
     }
     i = j + 1;
   }
-  el('text', { x: W - R + 6, y: cMid + 4, class: 'lbl' }, svg, 'cloud');
+  el('text', { x: W - R + 6, y: cMid + 4, class: 'lbl' }, svg, tx.cloud);
 
   // rain, hour by hour: a bar per hour, on a square-root scale so light rain still shows,
   // with dashed guides at 2 mm (AEMET's line between light and moderate rain) and 6 mm
@@ -282,11 +296,11 @@ function sky(component) {
     if (h.p < prev || h.p < next || i - lastLabel < 3) return;
     lastLabel = i;
     el('text', { x: xOf(i), y: Math.min(rY(h.p), rBase - 3) - 5, class: 'lbl r', 'text-anchor': 'middle' },
-       svg, h.p >= 10 ? `${Math.round(h.p)}` : h.p.toFixed(1));
+       svg, h.p >= 10 ? `${Math.round(h.p)}` : dec(h.p.toFixed(1)));
   });
   if (!wet) el('text', { x: (L + W - R) / 2, y: rBase - 12, class: 'lbl', 'text-anchor': 'middle' },
-               svg, 'No rain in these two days');
-  el('text', { x: W - R + 6, y: rBase + 4, class: 'lbl' }, svg, 'rain');
+               svg, tx.dry);
+  el('text', { x: W - R + 6, y: rBase + 4, class: 'lbl' }, svg, tx.rain);
 
   // wind: arrows point where the air goes, bigger when it blows harder
   hours.forEach((h, i) => {
@@ -325,8 +339,9 @@ function sky(component) {
   if (data.now !== null && data.now >= 0 && data.now < N) {
     const x = xOf(data.now);
     el('line', { x1: x, x2: x, y1: top - 2, y2: ground, stroke: '#7CC4F0', 'stroke-width': 1.5 }, svg);
-    el('rect', { x: x - 18, y: top - 4, width: 36, height: 17, rx: 8.5, fill: '#7CC4F0' }, svg);
-    el('text', { x, y: top + 8, 'text-anchor': 'middle', fill: '#0E1A26', 'font-size': 11, 'font-weight': 600 }, svg, 'Now');
+    const pw = 14 + tx.now.length * 6.4;  // the pill fits the word: Now, Ahora
+    el('rect', { x: x - pw / 2, y: top - 4, width: pw, height: 17, rx: 8.5, fill: '#7CC4F0' }, svg);
+    el('text', { x, y: top + 8, 'text-anchor': 'middle', fill: '#0E1A26', 'font-size': 11, 'font-weight': 600 }, svg, tx.now);
     // and on the time ribbon, so you can find the current hour from the bottom too
     el('line', { x1: x, x2: x, y1: ground, y2: tBar - 2, stroke: '#7CC4F0', 'stroke-width': 1,
                  'stroke-dasharray': '2 4', opacity: 0.45 }, svg);
@@ -343,9 +358,10 @@ function sky(component) {
     cross.setAttribute('x1', xOf(i)); cross.setAttribute('x2', xOf(i)); cross.setAttribute('opacity', 0.5);
     tip.innerHTML = `<b>${d.short} ${String(h.h).padStart(2, '0')}:00</b><br>` +
       `<span class="big">${Math.round(h.t)}°C</span><br>` +
-      `Wind ${h.w} km/h from the ${compass(h.d)}<br>` +
-      `Air mixes up to <b>${h.m.toLocaleString('en')} m</b><br>` +
-      (h.p >= 0.1 ? `${rainWord(h.p)} rain, <b>${h.p} mm</b>` : 'No rain') + `, cloud ${h.c}%`;
+      fill(tx.wind, { w: h.w, dir: compass(h.d) }) + '<br>' +
+      fill(tx.mixes, { m: h.m.toLocaleString(locale) }) + '<br>' +
+      (h.p >= 0.1 ? fill(tx.rainy, { word: rainWord(h.p), mm: dec(h.p) }) : tx.noRain) +
+      fill(tx.cover, { c: h.c });
     const wr = wrap.getBoundingClientRect(), px = r.left - wr.left + xOf(i) / W * r.width;
     tip.style.left = Math.min(Math.max(px + 12, 4), wr.width - 210) + 'px';
     tip.style.top = '46px';

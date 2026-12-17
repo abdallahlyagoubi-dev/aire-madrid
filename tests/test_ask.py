@@ -74,6 +74,12 @@ def test_grounding_check_flags_invented_numbers():
     assert grounding_check("It was 45.2 µg/m³, up 12% on 2019.", result) == ["45.2", "12", "2019"]
 
 
+def test_grounding_check_reads_spanish_decimal_commas():
+    result = pd.DataFrame({"station_name": ["Plaza Elíptica"], "mean_value": [31.69]})
+    assert grounding_check("Fue de 31,7 µg/m³ de NO2.", result) == []
+    assert grounding_check("Fue de 45,2 µg/m³.", result) == ["45.2"]
+
+
 def test_results_match_is_lenient_about_presentation_only():
     gold = pd.DataFrame({"station_name": ["A", "B"], "v": [1.04, 2.0]})
     same = pd.DataFrame({"value": [2.0, 1.0], "name": ["b", "a"], "extra": [0, 0]})
