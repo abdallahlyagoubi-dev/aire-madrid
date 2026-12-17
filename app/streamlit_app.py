@@ -654,7 +654,7 @@ st.markdown(TILES_CSS, unsafe_allow_html=True)
 
 tab = st.segmented_control(
     "Section", list(TABS), format_func=lambda t: f":material/{TABS[t]}: {T(t)}", default="Today",
-    key="nav", label_visibility="collapsed") or "Today"
+    key="nav", required=True, label_visibility="collapsed") or "Today"
 scroll_to_top_on_change(tab)
 
 
@@ -1056,7 +1056,7 @@ def show_today() -> None:
                               "Switch the day to watch them move."))
     names = [day_name(pd.Timestamp(d["date"]), today) for d in days]
     dates = [d["date"] for d in days]
-    pick = st.segmented_control("Day", dates, default=current["date"], key="fday",
+    pick = st.segmented_control("Day", dates, default=current["date"], key="fday", required=True,
                                 format_func=lambda d: day_name(pd.Timestamp(d), today),
                                 label_visibility="collapsed") or current["date"]
     shown = dates.index(pick) if pick in dates else days.index(current)
@@ -1310,7 +1310,8 @@ def show_map() -> None:
                else None)
         modes = ["year", *days]
         mode = (st.segmented_control(
-            "Show", modes, default="year", key="map_mode", label_visibility="collapsed",
+            "Show", modes, default="year", key="map_mode", required=True,
+            label_visibility="collapsed",
             format_func=lambda m: T("Yearly average") if m == "year"
             else day_name(pd.Timestamp(m), madrid_today())) or "year"
             if days else "year")
@@ -1544,10 +1545,12 @@ def show_trends() -> None:
     c1, c2 = st.columns([1, 1.4])
     with c1:
         pol = st.segmented_control("Pollutant", list(POLLUTANT_LABELS), default="NO2", key="pol",
+                                   required=True,
                                    format_func=POLLUTANT_LABELS.get,
                                    label_visibility="collapsed") or "NO2"
     with c2:
         std = st.segmented_control("Compared with", list(STANDARDS), default="eu_2030", key="std",
+                                   required=True,
                                    format_func=lambda s: T(STANDARDS[s]),
                                    label_visibility="collapsed") or "eu_2030"
     table, summary = limits_table(pol, std, first=near[0] if near else None)

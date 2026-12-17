@@ -206,16 +206,21 @@ export default function (component) {
     return [x, y, vw, vh];
   }
 
+  // the strip over the map: the chosen neighbourhood, with the value the map is showing
+  function showBar(name) {
+    const a = name && s.paths[name] ? s.paths[name].__a : null;
+    s.selbar.classList.toggle('on', !!a);
+    if (a) s.selbar.innerHTML =
+      `<b>${a.n}</b><span class="v">${a.v} µg/m³</span><span class="r">${a.r}</span>`;
+  }
+
   function select(name, animated) {
     s.selected = name;
     s.selPath.setAttribute('d', name && s.paths[name] ? s.paths[name].getAttribute('d') : '');
     s.reset.classList.toggle('on', !!name);
     s.hint.style.display = name ? 'none' : '';
     s.gLabels.style.opacity = name ? 0 : 1;  // zoomed in, the strip names the place
-    const a = name && s.paths[name] ? s.paths[name].__a : null;
-    s.selbar.classList.toggle('on', !!a);
-    if (a) s.selbar.innerHTML =
-      `<b>${a.n}</b><span class="v">${a.v} µg/m³</span><span class="r">${a.r}</span>`;
+    showBar(name);
     const to = frame(name);
     animated ? animate(to) : setView(to);
   }
@@ -228,7 +233,7 @@ export default function (component) {
   if (data.pin) { s.pin.setAttribute('cx', data.pin.x); s.pin.setAttribute('cy', data.pin.y); }
   const want = data.selected || null;
   if (want !== s.selected) select(want, s.svg.isConnected && s.started);
-  else setView(s.view);
+  else { showBar(want); setView(s.view); }  // same place, new values (another year or day)
   s.started = true;
 }
 """
