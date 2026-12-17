@@ -137,7 +137,7 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
 
 /* Top bar: the name, Madrid's skyline as the divider, one link. The sky behind the towers
    carries today's NO₂ forecast: clear on a clean day, amber smog on a bad one. */
-.topbar {{ display: grid; grid-template-columns: auto 1fr auto;
+.topbar {{ display: grid; grid-template-columns: 7.8rem 1fr 7.8rem;
   grid-template-areas: "brand sky how" "ground ground ground"; align-items: end;
   column-gap: 32px; padding-top: 4px; margin-bottom: 1.4rem; }}
 .topbar .brand {{ grid-area: brand; color: {TEXT}; font-size: 1.14rem; font-weight: 650;
@@ -155,18 +155,12 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
   transition: opacity 140ms; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38); }}
 .topbar .skytip b {{ color: {TEXT}; font-weight: 600; }}
 .topbar .sky:hover .skytip {{ opacity: 1; }}
-.topbar .how {{ grid-area: how; width: 15.5rem; height: 30px; visibility: hidden; }}
+/* brand and link get columns of the same width, so the skyline sits in the middle */
+.topbar .how {{ grid-area: how; font-size: 0.94rem; padding-bottom: 10px; white-space: nowrap;
+  visibility: hidden; justify-self: end; }}
 .st-key-top {{ position: relative; gap: 0 !important; }}
-/* the language switch and "How it works", over the space the bar keeps for them */
-.st-key-topctl {{ position: absolute; right: 0; bottom: calc(1.4rem + 3px); width: auto !important;
-  z-index: 5; align-items: center; gap: 18px !important; flex-wrap: nowrap !important; }}
-.st-key-topctl > div {{ width: auto !important; }}
-.st-key-lang_switch {{ width: 78px !important; flex: 0 0 78px !important; }}
-/* as wide as the longer of "How it works" and "Cómo funciona", so the switch beside it
-   doesn't jump sideways when the language changes */
-.st-key-how {{ width: 6.7rem !important; flex: 0 0 6.7rem !important; }}
-.st-key-how .stButton, .st-key-how button {{ width: 100%; justify-content: flex-end !important; }}
-.st-key-how button > div {{ justify-content: flex-end !important; }}
+.st-key-how {{ position: absolute; right: 0; bottom: calc(1.4rem - 3px); width: auto !important;
+  z-index: 5; }}
 .st-key-how button {{ min-height: 0 !important; padding: 0 !important; border: none !important;
   background: none !important; color: {MUTED} !important; transition: color 120ms; }}
 .st-key-how button:hover {{ color: {TEXT} !important; }}
@@ -237,6 +231,12 @@ p.cap {{ color: {TEXT}; font-size: 0.98rem; font-weight: 600; margin: 1.6rem 0 0
 .foot {{ color: {MUTED}; font-size: 0.84rem; line-height: 1.6; border-top: 1px solid {HAIRLINE};
   padding-top: 1.3rem; margin-top: 4.5rem; }}
 .foot a {{ color: {SKY}; text-decoration: none; }}
+/* the footer with the language switch: the credits on the left, the switch on the right */
+.st-key-footrow {{ border-top: 1px solid {HAIRLINE}; padding-top: 1.3rem; margin-top: 4.5rem;
+  gap: 2.5rem !important; flex-wrap: nowrap !important; }}
+.st-key-footrow .foot {{ border: none; padding: 0; margin: 0; max-width: 72ch; }}
+.st-key-footrow > div:has(.foot) {{ flex: 1 1 auto !important; }}
+.st-key-footrow .st-key-lang_switch {{ order: 2; width: auto !important; flex: 0 0 auto !important; }}
 
 /* Surfaces */
 .card {{ background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 18px;
@@ -355,8 +355,10 @@ table.lim td.na {{ color: {MUTED}; background: #152435; }}
     "ground ground"; row-gap: 0; margin-bottom: 0.4rem; }}
   .topbar .sky {{ height: auto; aspect-ratio: 1000 / 74; }}
   .topbar .brand, .topbar .how {{ padding-bottom: 0; margin-bottom: 12px; align-self: center; }}
-  .topbar .how {{ width: 12.5rem; }}
-  .st-key-topctl {{ top: 2px; bottom: auto; gap: 12px !important; }}
+  .st-key-how {{ top: 6px; bottom: auto; }}
+  /* the language switch stays up here, small, under the skyline at the right */
+  .st-key-footrow {{ flex-direction: column !important; gap: 1rem !important; margin-top: 3rem; }}
+  .st-key-footrow .st-key-lang_switch {{ order: 0; }}
   /* the tabs become a bar at the bottom of the screen, within thumb reach */
   .st-key-nav {{ position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 1000;
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: rgba(14, 26, 38, 0.94);
@@ -641,15 +643,12 @@ top_bar.markdown(
     f'<header class="topbar"><span class="brand">{T("Madrid air")}</span>'
     f'<div class="sky">{skyline_svg(no2_today, re.sub("<[^>]+>", "", sky_note))}'
     f'<span class="skytip">{sky_note}</span></div>'
-    f'<span class="how" aria-hidden="true"></span>'
+    f'<span class="how" aria-hidden="true">{T("How it works")}</span>'
     f'<div class="ground"></div></header>',
     unsafe_allow_html=True,
 )
 # The language switch and "How it works", side by side at the right of the bar.
-controls = top_bar.container(key="topctl", horizontal=True, gap="small")
-with controls:
-    language_switch(lang(), LANGS, T("Language"), on_pick=set_language)
-if controls.button(T("How it works"), key="how", type="tertiary"):
+if top_bar.button(T("How it works"), key="how", type="tertiary"):
     how_it_works()
 st.markdown(TILES_CSS, unsafe_allow_html=True)
 
@@ -1739,7 +1738,11 @@ def show_ask() -> None:
  "Ask": show_ask}[tab]()
 
 span = q("select min(measured_on) as f, max(measured_on) as l from fct_daily_measurement")
-st.markdown(
+# The footer: where the data comes from, and the language switch.
+foot = st.container(key="footrow", horizontal=True, vertical_alignment="top")
+with foot:
+    language_switch(lang(), LANGS, T("Language"), on_pick=set_language)
+foot.markdown(
     '<div class="foot">' + T(
         "Air quality: Ayuntamiento de Madrid open data (CC BY 4.0), {first} to {last}, and its "
         "real-time feed. Weather: ERA5 (Copernicus) and ECMWF forecasts via Open-Meteo. Streets: "

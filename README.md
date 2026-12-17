@@ -20,8 +20,9 @@ monitoring stations, January 2014 to today, refreshed automatically every month.
   air that traps the fumes, against Madrid's skyline to scale
 - a street search: type an address and see its neighbourhood, nearest station and today's forecast there
 - a plain-English "ask the data" box with guardrails on the language model
+- the whole site in English and in Spanish, with dates and numbers written the Spanish way
 
-**[Open the live dashboard →](https://aire-madrid.streamlit.app)**
+**[Open the live dashboard →](https://aire-madrid.streamlit.app)** · [en español](https://aire-madrid.streamlit.app/?lang=es)
 
 ![The first page: today's and tomorrow's NO₂ forecast for Madrid, each with a picture of the day's sky and drawn weather tiles](docs/screenshot.png)
 
