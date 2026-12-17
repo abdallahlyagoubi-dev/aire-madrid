@@ -25,7 +25,7 @@ CSS = f"""
   padding: 3px; border-radius: 999px; border: 1px solid {HAIRLINE}; background: {RAISED};
   font: 500 13.5px/1 Archivo, -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-tap-highlight-color: transparent; }}
-.globe {{ width: 15px; height: 15px; margin: 0 2px 0 10px; fill: none; stroke: {MUTED};
+.globe {{ width: 15px; height: 15px; margin: 0 7px 0 10px; fill: none; stroke: {MUTED};
   stroke-width: 1.5; flex: 0 0 auto; }}
 .opts {{ position: relative; display: flex; }}
 .thumb {{ position: absolute; z-index: 2; top: 0; left: 0; width: var(--w); height: var(--h);
