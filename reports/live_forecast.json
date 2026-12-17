@@ -1,568 +1,37 @@
 {
-  "issued_at": "2026-12-16T22:30+01:00",
-  "based_on": "2026-12-15",
+  "issued_at": "2026-12-17T04:31+01:00",
+  "based_on": "2026-12-16",
   "weather_model": "ECMWF IFS via Open-Meteo",
   "observed": {
-    "date": "2026-12-15",
-    "city": 49.5,
+    "date": "2026-12-16",
+    "city": 47.2,
     "stations": 22
   },
   "weather_based_on": {
-    "temperature_min_c": 0.3,
-    "temperature_max_c": 10.6,
-    "wind_mean_kmh": 4,
-    "wind_max_kmh": 8,
-    "wind_from": "north-east",
+    "temperature_min_c": -0.7,
+    "temperature_max_c": 10.1,
+    "wind_mean_kmh": 3,
+    "wind_max_kmh": 5,
+    "wind_from": "north",
     "precipitation_mm": 0.0,
     "rain_hours": 0,
-    "cloud_cover_pct": 15,
-    "mixing_mean_m": 68,
+    "cloud_cover_pct": 40,
+    "mixing_mean_m": 96,
     "mixing_min_m": 10,
-    "mixing_max_m": 185,
-    "humidity_pct": 78,
-    "pressure_hpa": 951,
-    "wind_rank": 0.13,
-    "mixing_rank": 0.02
+    "mixing_max_m": 565,
+    "humidity_pct": 84,
+    "pressure_hpa": 948,
+    "wind_rank": 0.01,
+    "mixing_rank": 0.13
   },
   "days": [
     {
-      "date": "2026-12-16",
+      "date": "2026-12-17",
       "horizon": 1,
       "city": {
-        "value": 55.9,
-        "low": 48.8,
-        "high": 59.1
-      },
-      "above_limit": [
-        "Escuelas Aguirre",
-        "Ramón y Cajal",
-        "Villaverde",
-        "Farolillo",
-        "Barajas Pueblo",
-        "Moratalaz",
-        "Cuatro Caminos",
-        "Barrio del Pilar",
-        "Vallecas",
-        "Méndez Álvaro",
-        "Castellana",
-        "Plaza Castilla",
-        "Ensanche de Vallecas",
-        "Plaza Elíptica",
-        "Sanchinarro",
-        "Tres Olivos"
-      ],
-      "stations": [
-        {
-          "code": 17,
-          "name": "Villaverde",
-          "type": "urban background",
-          "value": 83.2,
-          "low": 69.1,
-          "high": 87.5
-        },
-        {
-          "code": 38,
-          "name": "Cuatro Caminos",
-          "type": "urban traffic",
-          "value": 67.2,
-          "low": 53.1,
-          "high": 71.4
-        },
-        {
-          "code": 11,
-          "name": "Ramón y Cajal",
-          "type": "urban traffic",
-          "value": 65.5,
-          "low": 51.4,
-          "high": 69.8
-        },
-        {
-          "code": 40,
-          "name": "Vallecas",
-          "type": "urban background",
-          "value": 64.9,
-          "low": 50.7,
-          "high": 69.1
-        },
-        {
-          "code": 39,
-          "name": "Barrio del Pilar",
-          "type": "urban traffic",
-          "value": 63.5,
-          "low": 49.3,
-          "high": 67.7
-        },
-        {
-          "code": 54,
-          "name": "Ensanche de Vallecas",
-          "type": "urban background",
-          "value": 62.2,
-          "low": 48.1,
-          "high": 66.5
-        },
-        {
-          "code": 47,
-          "name": "Méndez Álvaro",
-          "type": "urban background",
-          "value": 61.2,
-          "low": 47.1,
-          "high": 65.5
-        },
-        {
-          "code": 56,
-          "name": "Plaza Elíptica",
-          "type": "urban traffic",
-          "value": 60.5,
-          "low": 46.4,
-          "high": 64.8
-        },
-        {
-          "code": 48,
-          "name": "Castellana",
-          "type": "urban traffic",
-          "value": 58.4,
-          "low": 44.2,
-          "high": 62.6
-        },
-        {
-          "code": 60,
-          "name": "Tres Olivos",
-          "type": "urban background",
-          "value": 57.9,
-          "low": 43.8,
-          "high": 62.1
-        },
-        {
-          "code": 50,
-          "name": "Plaza Castilla",
-          "type": "urban traffic",
-          "value": 57.4,
-          "low": 43.3,
-          "high": 61.7
-        },
-        {
-          "code": 8,
-          "name": "Escuelas Aguirre",
-          "type": "urban traffic",
-          "value": 56.1,
-          "low": 42.0,
-          "high": 60.4
-        },
-        {
-          "code": 57,
-          "name": "Sanchinarro",
-          "type": "urban background",
-          "value": 56.1,
-          "low": 42.0,
-          "high": 60.3
-        },
-        {
-          "code": 27,
-          "name": "Barajas Pueblo",
-          "type": "urban background",
-          "value": 55.4,
-          "low": 41.3,
-          "high": 59.7
-        },
-        {
-          "code": 18,
-          "name": "Farolillo",
-          "type": "urban background",
-          "value": 52.4,
-          "low": 38.3,
-          "high": 56.6
-        },
-        {
-          "code": 36,
-          "name": "Moratalaz",
-          "type": "urban traffic",
-          "value": 50.2,
-          "low": 36.1,
-          "high": 54.5
-        },
-        {
-          "code": 49,
-          "name": "Parque del Retiro",
-          "type": "urban background",
-          "value": 48.4,
-          "low": 36.7,
-          "high": 54.1
-        },
-        {
-          "code": 16,
-          "name": "Arturo Soria",
-          "type": "urban background",
-          "value": 47.4,
-          "low": 35.6,
-          "high": 53.0
-        },
-        {
-          "code": 4,
-          "name": "Plaza de España",
-          "type": "urban traffic",
-          "value": 47.3,
-          "low": 35.6,
-          "high": 53.0
-        },
-        {
-          "code": 59,
-          "name": "Juan Carlos I",
-          "type": "suburban",
-          "value": 43.6,
-          "low": 31.9,
-          "high": 49.3
-        },
-        {
-          "code": 24,
-          "name": "Casa de Campo",
-          "type": "suburban",
-          "value": 37.5,
-          "low": 26.8,
-          "high": 42.9
-        },
-        {
-          "code": 58,
-          "name": "El Pardo",
-          "type": "suburban",
-          "value": 32.2,
-          "low": 21.5,
-          "high": 37.5
-        }
-      ],
-      "weather": {
-        "temperature_min_c": -0.7,
-        "temperature_max_c": 10.1,
-        "wind_mean_kmh": 3,
-        "wind_max_kmh": 6,
-        "wind_from": "north-east",
-        "precipitation_mm": 0.0,
-        "rain_hours": 0,
-        "cloud_cover_pct": 40,
-        "mixing_mean_m": 97,
-        "mixing_min_m": 10,
-        "mixing_max_m": 565,
-        "humidity_pct": 84,
-        "pressure_hpa": 948,
-        "wind_rank": 0.01,
-        "mixing_rank": 0.13
-      },
-      "hourly": [
-        {
-          "h": 0,
-          "t": 3.2,
-          "w": 3,
-          "d": 3,
-          "p": 0.0,
-          "c": 0,
-          "rh": 87,
-          "m": 20,
-          "e": -70.9
-        },
-        {
-          "h": 1,
-          "t": 2.8,
-          "w": 4,
-          "d": 5,
-          "p": 0.0,
-          "c": 0,
-          "rh": 89,
-          "m": 35,
-          "e": -72.3
-        },
-        {
-          "h": 2,
-          "t": 1.7,
-          "w": 4,
-          "d": 24,
-          "p": 0.0,
-          "c": 0,
-          "rh": 92,
-          "m": 30,
-          "e": -66.0
-        },
-        {
-          "h": 3,
-          "t": 1.2,
-          "w": 2,
-          "d": 6,
-          "p": 0.0,
-          "c": 0,
-          "rh": 93,
-          "m": 15,
-          "e": -56.0
-        },
-        {
-          "h": 4,
-          "t": 0.7,
-          "w": 1,
-          "d": 360,
-          "p": 0.0,
-          "c": 0,
-          "rh": 93,
-          "m": 10,
-          "e": -44.9
-        },
-        {
-          "h": 5,
-          "t": 0.4,
-          "w": 1,
-          "d": 360,
-          "p": 0.0,
-          "c": 0,
-          "rh": 94,
-          "m": 10,
-          "e": -33.5
-        },
-        {
-          "h": 6,
-          "t": -0.1,
-          "w": 2,
-          "d": 27,
-          "p": 0.0,
-          "c": 0,
-          "rh": 94,
-          "m": 15,
-          "e": -22.2
-        },
-        {
-          "h": 7,
-          "t": -0.3,
-          "w": 3,
-          "d": 3,
-          "p": 0.0,
-          "c": 0,
-          "rh": 91,
-          "m": 30,
-          "e": -11.3
-        },
-        {
-          "h": 8,
-          "t": -0.7,
-          "w": 3,
-          "d": 353,
-          "p": 0.0,
-          "c": 0,
-          "rh": 92,
-          "m": 20,
-          "e": -1.0
-        },
-        {
-          "h": 9,
-          "t": -0.7,
-          "w": 3,
-          "d": 42,
-          "p": 0.0,
-          "c": 0,
-          "rh": 93,
-          "m": 20,
-          "e": 8.3
-        },
-        {
-          "h": 10,
-          "t": 1.2,
-          "w": 4,
-          "d": 43,
-          "p": 0.0,
-          "c": 0,
-          "rh": 90,
-          "m": 45,
-          "e": 16.2
-        },
-        {
-          "h": 11,
-          "t": 3.6,
-          "w": 1,
-          "d": 360,
-          "p": 0.0,
-          "c": 2,
-          "rh": 84,
-          "m": 80,
-          "e": 22.2
-        },
-        {
-          "h": 12,
-          "t": 5.8,
-          "w": 2,
-          "d": 105,
-          "p": 0.0,
-          "c": 22,
-          "rh": 74,
-          "m": 160,
-          "e": 25.6
-        },
-        {
-          "h": 13,
-          "t": 7.8,
-          "w": 3,
-          "d": 151,
-          "p": 0.0,
-          "c": 26,
-          "rh": 69,
-          "m": 215,
-          "e": 26.1
-        },
-        {
-          "h": 14,
-          "t": 9.1,
-          "w": 4,
-          "d": 208,
-          "p": 0.0,
-          "c": 100,
-          "rh": 67,
-          "m": 280,
-          "e": 23.7
-        },
-        {
-          "h": 15,
-          "t": 9.6,
-          "w": 4,
-          "d": 202,
-          "p": 0.0,
-          "c": 73,
-          "rh": 67,
-          "m": 435,
-          "e": 18.5
-        },
-        {
-          "h": 16,
-          "t": 10.1,
-          "w": 3,
-          "d": 196,
-          "p": 0.0,
-          "c": 81,
-          "rh": 67,
-          "m": 565,
-          "e": 11.2
-        },
-        {
-          "h": 17,
-          "t": 9.3,
-          "w": 3,
-          "d": 193,
-          "p": 0.0,
-          "c": 70,
-          "rh": 76,
-          "m": 135,
-          "e": 2.3
-        },
-        {
-          "h": 18,
-          "t": 7.5,
-          "w": 3,
-          "d": 207,
-          "p": 0.0,
-          "c": 88,
-          "rh": 82,
-          "m": 35,
-          "e": -7.7
-        },
-        {
-          "h": 19,
-          "t": 6.8,
-          "w": 1,
-          "d": 211,
-          "p": 0.0,
-          "c": 95,
-          "rh": 84,
-          "m": 15,
-          "e": -18.4
-        },
-        {
-          "h": 20,
-          "t": 6.3,
-          "w": 1,
-          "d": 63,
-          "p": 0.0,
-          "c": 99,
-          "rh": 86,
-          "m": 15,
-          "e": -29.6
-        },
-        {
-          "h": 21,
-          "t": 6.0,
-          "w": 3,
-          "d": 24,
-          "p": 0.0,
-          "c": 100,
-          "rh": 89,
-          "m": 30,
-          "e": -41.0
-        },
-        {
-          "h": 22,
-          "t": 6.2,
-          "w": 6,
-          "d": 26,
-          "p": 0.0,
-          "c": 100,
-          "rh": 88,
-          "m": 55,
-          "e": -52.3
-        },
-        {
-          "h": 23,
-          "t": 6.1,
-          "w": 5,
-          "d": 36,
-          "p": 0.0,
-          "c": 100,
-          "rh": 88,
-          "m": 65,
-          "e": -62.8
-        }
-      ],
-      "sun": {
-        "rise": "08:32",
-        "set": "17:49"
-      },
-      "baseline": 31.3,
-      "drivers": [
-        {
-          "group": "Recent NO₂",
-          "ugm3": 10.2
-        },
-        {
-          "group": "Wind",
-          "ugm3": 7.6
-        },
-        {
-          "group": "Mixing height",
-          "ugm3": 4.8
-        },
-        {
-          "group": "Day of the week",
-          "ugm3": 2.3
-        },
-        {
-          "group": "Season",
-          "ugm3": 0.9
-        },
-        {
-          "group": "Rain, cloud and humidity",
-          "ugm3": -0.7
-        },
-        {
-          "group": "Temperature and sun",
-          "ugm3": -0.5
-        },
-        {
-          "group": "Air pressure",
-          "ugm3": 0.1
-        },
-        {
-          "group": "Station",
-          "ugm3": -0.1
-        }
-      ]
-    },
-    {
-      "date": "2026-12-17",
-      "horizon": 2,
-      "city": {
-        "value": 33.3,
-        "low": 21.6,
-        "high": 38.5
+        "value": 29.2,
+        "low": 21.4,
+        "high": 33.3
       },
       "above_limit": [],
       "stations": [
@@ -570,459 +39,459 @@
           "code": 17,
           "name": "Villaverde",
           "type": "urban background",
-          "value": 43.2,
-          "low": 29.8,
-          "high": 49.0
-        },
-        {
-          "code": 40,
-          "name": "Vallecas",
-          "type": "urban background",
-          "value": 39.6,
-          "low": 27.5,
-          "high": 45.6
-        },
-        {
-          "code": 11,
-          "name": "Ramón y Cajal",
-          "type": "urban traffic",
           "value": 38.4,
-          "low": 26.3,
-          "high": 44.5
+          "low": 27.7,
+          "high": 43.8
         },
         {
           "code": 8,
           "name": "Escuelas Aguirre",
           "type": "urban traffic",
-          "value": 38.0,
-          "low": 25.9,
-          "high": 44.1
-        },
-        {
-          "code": 48,
-          "name": "Castellana",
-          "type": "urban traffic",
-          "value": 37.8,
-          "low": 25.7,
-          "high": 43.9
+          "value": 34.9,
+          "low": 24.1,
+          "high": 40.2
         },
         {
           "code": 50,
           "name": "Plaza Castilla",
           "type": "urban traffic",
-          "value": 36.7,
-          "low": 24.6,
-          "high": 42.8
+          "value": 34.5,
+          "low": 23.8,
+          "high": 39.9
         },
         {
-          "code": 27,
-          "name": "Barajas Pueblo",
+          "code": 40,
+          "name": "Vallecas",
           "type": "urban background",
-          "value": 36.3,
-          "low": 24.1,
-          "high": 42.3
+          "value": 34.4,
+          "low": 23.7,
+          "high": 39.8
         },
         {
-          "code": 38,
-          "name": "Cuatro Caminos",
+          "code": 48,
+          "name": "Castellana",
           "type": "urban traffic",
-          "value": 36.3,
-          "low": 24.2,
-          "high": 42.3
+          "value": 34.3,
+          "low": 23.5,
+          "high": 39.6
+        },
+        {
+          "code": 11,
+          "name": "Ramón y Cajal",
+          "type": "urban traffic",
+          "value": 33.6,
+          "low": 22.8,
+          "high": 38.9
         },
         {
           "code": 56,
           "name": "Plaza Elíptica",
           "type": "urban traffic",
-          "value": 35.6,
-          "low": 23.4,
-          "high": 41.6
+          "value": 33.2,
+          "low": 22.5,
+          "high": 38.5
         },
         {
-          "code": 39,
-          "name": "Barrio del Pilar",
-          "type": "urban traffic",
-          "value": 35.4,
-          "low": 23.3,
-          "high": 41.5
+          "code": 27,
+          "name": "Barajas Pueblo",
+          "type": "urban background",
+          "value": 30.7,
+          "low": 20.0,
+          "high": 36.1
         },
         {
           "code": 47,
           "name": "Méndez Álvaro",
           "type": "urban background",
-          "value": 34.6,
-          "low": 22.5,
-          "high": 40.7
-        },
-        {
-          "code": 54,
-          "name": "Ensanche de Vallecas",
-          "type": "urban background",
-          "value": 34.6,
-          "low": 22.4,
-          "high": 40.6
-        },
-        {
-          "code": 57,
-          "name": "Sanchinarro",
-          "type": "urban background",
-          "value": 34.4,
-          "low": 22.3,
-          "high": 40.5
-        },
-        {
-          "code": 60,
-          "name": "Tres Olivos",
-          "type": "urban background",
-          "value": 33.2,
-          "low": 21.0,
-          "high": 39.2
+          "value": 30.2,
+          "low": 19.4,
+          "high": 35.5
         },
         {
           "code": 36,
           "name": "Moratalaz",
           "type": "urban traffic",
-          "value": 32.4,
-          "low": 20.2,
-          "high": 38.4
+          "value": 29.5,
+          "low": 20.9,
+          "high": 34.7
+        },
+        {
+          "code": 54,
+          "name": "Ensanche de Vallecas",
+          "type": "urban background",
+          "value": 29.3,
+          "low": 20.7,
+          "high": 34.5
+        },
+        {
+          "code": 38,
+          "name": "Cuatro Caminos",
+          "type": "urban traffic",
+          "value": 29.2,
+          "low": 20.6,
+          "high": 34.4
+        },
+        {
+          "code": 57,
+          "name": "Sanchinarro",
+          "type": "urban background",
+          "value": 29.2,
+          "low": 20.6,
+          "high": 34.4
+        },
+        {
+          "code": 39,
+          "name": "Barrio del Pilar",
+          "type": "urban traffic",
+          "value": 28.9,
+          "low": 20.3,
+          "high": 34.0
         },
         {
           "code": 16,
           "name": "Arturo Soria",
           "type": "urban background",
-          "value": 32.2,
+          "value": 28.7,
           "low": 20.1,
-          "high": 38.2
+          "high": 33.8
+        },
+        {
+          "code": 60,
+          "name": "Tres Olivos",
+          "type": "urban background",
+          "value": 27.9,
+          "low": 19.2,
+          "high": 33.0
         },
         {
           "code": 59,
           "name": "Juan Carlos I",
           "type": "suburban",
-          "value": 31.3,
-          "low": 19.1,
-          "high": 37.3
-        },
-        {
-          "code": 18,
-          "name": "Farolillo",
-          "type": "urban background",
-          "value": 29.5,
-          "low": 20.2,
-          "high": 35.1
+          "value": 27.5,
+          "low": 18.9,
+          "high": 32.7
         },
         {
           "code": 4,
           "name": "Plaza de España",
           "type": "urban traffic",
-          "value": 28.8,
-          "low": 19.5,
-          "high": 34.5
+          "value": 26.2,
+          "low": 17.5,
+          "high": 31.3
+        },
+        {
+          "code": 18,
+          "name": "Farolillo",
+          "type": "urban background",
+          "value": 26.0,
+          "low": 17.4,
+          "high": 31.2
         },
         {
           "code": 49,
           "name": "Parque del Retiro",
           "type": "urban background",
-          "value": 28.6,
-          "low": 19.3,
-          "high": 34.2
-        },
-        {
-          "code": 24,
-          "name": "Casa de Campo",
-          "type": "suburban",
-          "value": 18.8,
-          "low": 13.2,
-          "high": 22.3
+          "value": 25.5,
+          "low": 16.9,
+          "high": 30.7
         },
         {
           "code": 58,
           "name": "El Pardo",
           "type": "suburban",
-          "value": 17.6,
-          "low": 12.0,
-          "high": 21.2
+          "value": 16.3,
+          "low": 11.3,
+          "high": 19.7
+        },
+        {
+          "code": 24,
+          "name": "Casa de Campo",
+          "type": "suburban",
+          "value": 14.7,
+          "low": 9.6,
+          "high": 18.0
         }
       ],
       "weather": {
-        "temperature_min_c": 5.0,
-        "temperature_max_c": 10.0,
-        "wind_mean_kmh": 8,
-        "wind_max_kmh": 15,
-        "wind_from": "west",
-        "precipitation_mm": 11.7,
-        "rain_hours": 12,
-        "cloud_cover_pct": 79,
-        "mixing_mean_m": 365,
-        "mixing_min_m": 45,
-        "mixing_max_m": 1245,
-        "humidity_pct": 88,
+        "temperature_min_c": 5.5,
+        "temperature_max_c": 10.4,
+        "wind_mean_kmh": 10,
+        "wind_max_kmh": 16,
+        "wind_from": "south-west",
+        "precipitation_mm": 8.9,
+        "rain_hours": 11,
+        "cloud_cover_pct": 78,
+        "mixing_mean_m": 437,
+        "mixing_min_m": 50,
+        "mixing_max_m": 1375,
+        "humidity_pct": 86,
         "pressure_hpa": 938,
-        "wind_rank": 0.74,
-        "mixing_rank": 0.74
+        "wind_rank": 0.83,
+        "mixing_rank": 0.79
       },
       "hourly": [
         {
           "h": 0,
-          "t": 5.9,
+          "t": 6.7,
           "w": 4,
-          "d": 23,
-          "p": 0.3,
+          "d": 70,
+          "p": 0.0,
           "c": 100,
-          "rh": 90,
-          "m": 45,
+          "rh": 88,
+          "m": 50,
           "e": -70.9
         },
         {
           "h": 1,
-          "t": 5.5,
-          "w": 5,
-          "d": 69,
-          "p": 1.0,
+          "t": 6.6,
+          "w": 7,
+          "d": 140,
+          "p": 0.7,
           "c": 100,
-          "rh": 94,
-          "m": 55,
+          "rh": 89,
+          "m": 95,
           "e": -72.4
         },
         {
           "h": 2,
-          "t": 5.6,
-          "w": 3,
-          "d": 135,
-          "p": 0.5,
+          "t": 6.6,
+          "w": 9,
+          "d": 165,
+          "p": 0.8,
           "c": 100,
           "rh": 95,
-          "m": 65,
+          "m": 220,
           "e": -66.1
         },
         {
           "h": 3,
-          "t": 5.7,
-          "w": 6,
-          "d": 203,
-          "p": 2.0,
+          "t": 6.6,
+          "w": 9,
+          "d": 168,
+          "p": 2.1,
           "c": 100,
           "rh": 96,
-          "m": 110,
+          "m": 235,
           "e": -56.1
         },
         {
           "h": 4,
-          "t": 5.8,
-          "w": 3,
-          "d": 137,
-          "p": 4.2,
+          "t": 6.6,
+          "w": 9,
+          "d": 156,
+          "p": 1.6,
           "c": 100,
           "rh": 96,
-          "m": 45,
+          "m": 215,
           "e": -45.0
         },
         {
           "h": 5,
-          "t": 5.6,
-          "w": 6,
-          "d": 88,
-          "p": 0.9,
+          "t": 6.6,
+          "w": 8,
+          "d": 181,
+          "p": 1.1,
           "c": 100,
-          "rh": 98,
-          "m": 60,
+          "rh": 97,
+          "m": 205,
           "e": -33.6
         },
         {
           "h": 6,
-          "t": 5.4,
-          "w": 8,
-          "d": 12,
-          "p": 0.6,
+          "t": 6.6,
+          "w": 7,
+          "d": 188,
+          "p": 1.1,
           "c": 100,
-          "rh": 98,
-          "m": 80,
+          "rh": 97,
+          "m": 155,
           "e": -22.3
         },
         {
           "h": 7,
-          "t": 5.0,
-          "w": 3,
-          "d": 332,
+          "t": 6.4,
+          "w": 6,
+          "d": 231,
           "p": 0.4,
           "c": 100,
           "rh": 98,
-          "m": 55,
+          "m": 140,
           "e": -11.4
         },
         {
           "h": 8,
-          "t": 5.3,
-          "w": 3,
-          "d": 22,
-          "p": 0.3,
+          "t": 6.2,
+          "w": 5,
+          "d": 254,
+          "p": 0.2,
           "c": 100,
-          "rh": 98,
-          "m": 50,
+          "rh": 99,
+          "m": 105,
           "e": -1.1
         },
         {
           "h": 9,
-          "t": 5.3,
-          "w": 5,
-          "d": 346,
-          "p": 0.7,
+          "t": 5.9,
+          "w": 6,
+          "d": 283,
+          "p": 0.3,
           "c": 100,
-          "rh": 97,
-          "m": 80,
+          "rh": 99,
+          "m": 95,
           "e": 8.2
         },
         {
           "h": 10,
-          "t": 5.6,
-          "w": 6,
-          "d": 333,
+          "t": 6.2,
+          "w": 8,
+          "d": 293,
           "p": 0.5,
           "c": 100,
-          "rh": 98,
-          "m": 90,
+          "rh": 97,
+          "m": 135,
           "e": 16.1
         },
         {
           "h": 11,
-          "t": 6.0,
-          "w": 3,
-          "d": 322,
-          "p": 0.3,
-          "c": 96,
-          "rh": 96,
-          "m": 95,
+          "t": 6.7,
+          "w": 9,
+          "d": 283,
+          "p": 0.1,
+          "c": 98,
+          "rh": 95,
+          "m": 215,
           "e": 22.1
         },
         {
           "h": 12,
-          "t": 7.5,
-          "w": 7,
-          "d": 262,
+          "t": 8.2,
+          "w": 11,
+          "d": 278,
           "p": 0.0,
-          "c": 53,
-          "rh": 87,
-          "m": 435,
+          "c": 40,
+          "rh": 86,
+          "m": 645,
           "e": 25.6
         },
         {
           "h": 13,
           "t": 9.4,
-          "w": 13,
-          "d": 278,
+          "w": 14,
+          "d": 275,
           "p": 0.0,
           "c": 34,
-          "rh": 74,
-          "m": 900,
+          "rh": 72,
+          "m": 945,
           "e": 26.1
         },
         {
           "h": 14,
-          "t": 9.6,
-          "w": 15,
-          "d": 282,
+          "t": 9.8,
+          "w": 16,
+          "d": 275,
           "p": 0.0,
-          "c": 19,
-          "rh": 65,
-          "m": 985,
+          "c": 10,
+          "rh": 64,
+          "m": 1050,
           "e": 23.7
         },
         {
           "h": 15,
-          "t": 9.9,
-          "w": 15,
-          "d": 292,
+          "t": 10.2,
+          "w": 16,
+          "d": 286,
           "p": 0.0,
-          "c": 13,
-          "rh": 60,
-          "m": 1105,
+          "c": 7,
+          "rh": 56,
+          "m": 1200,
           "e": 18.5
         },
         {
           "h": 16,
-          "t": 10.0,
+          "t": 10.4,
           "w": 12,
-          "d": 287,
+          "d": 286,
           "p": 0.0,
-          "c": 60,
-          "rh": 57,
-          "m": 1245,
+          "c": 24,
+          "rh": 53,
+          "m": 1375,
           "e": 11.2
         },
         {
           "h": 17,
-          "t": 9.1,
-          "w": 10,
-          "d": 247,
+          "t": 9.2,
+          "w": 11,
+          "d": 238,
           "p": 0.0,
-          "c": 35,
-          "rh": 63,
-          "m": 835,
+          "c": 40,
+          "rh": 65,
+          "m": 760,
           "e": 2.4
         },
         {
           "h": 18,
-          "t": 7.1,
-          "w": 12,
-          "d": 243,
+          "t": 7.4,
+          "w": 13,
+          "d": 245,
           "p": 0.0,
-          "c": 91,
-          "rh": 84,
-          "m": 425,
+          "c": 96,
+          "rh": 81,
+          "m": 470,
           "e": -7.6
         },
         {
           "h": 19,
-          "t": 6.4,
+          "t": 6.6,
           "w": 12,
           "d": 249,
           "p": 0.0,
-          "c": 71,
-          "rh": 87,
-          "m": 330,
+          "c": 89,
+          "rh": 85,
+          "m": 335,
           "e": -18.4
         },
         {
           "h": 20,
-          "t": 5.6,
-          "w": 12,
+          "t": 6.0,
+          "w": 13,
           "d": 250,
           "p": 0.0,
-          "c": 84,
-          "rh": 89,
-          "m": 280,
+          "c": 91,
+          "rh": 88,
+          "m": 340,
           "e": -29.5
         },
         {
           "h": 21,
-          "t": 5.3,
-          "w": 13,
-          "d": 244,
+          "t": 5.9,
+          "w": 14,
+          "d": 249,
           "p": 0.0,
-          "c": 63,
-          "rh": 92,
-          "m": 345,
+          "c": 59,
+          "rh": 89,
+          "m": 390,
           "e": -40.9
         },
         {
           "h": 22,
-          "t": 5.1,
+          "t": 5.5,
           "w": 14,
-          "d": 242,
+          "d": 240,
           "p": 0.0,
           "c": 84,
-          "rh": 93,
-          "m": 445,
+          "rh": 92,
+          "m": 470,
           "e": -52.2
         },
         {
           "h": 23,
-          "t": 5.1,
+          "t": 5.7,
           "w": 15,
           "d": 241,
           "p": 0.0,
           "c": 100,
           "rh": 94,
-          "m": 610,
+          "m": 645,
           "e": -62.8
         }
       ],
@@ -1034,39 +503,553 @@
       "drivers": [
         {
           "group": "Recent NO₂",
-          "ugm3": 6.2
-        },
-        {
-          "group": "Mixing height",
-          "ugm3": -4.5
-        },
-        {
-          "group": "Day of the week",
-          "ugm3": 2.8
-        },
-        {
-          "group": "Temperature and sun",
-          "ugm3": -2.2
-        },
-        {
-          "group": "Season",
-          "ugm3": 2.0
+          "ugm3": 7.4
         },
         {
           "group": "Wind",
-          "ugm3": -1.5
+          "ugm3": -6.1
+        },
+        {
+          "group": "Mixing height",
+          "ugm3": -4.8
+        },
+        {
+          "group": "Day of the week",
+          "ugm3": 1.8
+        },
+        {
+          "group": "Temperature and sun",
+          "ugm3": -1.1
+        },
+        {
+          "group": "Season",
+          "ugm3": 0.7
         },
         {
           "group": "Rain, cloud and humidity",
-          "ugm3": -0.6
+          "ugm3": 0.4
         },
         {
           "group": "Station",
-          "ugm3": -0.2
+          "ugm3": -0.4
         },
         {
           "group": "Air pressure",
-          "ugm3": 0.1
+          "ugm3": -0.0
+        }
+      ]
+    },
+    {
+      "date": "2026-12-18",
+      "horizon": 2,
+      "city": {
+        "value": 20.6,
+        "low": 13.0,
+        "high": 24.6
+      },
+      "above_limit": [],
+      "stations": [
+        {
+          "code": 50,
+          "name": "Plaza Castilla",
+          "type": "urban traffic",
+          "value": 29.0,
+          "low": 19.7,
+          "high": 34.6
+        },
+        {
+          "code": 8,
+          "name": "Escuelas Aguirre",
+          "type": "urban traffic",
+          "value": 28.5,
+          "low": 19.2,
+          "high": 34.1
+        },
+        {
+          "code": 48,
+          "name": "Castellana",
+          "type": "urban traffic",
+          "value": 28.1,
+          "low": 18.8,
+          "high": 33.7
+        },
+        {
+          "code": 56,
+          "name": "Plaza Elíptica",
+          "type": "urban traffic",
+          "value": 25.5,
+          "low": 16.2,
+          "high": 31.1
+        },
+        {
+          "code": 11,
+          "name": "Ramón y Cajal",
+          "type": "urban traffic",
+          "value": 24.9,
+          "low": 15.6,
+          "high": 30.6
+        },
+        {
+          "code": 17,
+          "name": "Villaverde",
+          "type": "urban background",
+          "value": 23.8,
+          "low": 14.5,
+          "high": 29.5
+        },
+        {
+          "code": 40,
+          "name": "Vallecas",
+          "type": "urban background",
+          "value": 23.6,
+          "low": 14.3,
+          "high": 29.2
+        },
+        {
+          "code": 38,
+          "name": "Cuatro Caminos",
+          "type": "urban traffic",
+          "value": 21.2,
+          "low": 11.9,
+          "high": 26.8
+        },
+        {
+          "code": 39,
+          "name": "Barrio del Pilar",
+          "type": "urban traffic",
+          "value": 20.8,
+          "low": 11.5,
+          "high": 26.5
+        },
+        {
+          "code": 47,
+          "name": "Méndez Álvaro",
+          "type": "urban background",
+          "value": 20.8,
+          "low": 11.5,
+          "high": 26.5
+        },
+        {
+          "code": 27,
+          "name": "Barajas Pueblo",
+          "type": "urban background",
+          "value": 20.2,
+          "low": 10.8,
+          "high": 25.8
+        },
+        {
+          "code": 16,
+          "name": "Arturo Soria",
+          "type": "urban background",
+          "value": 20.0,
+          "low": 14.4,
+          "high": 23.6
+        },
+        {
+          "code": 36,
+          "name": "Moratalaz",
+          "type": "urban traffic",
+          "value": 20.0,
+          "low": 14.4,
+          "high": 23.6
+        },
+        {
+          "code": 57,
+          "name": "Sanchinarro",
+          "type": "urban background",
+          "value": 19.8,
+          "low": 14.2,
+          "high": 23.4
+        },
+        {
+          "code": 54,
+          "name": "Ensanche de Vallecas",
+          "type": "urban background",
+          "value": 19.5,
+          "low": 13.9,
+          "high": 23.1
+        },
+        {
+          "code": 60,
+          "name": "Tres Olivos",
+          "type": "urban background",
+          "value": 19.4,
+          "low": 13.8,
+          "high": 22.9
+        },
+        {
+          "code": 59,
+          "name": "Juan Carlos I",
+          "type": "suburban",
+          "value": 18.7,
+          "low": 13.1,
+          "high": 22.2
+        },
+        {
+          "code": 4,
+          "name": "Plaza de España",
+          "type": "urban traffic",
+          "value": 17.6,
+          "low": 12.0,
+          "high": 21.1
+        },
+        {
+          "code": 18,
+          "name": "Farolillo",
+          "type": "urban background",
+          "value": 17.3,
+          "low": 11.7,
+          "high": 20.8
+        },
+        {
+          "code": 49,
+          "name": "Parque del Retiro",
+          "type": "urban background",
+          "value": 17.0,
+          "low": 11.4,
+          "high": 20.5
+        },
+        {
+          "code": 58,
+          "name": "El Pardo",
+          "type": "suburban",
+          "value": 9.0,
+          "low": 3.4,
+          "high": 12.6
+        },
+        {
+          "code": 24,
+          "name": "Casa de Campo",
+          "type": "suburban",
+          "value": 7.6,
+          "low": 2.0,
+          "high": 11.2
+        }
+      ],
+      "weather": {
+        "temperature_min_c": 6.1,
+        "temperature_max_c": 10.7,
+        "wind_mean_kmh": 17,
+        "wind_max_kmh": 20,
+        "wind_from": "south-west",
+        "precipitation_mm": 5.0,
+        "rain_hours": 5,
+        "cloud_cover_pct": 93,
+        "mixing_mean_m": 701,
+        "mixing_min_m": 390,
+        "mixing_max_m": 925,
+        "humidity_pct": 91,
+        "pressure_hpa": 934,
+        "wind_rank": 0.96,
+        "mixing_rank": 0.92
+      },
+      "hourly": [
+        {
+          "h": 0,
+          "t": 6.3,
+          "w": 16,
+          "d": 240,
+          "p": 0.0,
+          "c": 100,
+          "rh": 92,
+          "m": 790,
+          "e": -70.9
+        },
+        {
+          "h": 1,
+          "t": 6.3,
+          "w": 17,
+          "d": 237,
+          "p": 0.0,
+          "c": 100,
+          "rh": 92,
+          "m": 850,
+          "e": -72.5
+        },
+        {
+          "h": 2,
+          "t": 6.1,
+          "w": 16,
+          "d": 233,
+          "p": 0.0,
+          "c": 100,
+          "rh": 93,
+          "m": 895,
+          "e": -66.2
+        },
+        {
+          "h": 3,
+          "t": 6.3,
+          "w": 16,
+          "d": 226,
+          "p": 0.0,
+          "c": 100,
+          "rh": 92,
+          "m": 925,
+          "e": -56.2
+        },
+        {
+          "h": 4,
+          "t": 6.5,
+          "w": 16,
+          "d": 221,
+          "p": 0.0,
+          "c": 100,
+          "rh": 90,
+          "m": 920,
+          "e": -45.1
+        },
+        {
+          "h": 5,
+          "t": 6.4,
+          "w": 16,
+          "d": 221,
+          "p": 0.4,
+          "c": 100,
+          "rh": 91,
+          "m": 820,
+          "e": -33.7
+        },
+        {
+          "h": 6,
+          "t": 6.1,
+          "w": 19,
+          "d": 216,
+          "p": 1.8,
+          "c": 100,
+          "rh": 95,
+          "m": 805,
+          "e": -22.4
+        },
+        {
+          "h": 7,
+          "t": 6.2,
+          "w": 20,
+          "d": 215,
+          "p": 1.5,
+          "c": 100,
+          "rh": 96,
+          "m": 825,
+          "e": -11.5
+        },
+        {
+          "h": 8,
+          "t": 6.4,
+          "w": 20,
+          "d": 217,
+          "p": 0.9,
+          "c": 100,
+          "rh": 96,
+          "m": 845,
+          "e": -1.2
+        },
+        {
+          "h": 9,
+          "t": 6.8,
+          "w": 19,
+          "d": 226,
+          "p": 0.4,
+          "c": 100,
+          "rh": 96,
+          "m": 885,
+          "e": 8.1
+        },
+        {
+          "h": 10,
+          "t": 7.3,
+          "w": 18,
+          "d": 232,
+          "p": 0.0,
+          "c": 100,
+          "rh": 95,
+          "m": 870,
+          "e": 16.0
+        },
+        {
+          "h": 11,
+          "t": 7.9,
+          "w": 17,
+          "d": 235,
+          "p": 0.0,
+          "c": 100,
+          "rh": 93,
+          "m": 845,
+          "e": 22.0
+        },
+        {
+          "h": 12,
+          "t": 8.3,
+          "w": 16,
+          "d": 241,
+          "p": 0.0,
+          "c": 100,
+          "rh": 93,
+          "m": 735,
+          "e": 25.5
+        },
+        {
+          "h": 13,
+          "t": 9.3,
+          "w": 18,
+          "d": 248,
+          "p": 0.0,
+          "c": 100,
+          "rh": 89,
+          "m": 655,
+          "e": 26.1
+        },
+        {
+          "h": 14,
+          "t": 10.2,
+          "w": 18,
+          "d": 248,
+          "p": 0.0,
+          "c": 77,
+          "rh": 84,
+          "m": 635,
+          "e": 23.6
+        },
+        {
+          "h": 15,
+          "t": 10.7,
+          "w": 17,
+          "d": 254,
+          "p": 0.0,
+          "c": 95,
+          "rh": 82,
+          "m": 525,
+          "e": 18.5
+        },
+        {
+          "h": 16,
+          "t": 10.7,
+          "w": 16,
+          "d": 248,
+          "p": 0.0,
+          "c": 87,
+          "rh": 82,
+          "m": 465,
+          "e": 11.3
+        },
+        {
+          "h": 17,
+          "t": 10.1,
+          "w": 15,
+          "d": 245,
+          "p": 0.0,
+          "c": 68,
+          "rh": 87,
+          "m": 495,
+          "e": 2.4
+        },
+        {
+          "h": 18,
+          "t": 9.6,
+          "w": 15,
+          "d": 244,
+          "p": 0.0,
+          "c": 52,
+          "rh": 90,
+          "m": 480,
+          "e": -7.6
+        },
+        {
+          "h": 19,
+          "t": 9.3,
+          "w": 15,
+          "d": 239,
+          "p": 0.0,
+          "c": 73,
+          "rh": 92,
+          "m": 425,
+          "e": -18.3
+        },
+        {
+          "h": 20,
+          "t": 9.0,
+          "w": 15,
+          "d": 237,
+          "p": 0.0,
+          "c": 78,
+          "rh": 93,
+          "m": 390,
+          "e": -29.5
+        },
+        {
+          "h": 21,
+          "t": 8.9,
+          "w": 14,
+          "d": 236,
+          "p": 0.0,
+          "c": 100,
+          "rh": 93,
+          "m": 430,
+          "e": -40.9
+        },
+        {
+          "h": 22,
+          "t": 9.0,
+          "w": 14,
+          "d": 238,
+          "p": 0.0,
+          "c": 100,
+          "rh": 93,
+          "m": 545,
+          "e": -52.2
+        },
+        {
+          "h": 23,
+          "t": 8.9,
+          "w": 15,
+          "d": 242,
+          "p": 0.0,
+          "c": 100,
+          "rh": 94,
+          "m": 780,
+          "e": -62.7
+        }
+      ],
+      "sun": {
+        "rise": "08:33",
+        "set": "17:50"
+      },
+      "baseline": 31.3,
+      "drivers": [
+        {
+          "group": "Mixing height",
+          "ugm3": -10.0
+        },
+        {
+          "group": "Wind",
+          "ugm3": -8.4
+        },
+        {
+          "group": "Recent NO₂",
+          "ugm3": 6.3
+        },
+        {
+          "group": "Day of the week",
+          "ugm3": 2.1
+        },
+        {
+          "group": "Temperature and sun",
+          "ugm3": -1.9
+        },
+        {
+          "group": "Season",
+          "ugm3": 1.3
+        },
+        {
+          "group": "Air pressure",
+          "ugm3": 0.4
+        },
+        {
+          "group": "Station",
+          "ugm3": -0.3
+        },
+        {
+          "group": "Rain, cloud and humidity",
+          "ugm3": -0.2
         }
       ]
     }
@@ -1075,8 +1058,8 @@
     "1": {
       "days": 1,
       "since": "2026-12-16",
-      "mae": 10.39,
-      "persistence_mae": 4.27
+      "mae": 8.61,
+      "persistence_mae": 2.86
     },
     "2": {
       "days": 0
