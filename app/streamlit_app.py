@@ -241,6 +241,17 @@ p.cap {{ color: {TEXT}; font-size: 0.98rem; font-weight: 600; margin: 1.6rem 0 0
   border-bottom: 1px solid {HAIRLINE}; color: {MUTED}; font-size: 0.92rem; margin: 0; }}
 .facts li b {{ color: {TEXT}; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }}
 .place {{ color: {MUTED}; font-size: 0.95rem; margin: 0 0 0.2rem; }}
+.st-key-placebox {{ background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 18px;
+  padding: 24px 26px 20px; gap: 0.9rem; }}
+.pnote {{ color: {MUTED}; font-size: 0.88rem; margin: 0.4rem 0 0; }}
+.pstats {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  margin: 1.2rem 0 0.2rem; padding-top: 1.2rem; border-top: 1px solid {HAIRLINE}; }}
+.pstats > div {{ display: flex; flex-direction: column; gap: 4px; min-width: 0; }}
+.pstats b {{ display: flex; align-items: baseline; gap: 6px; color: {TEXT}; font-size: 2rem;
+  font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }}
+.pstats b i {{ align-self: center; flex: 0 0 auto; width: 11px; height: 11px; border-radius: 3px; }}
+.pstats b small {{ color: {MUTED}; font-size: 0.85rem; font-weight: 500; letter-spacing: 0; }}
+.pstats span {{ color: {MUTED}; font-size: 0.86rem; line-height: 1.4; }}
 .place b {{ color: {TEXT}; font-weight: 600; }}
 .name {{ display: flex; align-items: center; gap: 10px; color: {TEXT}; font-size: 1.45rem;
   font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; }}
@@ -330,6 +341,10 @@ table.lim td.na {{ color: {MUTED}; background: #152435; }}
   .st-key-nav button[aria-checked="true"] [data-testid="stIconMaterial"] {{ color: {SKY}; }}
   h1.page {{ margin-top: 1.2rem; }}
   .card {{ padding: 20px 18px; border-radius: 16px; }}
+  .st-key-placebox {{ padding: 20px 18px 16px; border-radius: 16px; }}
+  .pstats {{ grid-template-columns: 1fr; gap: 14px; }}
+  .pstats > div {{ flex-direction: row; align-items: baseline; gap: 12px; }}
+  .pstats b {{ flex: 0 0 7.2rem; font-size: 1.6rem; }}
   .scene {{ width: 104px; }}
   .card.quiet .scene {{ width: 88px; }}
   .wx {{ grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }}
@@ -544,7 +559,8 @@ live feed. Gaps and faulty readings are flagged and left out rather than guessed
 <h4>Today's forecast</h4>
 <p>Every night just after midnight, a model trained on years of measurements and weather predicts
 today's and tomorrow's average at each station. It starts from yesterday's levels and adds
-ECMWF's weather forecast: wind, rain, temperature, sunshine and how high the air mixes. Each
+ECMWF's weather forecast: wind, rain, temperature, sunshine and how high the air mixes. It is
+redone three more times through the day as newer weather forecasts come out. The night's
 forecast is kept and checked against what the stations then measure.</p>
 <h4>The neighbourhood map</h4>
 <p>There are far fewer stations than neighbourhoods, so a model fills the gaps between them.
@@ -812,8 +828,9 @@ def sky_hours(live: dict, today: dt.date) -> None:
                 "blows, in km/h. Tap or hover any hour for its numbers.</p>", unsafe_allow_html=True)
 
 
-def station_scale(days: list[dict], names: list[str], start: int) -> None:
-    """The day's forecast at every station, as dots on the WHO and EU daily bands."""
+def station_scale(days: list[dict], names: list[str], start: int, mine: str | None = None) -> None:
+    """The day's forecast at every station, as dots on the WHO and EU daily bands; `mine` (a
+    station code) is the station nearest the street searched above, shown in blue."""
     items, frames = {}, []
     for d, name in zip(days, names, strict=True):
         for s_ in d["stations"]:
@@ -828,7 +845,7 @@ def station_scale(days: list[dict], names: list[str], start: int) -> None:
     top = max(s_["value"] for d in days for s_ in d["stations"])
     dot_scale(frames, items, daily_bands(WHO_DAILY_NO2, EU_DAILY_NO2, ZONES),
               max_value=max(70.0, float(np.ceil((top + 6) / 5) * 5)), key="today_scale",
-              start=start, flag_max=True, dot=15, stagger=34,
+              start=start, flag_max=True, dot=15, stagger=34, selected=mine,
               legend=[("bg", "Away from traffic"), ("road", "Roadside")])
 
 
@@ -840,14 +857,15 @@ def barrio_frame(y: dict, label: str, lo: float, hi: float) -> dict:
             "mark": {"label": "Average", "value": float(np.mean(est))}}
 
 
-def station_chart(day: dict) -> go.Figure:
+def station_chart(day: dict, mine: str | None = None) -> go.Figure:
     rows = list(reversed(day["stations"]))
     names = [r["name"] + (" (roadside)" if r["type"] == "urban traffic" else "") for r in rows]
     vals = [r["value"] for r in rows]
     has_range = bool(rows) and rows[0]["low"] is not None
     fig = go.Figure(go.Bar(
         x=vals, y=names, orientation="h",
-        marker=dict(color=[haze(v, 10, 80) for v in vals], line=dict(width=0)),
+        marker=dict(color=[SKY if str(r["code"]) == mine else haze(r["value"], 10, 80)
+                           for r in rows], line=dict(width=0)),
         error_x=dict(type="data", symmetric=False, color=MUTED, thickness=1.2, width=3,
                      array=[r["high"] - r["value"] for r in rows],
                      arrayminus=[r["value"] - r["low"] for r in rows]) if has_range else None,
@@ -863,36 +881,50 @@ def station_chart(day: dict) -> go.Figure:
     return fig
 
 
+def place_station(place: dict | None, y: dict) -> tuple[dict, float] | None:
+    """The monitoring station nearest a searched address (from the door) or neighbourhood."""
+    if not place or not place.get("barrio"):
+        return None
+    if "label" in place:
+        return nearest_station(y["stations"], place["lon"], place["lat"])
+    b = next((r for r in y["barrios"] if r["name"] == place["barrio"]), None)
+    near = b and next((s for s in y["stations"] if s["station_name"] == b["nearest_station"]), None)
+    return (near, b["nearest_km"]) if near else None
+
+
 def place_card(place: dict, y: dict) -> str:
     """Your street (or neighbourhood): where it is, the air near it today, and usually."""
     b = next((r for r in y["barrios"] if r["name"] == place.get("barrio")), None)
     if b is None:
         return ""
+    near, km = place_station(place, y) or (None, None)
     if "label" in place:
-        near, km = nearest_station(y["stations"], place["lon"], place["lat"])
         head = (f'<p class="place"><b>{html.escape(place["label"])}</b> is in</p>'
                 f'<div class="name"><i style="background:{haze(b["estimate"], 10, 30)}"></i>'
                 f'{html.escape(b["name"])}</div>')
     else:
-        near = next((s for s in y["stations"] if s["station_name"] == b["nearest_station"]), None)
-        km = b["nearest_km"]
         head = (f'<div class="name"><i style="background:{haze(b["estimate"], 10, 30)}"></i>'
                 f'{html.escape(b["name"])}</div>')
     today_v = forecast_at(near["station_name"]) if near else None
     road = " (roadside)" if near and near["station_type"] == "urban traffic" else ""
-    facts = ""
+
+    def stat(big: str, unit: str, label: str, tint: str | None = None) -> str:
+        dot = f'<i style="background:{tint}"></i>' if tint else ""
+        return (f'<div><b>{dot}{big}<small>{unit}</small></b><span>{label}</span></div>')
+
+    stats = []
     if today_v is not None:
-        facts += (f"<li><span>Today at {html.escape(near['station_name'])}{road}, "
-                  f"{km:.1f} km away</span><b>{today_v:.0f} µg/m³</b></li>")
+        stats.append(stat(f"{today_v:.0f}", "µg/m³", f"Today at {html.escape(near['station_name'])}"
+                          f"{road}, {km:.1f} km away", haze(today_v, 10, 60)))
     elif near:
-        facts += (f"<li><span>Nearest station</span><b>{html.escape(near['station_name'])}{road}, "
-                  f"{km:.1f} km</b></li>")
-    facts += (f"<li><span>{html.escape(b['name'])}, {y['year']} average</span>"
-              f"<b>{value(b['estimate'])} µg/m³</b></li>"
-              f"<li><span>Compared with the city</span><b>{ordinal(b['rank'])} cleanest of "
-              f"{len(y['barrios'])}</b></li>")
-    note = f'<p>{html.escape(place["note"])}</p>' if place.get("note") else ""
-    return f'<div class="card">{head}{note}<ul class="facts">{facts}</ul></div>'
+        stats.append(stat(f"{km:.1f}", "km", f"to the nearest station, "
+                          f"{html.escape(near['station_name'])}{road}"))
+    stats.append(stat(value(b["estimate"]), "µg/m³", f"Average in {html.escape(b['name'])}, "
+                      f"{y['year']}", haze(b["estimate"], 10, 30)))
+    stats.append(stat(ordinal(b["rank"]), f"of {len(y['barrios'])}",
+                      "cleanest neighbourhood in the city", "transparent"))  # keeps the numbers aligned
+    note = f'<p class="pnote">{html.escape(place["note"])}</p>' if place.get("note") else ""
+    return f'{head}{note}<div class="pstats">{"".join(stats)}</div>'
 
 
 def open_on_map() -> None:
@@ -933,8 +965,10 @@ def show_today() -> None:
         search_box("today_search", names, "e.g. Calle de Alcalá 120, or Goya")
         place = st.session_state.get("place")
         if place and place.get("barrio"):
-            st.markdown(place_card(place, y), unsafe_allow_html=True)
-            st.button("See it on the map", on_click=open_on_map, icon=":material/map:")
+            with st.container(key="placebox"):
+                st.markdown(place_card(place, y), unsafe_allow_html=True)
+                st.button("See it on the map", on_click=open_on_map, icon=":material/map:",
+                          key="to_map")
 
     sub("Every station", "Each dot is a monitoring station, placed by its forecast. Switch the "
                          "day to watch them move.")
@@ -942,9 +976,17 @@ def show_today() -> None:
     pick = st.segmented_control("Day", names, default=names[days.index(current)], key="fday",
                                 label_visibility="collapsed") or names[days.index(current)]
     shown = names.index(pick)
-    station_scale(days, names, shown)
+    near = place_station(st.session_state.get("place"), y) if y else None
+    mine = next((str(s_["code"]) for s_ in days[0]["stations"]
+                 if near and s_["name"] == near[0]["station_name"]), None)
+    station_scale(days, names, shown, mine)
+    if mine:
+        where = st.session_state["place"].get("label") or st.session_state["place"]["barrio"]
+        st.markdown(f'<p class="note">In blue: <strong>{html.escape(near[0]["station_name"])}'
+                    f"</strong>, the station nearest {html.escape(where)} ({near[1]:.1f} km).</p>",
+                    unsafe_allow_html=True)
     with st.expander("Station by station, with ranges"):  # folded: long on a phone
-        chart(station_chart(days[shown]))
+        chart(station_chart(days[shown], mine))
         st.markdown('<p class="note">Bars are the forecast; whiskers the range it fell within 8 '
                     "times in 10 when tested on past years. Roadside stations sit next to traffic "
                     "and read higher than the streets around them.</p>", unsafe_allow_html=True)

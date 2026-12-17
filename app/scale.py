@@ -113,10 +113,13 @@ input[type=range]::-moz-range-thumb {{ width: 16px; height: 16px; border-radius:
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42); }}
 .tip.on {{ opacity: 1; }}
 .tip b {{ color: {TEXT}; font-weight: 600; font-variant-numeric: tabular-nums; }}
-.trail {{ position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }}
-.trail .tline {{ fill: none; stroke: {SKY}; stroke-width: 1.6; stroke-dasharray: 3 4; opacity: 0.7; }}
+.trail {{ position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none;
+  overflow: visible; }}
+.trail .tline {{ fill: none; stroke: {SKY}; stroke-width: 1.8; stroke-dasharray: 3 4; opacity: 0.85; }}
 .trail .tdot {{ fill: {SKY}; }}
 .trail .tlabel {{ fill: {SKY}; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }}
+/* following one dot: the others step back so it and its trail stand out */
+.following .dot.on:not(.sel):not(.hot):not(:hover) {{ opacity: 0.28; }}
 .still .dot, .still .mark {{ transition: none !important; }}
 
 @media (max-width: 640px) {{

@@ -233,6 +233,7 @@ export default function (component) {
       if (row && row[1] !== null) pts.push([Math.max(4, Math.min(W - 4, row[1] / max * W)), frames[k].label, row[1]]);
     }
     if (pts.length < 2) return;
+    pts[pts.length - 1][0] = d.x;  // end exactly at the dot, wherever the crowd put it
     trail.setAttribute('viewBox', `0 0 ${W} ${layer.clientHeight}`);
     const y = d.y;
     const line = document.createElementNS(NS, 'polyline');
@@ -256,6 +257,7 @@ export default function (component) {
 
   function updateFlags() {
     const f = frames[cur];
+    root.classList.toggle('following', !!selected);  // the rest step back
     const top = f.values.filter(v => v[1] !== null).reduce((a, b) => (b[1] > (a ? a[1] : -1) ? b : a), null);
     Object.entries(dots).forEach(([id, d]) => {
       const isSel = id === selected, isTop = data.flag_max && top && id === top[0] && !selected;

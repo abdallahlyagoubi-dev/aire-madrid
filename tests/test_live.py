@@ -116,6 +116,15 @@ def test_full_run_on_fixtures(tmp_path, monkeypatch):
     log_df = pd.read_csv(out / "forecast_log.csv")
     assert set(log_df.horizon) == {1, 2} and log_df.observed.isna().all()
 
+    # a daytime refresh redoes the forecast but leaves the track record's log as it was
+    logged = (out / "forecast_log.csv").read_text()
+    noon = live.issue(FEED, WEATHER, now=NOW.replace(hour=13, minute=10), published=published,
+                      out_dir=out, refresh=True)
+    assert noon["run"] == "refresh" and "T13:10" in noon["issued_at"]
+    assert [d["date"] for d in noon["days"]] == ["2026-12-16", "2026-12-17"]
+    assert (out / "forecast_log.csv").read_text() == logged
+    assert json.loads((out / "live_forecast.json").read_text())["run"] == "refresh"
+
 
 def test_wind_direction_names_where_the_wind_comes_from():
     assert live._wind_from(u=0.0, v=-3.0) == "north"   # air moving south: a north wind

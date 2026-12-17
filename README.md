@@ -14,13 +14,16 @@ monitoring stations, January 2014 to today, refreshed automatically every month.
 - the weather taken out of the trend ("deweathering"), so a windy year can't pass for
   progress
 - a causal study of the Madrid Central low-emission zone
-- a live forecast of today's and tomorrow's NO₂ at every station, with the weather behind it
+- a live forecast of today's and tomorrow's NO₂ at every station, made every night,
+  redone four times a day with the newest weather, and scored as it goes
+- the weather behind it, drawn hour by hour: the sky, cloud, rain, wind, and the layer of
+  air that traps the fumes, against Madrid's skyline to scale
 - a street search: type an address and see its neighbourhood, nearest station and today's forecast there
 - a plain-English "ask the data" box with guardrails on the language model
 
 **[Open the live dashboard →](https://aire-madrid.streamlit.app)**
 
-![The dashboard: every monitoring station placed on bands from "meets the WHO guideline" to "over the legal limit"](docs/screenshot.png)
+![The first page: today's and tomorrow's NO₂ forecast for Madrid, each with a picture of the day's sky and drawn weather tiles](docs/screenshot.png)
 
 ## What the data says
 
@@ -47,7 +50,7 @@ Across the 128 neighbourhoods, estimated NO₂ runs from 9.5 µg/m³ in El Pardo
 Casco Histórico de Vallecas, rising about 0.8 µg/m³ for every kilometre towards the
 south-east. 40 of 128 neighbourhoods are estimated within the 2030 limit.
 
-![The neighbourhood map: each of Madrid's 128 neighbourhoods coloured by its estimated NO₂, with a card for the selected one](docs/neighbourhoods.png)
+![The neighbourhood map: each of Madrid's 128 neighbourhoods coloured by its estimated NO₂, with a year rail above it running from 2014 to 2025](docs/neighbourhoods.png)
 
 ### Weather, Madrid Central, tomorrow
 
@@ -69,6 +72,30 @@ south-east. 40 of 128 neighbourhoods are estimated within the 2030 limit.
   its warnings right). Without the weather the gain was 11%. That test uses the weather
   that happened; the live forecast's own track record is on the site.
 
+## The site
+
+Five pages, built for a phone first (a tab bar at the bottom, everything works by tap and
+swipe) and just as usable on a computer:
+
+- **Today**: the forecast for today and tomorrow. Each day has a picture of its sky and
+  small drawn weather tiles: the lid of air against the Cuatro Torres, a wind compass, the
+  temperature curve, rain and cloud hour by hour, the sun's arc. Below them, "The sky, hour
+  by hour" draws 48 hours of sky, cloud, rain, temperature and wind over the skyline, with
+  the polluted layer rising and falling in the colour of the day's air. Then a street
+  search, and every station's forecast as dots on the WHO and EU bands that glide when you
+  switch between today and tomorrow.
+- **Map**: all 128 neighbourhoods, with a year rail from 2014 to the latest year (each stop
+  in the colour of that year's air), a card for the one you tap or search, and every
+  neighbourhood as a dot on the limit bands.
+- **Trends**: the city's NO₂ month by month with the weather taken out, every neighbourhood
+  year by year (press play, or follow one and watch its trail back to 2014), and every
+  station against the EU and WHO limits.
+- **Insights**: what the weather does to NO₂, and the Madrid Central study.
+- **Ask**: questions in plain English or Spanish, answered from the data, with the query
+  behind each answer shown.
+
+![The sky, hour by hour: 48 hours of sky colour, cloud, rain, temperature and wind, with the polluted layer of air drawn over Madrid's skyline to scale](docs/hourly.png)
+
 ## How it works
 
 ```mermaid
@@ -80,6 +107,9 @@ flowchart LR
     D -->|aire analyze| E[reports/<br/>compliance, neighbourhoods,<br/>deweathering, Madrid Central,<br/>forecast]
     D -->|aire publish| F[data/published/<br/>small Parquet marts]
     F --> G[Streamlit dashboard]
+    L[city real-time feed<br/>+ ECMWF forecast] -->|aire tomorrow<br/>4 times a day| M[reports/<br/>live forecast]
+    F --> M
+    M --> G
     F --> H[Ask the data<br/>LLM → guardrails → SQL]
 ```
 
@@ -90,7 +120,7 @@ flowchart LR
 | **Warehouse** (`warehouse/`) | dbt models on DuckDB: remove duplicates across files, keep only validated readings, build daily, monthly and annual tables, the compliance checks and daily weather. | 46 data tests (uniqueness, links between tables, value ranges, freshness) run on every build. |
 | **Analysis** (`src/aire/analysis/`, `forecast.py`) | Compliance, neighbourhood estimates, deweathering, the Madrid Central study with placebo tests, and a forecast backtest. | Every number in `reports/FINDINGS.md` is written by code, so the write-up can't drift from the results. |
 | **Ask the data** (`src/aire/llm/`) | A language model turns a question into SQL. The SQL is checked before it runs, and the answer is checked after. | The model's output is treated as untrusted input, and its accuracy is measured, not assumed. |
-| **Dashboard** (`app/`, `src/aire/webmap.py`) | The public site. It reads small published tables, so it deploys without the raw data. | The neighbourhood map is plain SVG and CSS drawn from a local outline file: no map tiles to fail, no JavaScript. |
+| **Dashboard** (`app/`) | The public site. It reads small published tables, so it deploys without the raw data. | The map, the hourly sky, the year rail and the dot scales are small Streamlit components drawn in SVG from local files: no map tiles or chart service to fail, and no data leaves the page. |
 
 ### Your neighbourhood: which way of filling the gaps?
 
@@ -144,8 +174,10 @@ started" proves nothing. The study:
 
 Every night just after midnight, GitHub Actions reads yesterday's NO₂ from the city's
 real-time feed and ECMWF's weather forecast, forecasts today and tomorrow at every station,
-and commits the result; the site shows it with the weather beside it (temperature, wind,
-rain, how high the air mixes) and what moves the number, in µg/m³ (SHAP).
+and commits the result. Three more runs, at about 08:40, 14:40 and 20:40 in Madrid, redo
+the forecast with ECMWF's newer runs as they come out. The site shows it with the weather
+beside it, hour by hour (temperature, cloud, rain, wind, how high the air mixes), and
+what moves the number, in µg/m³ (SHAP).
 
 - **The weather is what makes it work.** Without it, LightGBM beats "same as yesterday" by
   about a tenth; with the target day's wind and mixing height it beats it by well over a
@@ -155,7 +187,8 @@ rain, how high the air mixes) and what moves the number, in µg/m³ (SHAP).
   only on earlier years. That test feeds the model the weather that happened (ERA5), a
   perfect forecast; live it gets ECMWF's real forecast, so every forecast is logged in
   `reports/forecast_log.csv` and scored once the day is measured. The site shows that
-  track record next to the backtest.
+  track record next to the backtest. Only the night run is scored: the daytime runs have
+  newer weather, and counting them would flatter the record.
 - **Same quantities in training and live.** The forecast's hourly weather is turned into
   daily values by the warehouse's own SQL model, and ECMWF is asked for by name: ERA5 is
   ECMWF's too, and other models define mixing height differently.
@@ -165,13 +198,14 @@ rain, how high the air mixes) and what moves the number, in µg/m³ (SHAP).
 
 ### Find your street
 
-Type an address ("c/ alcala 120", "Paseo de la Castellana 100", "Mayor 5, 3º A") and the map
-pins that door, outlines its neighbourhood and gives the estimate there, the nearest
-station measured from the door, and today's forecast at it. The lookup runs inside the app
-on the city's own street directory (214,000 numbered addresses, 1.5 MB), so what people
-type is never sent anywhere and there's no geocoding quota. It forgives accents, "C/",
-"Avda.", "de la" and typos, suggests streets when unsure, and snaps a missing number to
-the nearest one on the same side. `aire streets` rebuilds the list.
+Type an address ("c/ alcala 120", "Paseo de la Castellana 100", "Mayor 5, 3º A") on the
+first page or the map: you get its neighbourhood, today's forecast at the nearest station
+(measured from the door), the neighbourhood's yearly average and its rank in the city, and
+the map pins the door. The lookup runs inside the app on the city's own street directory
+(214,000 numbered addresses, 1.5 MB), so what people type is never sent anywhere and
+there's no geocoding quota. It forgives accents, "C/", "Avda.", "de la" and typos, suggests
+streets when unsure, and snaps a missing number to the nearest one on the same side.
+`aire streets` rebuilds the list.
 
 ### Ask the data, safely
 
@@ -214,6 +248,8 @@ the nearest one on the same side. `aire streets` rebuilds the list.
       keyboard
 - [x] Score the "ask the data" layer every month, and show the score on the site
 - [x] Weather in the forecast, and a live forecast every night, scored as it goes
+- [x] The forecast redone four times a day, and its weather drawn hour by hour
+- [x] A site redesigned for phones: tab bar, tap-to-zoom map, year rail, follow a neighbourhood
 - [ ] v2: hourly data, for the hourly NO₂ limit and Madrid's traffic-protocol triggers
 
 ## Limitations
@@ -233,7 +269,9 @@ the nearest one on the same side. `aire streets` rebuilds the list.
   gradient, not differences between streets, and its ranges are wide (about ±6 µg/m³).
 - **The weather grid is 25 km.** It describes the city's weather, not a street's.
 - **The forecast's backtest assumes perfect weather.** Live errors will be larger; the
-  track record on the site measures by how much.
+  track record on the site measures by how much. It scores the night run only.
+- **The day's forecast doesn't use today's own readings.** The daytime runs refresh the
+  weather, but the model still starts from yesterday's full day of measurements.
 - **The real-time feed is provisional.** The city validates it later; the monthly refresh
   replaces it with the official daily values.
 - **ERA5 has no mixing height for January to June 2024.** Those 181 days are estimated
@@ -252,7 +290,7 @@ make setup                     # pip install -e ".[dev]"
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
 make all                       # ingest → weather → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 126 tests, including an end-to-end run on real data
+make test                      # 133 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:
@@ -278,12 +316,12 @@ workflow skips, and the site shows no scorecard.
 config/sources.yml        files to download, and which ones change monthly
 src/aire/                 ingestion, warehouse helpers, analysis, forecast, LLM, CLI
 warehouse/                dbt project: seeds, staging, intermediate, marts, tests
-app/                      the dashboard, and the neighbourhood outlines it draws
+app/                      the dashboard, its drawn components, and the neighbourhood outlines
 evals/questions.yml       evaluation set for "ask the data"
 tests/                    unit and end-to-end tests
 reports/                  generated findings and figures
 docs/decisions.md         design decisions and trade-offs
-.github/workflows/        CI; the monthly refresh; the nightly forecast; the monthly AI score
+.github/workflows/        CI; the monthly refresh; the forecast, four times a day; the monthly AI score
 ```
 
 ## Credits and licence
