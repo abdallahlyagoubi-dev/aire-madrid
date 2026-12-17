@@ -111,6 +111,8 @@ def test_full_run_on_fixtures(tmp_path, monkeypatch):
         assert {g["group"] for g in d["drivers"]} == set(live.DRIVER_GROUPS)
         assert [h["h"] for h in d["hourly"]] == list(range(24))
         assert d["sun"]["rise"] < "09:00" < "17:00" < d["sun"]["set"]
+        assert len(d["barrios"]) == 128
+        assert all(b["low"] <= b["estimate"] <= b["high"] for b in d["barrios"])
     saved = json.loads((out / "live_forecast.json").read_text())
     assert saved["days"][0]["date"] == "2026-12-16"
     log_df = pd.read_csv(out / "forecast_log.csv")
