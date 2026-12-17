@@ -340,6 +340,3 @@ docs/decisions.md         design decisions and trade-offs
 - **Neighbourhood outlines:** Code for America,
   [click_that_hood](https://github.com/codeforgermany/click_that_hood).
 - **Code:** MIT.
-
-Built by **Abdallah Lyagoubi**, a finance and consulting analyst turned applied-AI
-engineer, based in Madrid ([LinkedIn](https://www.linkedin.com/in/abdallahlyagoubi)).
