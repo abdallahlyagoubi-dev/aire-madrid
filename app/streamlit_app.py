@@ -165,13 +165,16 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
 
 /* Pills used as switches inside a page (pollutant, standard, day, examples) */
 .st-key-pol [data-testid="stButtonGroup"] > div, .st-key-std [data-testid="stButtonGroup"] > div,
-.st-key-fday [data-testid="stButtonGroup"] > div {{ display: inline-flex; flex-wrap: wrap;
+.st-key-fday [data-testid="stButtonGroup"] > div,
+.st-key-map_mode [data-testid="stButtonGroup"] > div {{ display: inline-flex; flex-wrap: wrap;
   gap: 2px; padding: 3px; background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 999px; }}
-.st-key-pol button, .st-key-std button, .st-key-fday button {{ border: none !important;
+.st-key-pol button, .st-key-std button, .st-key-fday button,
+.st-key-map_mode button {{ border: none !important;
   border-radius: 999px !important; background: transparent !important; color: {MUTED} !important;
   padding: 6px 14px !important; min-height: 36px; box-shadow: none !important; }}
 .st-key-pol button[aria-checked="true"], .st-key-std button[aria-checked="true"],
-.st-key-fday button[aria-checked="true"] {{ background: {TEXT} !important; color: {NIGHT} !important; }}
+.st-key-fday button[aria-checked="true"],
+.st-key-map_mode button[aria-checked="true"] {{ background: {TEXT} !important; color: {NIGHT} !important; }}
 .st-key-example button, .st-key-pick button {{ border-radius: 999px !important;
   border-color: {HAIRLINE} !important; background: {RAISED} !important; color: {TEXT} !important;
   min-height: 40px; }}
@@ -1122,6 +1125,69 @@ def legend_html(lo: float, hi: float, lim: dict[str, float]) -> str:
             "Roadside station</span></div></div>")
 
 
+def legend_day_html(lo: float, hi: float, label: str) -> str:
+    """The map's colour key for a day's forecast: the WHO and EU daily values."""
+    stops = ", ".join(f"{haze(lo + (hi - lo) * i / 8, lo, hi)} {i / 8 * 100:.0f}%" for i in range(9))
+
+    def at(v: float) -> float:
+        return (v - lo) / (hi - lo) * 100
+
+    return (f'<div class="legend"><div class="lt">NO₂, forecast for {label.lower()}, µg/m³</div>'
+            f'<div class="ramp" style="background:linear-gradient(90deg,{stops})"></div>'
+            f'<div class="ticks"><span style="left:0">{lo:g}</span>'
+            f'<span style="left:{at(WHO_DAILY_NO2):.1f}%">{WHO_DAILY_NO2:g}<br>WHO daily</span>'
+            f'<span style="left:{at(EU_DAILY_NO2):.1f}%">{EU_DAILY_NO2:g}<br>EU daily limit</span>'
+            f'<span style="left:100%">{hi:g}+</span></div>'
+            f'<div class="keys"><span><i style="background:#F4F7FA"></i>Station</span>'
+            f'<span><i style="background:{NIGHT};box-shadow:inset 0 0 0 2px #F4F7FA"></i>'
+            "Roadside station</span></div></div>")
+
+
+def barrio_day_card(day: dict, label: str, name: str | None, place: dict | None,
+                    latest: dict) -> str:
+    """The map's card on Today or Tomorrow: the neighbourhood's forecast, or the whole city's."""
+    rows, when = day["barrios"], label.lower()
+    if not name:
+        lo_b = min(rows, key=lambda r: r["estimate"])
+        hi_b = max(rows, key=lambda r: r["estimate"])
+        over_who = sum(r["estimate"] > WHO_DAILY_NO2 for r in rows)
+        over_eu = sum(r["estimate"] > EU_DAILY_NO2 for r in rows)
+        eu = (f"<p><strong>{over_eu}</strong> above the EU daily limit ({EU_DAILY_NO2:g}).</p>"
+              if over_eu else "")
+        return (f'<div class="card quiet"><p style="color:{TEXT};font-size:1.08rem;margin:0">'
+                f"{label}, from <strong>{value(lo_b['estimate'])}</strong> in "
+                f"{html.escape(lo_b['name'])} to <strong>{value(hi_b['estimate'])}</strong> µg/m³ "
+                f"in {html.escape(hi_b['name'])}.</p>"
+                f"<p><strong>{over_who} of {len(rows)}</strong> neighbourhoods are forecast above "
+                f"the WHO daily guideline ({WHO_DAILY_NO2:g} µg/m³).</p>{eu}"
+                "<p>Tap a neighbourhood, or search above.</p></div>")
+    r = next((x for x in rows if x["name"] == name), None)
+    if r is None:
+        return ""
+    near = place_station(place, latest) if place and place.get("barrio") == name else None
+    near_name, km = ((near[0]["station_name"], near[1]) if near
+                     else (r["nearest_station"], r["nearest_km"]))
+    st_fc = next((s_ for s_ in day["stations"] if s_["name"] == near_name), None)
+    opener = (f'<p class="place"><b>{html.escape(place["label"])}</b> is in</p>'
+              if place and place.get("barrio") == name and "label" in place else "")
+    word, meaning = daily_level(r["estimate"])
+    facts = (f'<li><span>Compared with the city</span><b>{ordinal(r["rank"])} cleanest of '
+             f'{len(rows)}</b></li>')
+    if st_fc:
+        road = " (roadside)" if st_fc["type"] == "urban traffic" else ""
+        facts += (f"<li><span>Forecast at {html.escape(near_name)}{road}, {km:.1f} km</span>"
+                  f"<b>{st_fc['value']:.0f} µg/m³</b></li>")
+    return (f'<div class="card">{opener}<div class="name"><i style="background:'
+            f'{haze(r["estimate"], 10, 60)}"></i>{html.escape(name)}</div>'
+            f'<div class="big small"><span class="n">{value(r["estimate"])}</span>'
+            f'<span class="u">µg/m³ NO₂<br>forecast, {when}</span></div>'
+            f'<div class="level"><i style="background:{haze(r["estimate"], 10, 60)}"></i>'
+            f"<span><b>{word}</b>: {meaning}</span></div>"
+            f"<p>Likely {value(r['low'])} to {value(r['high'])} on a typical street away from main "
+            "roads: the stations' forecasts, spread across the city.</p>"
+            f'<ul class="facts">{facts}</ul></div>')
+
+
 def show_map() -> None:
     n = neighbourhoods()
     if not n:
@@ -1136,7 +1202,11 @@ def show_map() -> None:
         st.session_state["map_year"] = years[0]  # the latest year, until the rail moves
     year = st.session_state["map_year"]
     y = n["years"][year]
+    latest = n["years"][years[0]]
     names = sorted((b["name"] for b in y["barrios"]), key=str.casefold)
+    live = report("live_forecast")
+    days = {day_name(pd.Timestamp(d["date"]), madrid_today()): d
+            for d in (live or {}).get("days", []) if d.get("barrios")}
     left, right = st.columns([3, 2], gap="large")
     with left:
         search_box("map_search", names, "Search a street or neighbourhood")
@@ -1144,6 +1214,14 @@ def show_map() -> None:
         name = chosen_barrio()
         pin = ((place["lon"], place["lat"]) if place and "label" in place and place.get("barrio")
                else None)
+        modes = ["Yearly average", *days]
+        mode = (st.segmented_control("Show", modes, default=modes[0], key="map_mode",
+                                     label_visibility="collapsed") or modes[0]
+                if days else modes[0])
+    if mode in days:
+        show_map_day(days[mode], mode, name, place, pin, latest, left, right)
+        return
+    with left:
         oldest_first = sorted(years)
         means = [float(np.mean([b["estimate"] for b in n["years"][y_]["barrios"]]))
                  for y_ in oldest_first]
@@ -1176,6 +1254,44 @@ def show_map() -> None:
             + " Roadside stations read about 4 µg/m³ above the streets around them, so they're "
             "adjusted first. Each estimate describes a typical street away from main roads; the "
             "range around it is where the true value likely falls.</p>", unsafe_allow_html=True)
+
+
+def show_map_day(day: dict, label: str, name: str | None, place: dict | None,
+                 pin: tuple[float, float] | None, latest: dict, left, right) -> None:
+    """The map on Today or Tomorrow: each neighbourhood's forecast, from the stations'."""
+    coords = {s_["station_name"]: s_ for s_ in latest["stations"]}
+    stations = [{"station_name": s_["name"], "station_type": s_["type"], "value": s_["value"],
+                 "longitude": coords[s_["name"]]["longitude"],
+                 "latitude": coords[s_["name"]]["latitude"]}
+                for s_ in day["stations"] if s_["name"] in coords]
+    lo, hi = 10.0, 60.0
+    with left:
+        touch_map(barrios(), day["barrios"], stations, year=0, selected=name, pin=pin, lo=lo,
+                  hi=hi, on_pick=pick_barrio, note=f"Forecast for {label.lower()}")
+        st.markdown(legend_day_html(lo, hi, label), unsafe_allow_html=True)
+    with right:
+        st.markdown(barrio_day_card(day, label, name, place, latest), unsafe_allow_html=True)
+    rows = day["barrios"]
+    sub(f"All {len(rows)} neighbourhoods, {label.lower()}",
+        "Each dot is a neighbourhood, placed by its forecast. Tap one to pick it.")
+    top = max(r["estimate"] for r in rows)
+    dot_scale([{"label": label,
+                "values": [[r["name"], r["estimate"], r["low"], r["high"], haze(r["estimate"], lo, hi)]
+                           for r in rows],
+                "mark": {"label": "Average", "value": float(np.mean([r["estimate"] for r in rows]))}}],
+              {r["name"]: {"name": r["name"], "kind": "barrio"} for r in rows},
+              daily_bands(WHO_DAILY_NO2, EU_DAILY_NO2, ZONES),
+              max_value=max(70.0, float(np.ceil((top + 6) / 5) * 5)), key="map_scale_day",
+              noun=("neighbourhood", "neighbourhoods"), selected=name, pickable=True, dot=11,
+              stagger=6, on_pick=pick_barrio)
+    with st.expander("How this map is made"):
+        st.markdown(
+            '<p class="note">The forecast at each station is spread across the city with the '
+            "same method as the yearly map: a city-wide gradient, with roadside stations "
+            "adjusted. Tested by hiding each station in turn over 120 days of 2025, it missed a "
+            "measured day by about 4 µg/m³, against about 5 for the city average. On top of "
+            "that comes the forecast's own error, so the ranges are wide: read it as the shape "
+            "of the day, not a street-level measurement.</p>", unsafe_allow_html=True)
 
 
 # --- Trends ---------------------------------------------------------------------------

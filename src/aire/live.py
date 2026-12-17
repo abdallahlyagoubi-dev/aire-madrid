@@ -282,6 +282,33 @@ def hourly_block(hourly: pd.DataFrame, day: pd.Timestamp) -> list[dict]:
             for r, e in zip(h.itertuples(), elev, strict=True)]
 
 
+# --- Neighbourhoods, for the map's Today and Tomorrow ---------------------------------------
+def barrio_forecast(per_station: list[dict], names: pd.DataFrame) -> list[dict]:
+    """Spread the day's station forecasts over the 128 neighbourhoods with the yearly map's
+    method (a city-wide gradient, roadside stations adjusted). Hiding each station in turn
+    over 120 days of 2025, it missed a measured day by about 4.1 µg/m³, against 4.7 for the
+    city average. The range adds the forecast's own uncertainty to the gradient's."""
+    from aire.analysis import neighbourhoods as nb
+
+    rows = pd.DataFrame([{"station_code": s["code"], "station_name": s["name"],
+                          "station_type": s["type"], "value": s["value"],
+                          "longitude": names.longitude.get(s["code"]),
+                          "latitude": names.latitude.get(s["code"])} for s in per_station]).dropna()
+    if len(rows) < 8:
+        return []
+    est = nb.estimate_barrios(nb.fit(rows, "gradient"), nb.load_barrios(), rows)
+    halves = [(s["high"] - s["low"]) / 2 for s in per_station if s["low"] is not None]
+    f_half = float(np.median(halves)) if halves else 0.0
+    out = []
+    for r in est.itertuples():
+        half = float(np.hypot(r.half_width, f_half))
+        out.append({"name": r.name, "lon": r.lon, "lat": r.lat, "estimate": r.estimate,
+                    "low": round(max(r.estimate - half, 0.0), 1), "high": round(r.estimate + half, 1),
+                    "rank": int(r.rank), "nearest_station": r.nearest_station,
+                    "nearest_km": r.nearest_km})
+    return out
+
+
 # --- Track record --------------------------------------------------------------------------
 def read_log(path: Path) -> pd.DataFrame:
     if not path.exists():
@@ -346,7 +373,7 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
     backtest = json.loads((out_dir / "forecast.json").read_text()) \
         if (out_dir / "forecast.json").exists() else {}
     stations = duckdb.connect().execute(
-        "select station_code, station_name, station_type from read_parquet(?)",
+        "select station_code, station_name, station_type, longitude, latitude from read_parquet(?)",
         [str(Path(published or config.PUBLISHED_DIR) / "dim_station.parquet")]).df()
     names = stations.set_index("station_code")
 
@@ -381,6 +408,7 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
             "weather": weather_summary(weather_fc.loc[target], era5),
             "hourly": hourly_block(weather_hourly, target),
             "sun": sun_times(target),
+            "barrios": barrio_forecast(per_station, names),
             "baseline": base, "drivers": contributions,
         })
         log_rows.append(pd.DataFrame({

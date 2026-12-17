@@ -254,7 +254,8 @@ def _geometry(geo_key: str, geo: list[dict]) -> dict:
 
 def touch_map(geo: list[dict], estimates: list[dict], stations: list[dict], *, year: int,
               selected: str | None, pin: tuple[float, float] | None, lo: float, hi: float,
-              key: str = "map", on_pick: Callable[[str], None] | None = None) -> str | None:
+              key: str = "map", on_pick: Callable[[str], None] | None = None,
+              note: str | None = None) -> str | None:
     """Draw the map; returns the neighbourhood just tapped ('' for 'Whole city'), else None.
 
     Pass on_pick to act on a tap before the page reruns. Reading the return value instead is
@@ -278,8 +279,8 @@ def touch_map(geo: list[dict], estimates: list[dict], stations: list[dict], *, y
             labels.append({"t": label, "x": x, "y": y + (6 if dy > 0 else -5)})
     stn = [{"n": html.escape(s["station_name"]),
             "v": f"{s['value']:.1f}", "road": s["station_type"] == "urban traffic",
-            "k": f"Measured in {year}" + (", by a busy road" if s["station_type"] == "urban traffic"
-                                         else ""),
+            "k": (note or f"Measured in {year}") + (", by a busy road"
+                                                   if s["station_type"] == "urban traffic" else ""),
             **dict(zip(("x", "y"), xy(s["longitude"], s["latitude"]), strict=True))}
            for s in stations]
     payload = {
