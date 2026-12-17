@@ -8,7 +8,7 @@
     aire publish                              # export marts for the dashboard
     aire ask "Which station had the highest NO2 in 2024?"
     aire eval-llm                             # score the LLM layer on evals/questions.yml
-    aire tomorrow                             # today's and tomorrow's NO2 forecast (nightly)
+    aire tomorrow [--refresh]                 # today's and tomorrow's NO2 forecast (4 times a day)
     aire streets                              # rebuild the street search's address list
     aire all --from-dir ...                   # ingest + weather + build + analyze + publish
 """
@@ -94,10 +94,10 @@ def _streets(_args) -> None:
     print(f"Wrote {len(streets.load.__wrapped__(path)):,} addresses to {path}")
 
 
-def _tomorrow(_args) -> None:
+def _tomorrow(args) -> None:
     from aire import live
 
-    print(live.summary(live.issue()))
+    print(live.summary(live.issue(refresh=args.refresh)))
 
 
 def _eval_llm(_args) -> None:
@@ -148,7 +148,9 @@ def main(argv: list[str] | None = None) -> None:
     p_ask = sub.add_parser("ask", help="Ask a question about the data in plain English")
     p_ask.add_argument("question", nargs="+")
     sub.add_parser("eval-llm", help="Score the LLM layer against evals/questions.yml")
-    sub.add_parser("tomorrow", help="Forecast today's and tomorrow's NO2 (live data + ECMWF)")
+    tomorrow = sub.add_parser("tomorrow", help="Forecast today's and tomorrow's NO2 (live data + ECMWF)")
+    tomorrow.add_argument("--refresh", action="store_true",
+                          help="daytime refresh with ECMWF's newer run; leave the track record alone")
     sub.add_parser("streets", help="Rebuild the app's address list from the street directory")
     add_ingest_args(sub.add_parser("all", help="ingest + build + analyze + publish"))
 

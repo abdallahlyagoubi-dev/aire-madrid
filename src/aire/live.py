@@ -328,7 +328,10 @@ def track_record(log_df: pd.DataFrame) -> dict:
 # --- Issue ---------------------------------------------------------------------------------
 def issue(feed_text: str | None = None, weather_text: str | None = None, *,
           now: dt.datetime | None = None, published: Path | None = None,
-          out_dir: Path | None = None, write: bool = True) -> dict:
+          out_dir: Path | None = None, write: bool = True, refresh: bool = False) -> dict:
+    """Forecast today and tomorrow. The nightly run logs its forecasts for the track record;
+    the daytime refreshes (refresh=True) redo the page with ECMWF's newer runs and leave the
+    log alone, so the track record keeps scoring what was forecast at night."""
     now = now or dt.datetime.now(MADRID)
     out_dir = Path(out_dir or config.REPORTS_DIR)
     feed = feed_daily(feed_text if feed_text is not None else fetch_feed())
@@ -387,9 +390,11 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
 
     observed = daily[(daily.pollutant == "NO2") & (daily.measured_on == based_on)]
     log_path = out_dir / "forecast_log.csv"
-    log_df = update_log(read_log(log_path), pd.concat(log_rows, ignore_index=True), daily)
+    new_rows = pd.concat(log_rows, ignore_index=True)
+    log_df = update_log(read_log(log_path), new_rows.iloc[0:0] if refresh else new_rows, daily)
     result = {
         "issued_at": now.isoformat(timespec="minutes"),
+        "run": "refresh" if refresh else "night",
         "based_on": str(based_on.date()),
         "weather_model": "ECMWF IFS via Open-Meteo",
         "observed": {"date": str(based_on.date()),
@@ -403,8 +408,8 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
     if write:
         (out_dir / "live_forecast.json").write_text(
             json.dumps(result, indent=2, ensure_ascii=False) + "\n")
-        log_df.to_csv(log_path, index=False, float_format="%.1f",
-                      date_format="%Y-%m-%d")
+        if not refresh:
+            log_df.to_csv(log_path, index=False, float_format="%.1f", date_format="%Y-%m-%d")
     return result
 
 
