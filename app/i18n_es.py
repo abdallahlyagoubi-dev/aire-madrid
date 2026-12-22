@@ -520,6 +520,12 @@ ES: dict[str, str] = {
     "From {lo} to {hi} µg/m³ at the {n} stations that measure it.":
         "Entre {lo} y {hi} µg/m³ en las {n} estaciones que las miden.",
     "the whole city's average": "la media de toda la ciudad",
+    "Over the years PM2.5 is the most harmful of the four: in 2022 it was linked to about "
+    "239,000 deaths in the EU, against 70,000 for ozone and 48,000 for NO₂ (European Environment "
+    "Agency).":
+        "Con los años, las PM2.5 son las más dañinas de los cuatro contaminantes: en 2022 se "
+        "relacionaron con unas 239.000 muertes en la UE, frente a 70.000 del ozono y 48.000 del "
+        "NO₂ (Agencia Europea de Medio Ambiente).",
     "Every station, {when}": "Todas las estaciones, {when}",
     "Each dot is a station that measures {pollutant}.":
         "Cada punto es una estación que mide {pollutant}.",

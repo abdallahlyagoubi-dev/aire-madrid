@@ -447,10 +447,15 @@ def particles_card(y: dict, year: str, pollutant: str, lim: dict[str, float]) ->
     else:
         verdict = T("above the 2030 limit ({eu30}), within today's ({eu})", eu30=f"{eu30:g}",
                     eu=f"{eu:g}")
+    # EEA, burden of disease in the EU in 2022: 239,000 deaths from PM2.5, 70,000 from ozone
+    # and 48,000 from NO₂. The daily rating can't show harm that builds up over years.
+    harm = ("<p>" + T("Over the years PM2.5 is the most harmful of the four: in 2022 it was linked to "
+                      "about 239,000 deaths in the EU, against 70,000 for ozone and 48,000 for NO₂ "
+                      "(European Environment Agency).") + "</p>" if pollutant == "PM2.5" else "")
     return ('<div class="card quiet"><p class="say">'
             + T("About <strong>{v} µg/m³</strong> of {pollutant} across the city in {year}.",
                 v=value(v), pollutant=name_of(pollutant), year=year)
-            + f"</p><p>{T('That is')} {verdict}.</p><p>{same_everywhere(pollutant)}</p><p>"
+            + f"</p><p>{T('That is')} {verdict}.</p>{harm}<p>{same_everywhere(pollutant)}</p><p>"
             + T("From {lo} to {hi} µg/m³ at the {n} stations that measure it.",
                 lo=value(min(s["value"] for s in c["stations"])),
                 hi=value(max(s["value"] for s in c["stations"])), n=len(c["stations"]))
