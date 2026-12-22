@@ -494,7 +494,7 @@ def llm_key() -> str | None:
 
 
 # The free model allows about 100 requests a day for every visitor together (two per
-# question), so a question already answered on this data is served from the cache.
+# question), so a question already answered on this data, by this code, is served from the cache.
 @st.cache_data(show_spinner=False, max_entries=500)
 def cached_answer(question: str, stamp: tuple):
     from aire.llm.ask import ask
@@ -1958,7 +1958,8 @@ def show_ask() -> None:
         st.session_state.questions_asked = asked + 1
         try:
             with st.spinner(T("Writing and checking the query")):
-                answer = cached_answer(" ".join(question.split()), published_stamp())
+                answer = cached_answer(" ".join(question.split()),
+                                       (published_stamp(), _fingerprint))
         except QuotaExhausted:
             st.error(T("Today's free language-model quota is used up; it refills within 24 hours."))
         except Exception as exc:  # noqa: BLE001 - provider down, bad key...

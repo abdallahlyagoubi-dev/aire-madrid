@@ -133,6 +133,21 @@ def test_ozone_days_must_use_the_8_hour_figure():
     assert "max_8h_mean" in model.calls[1][-1]["content"]
 
 
+def test_a_rating_is_never_said_to_be_for_no2():
+    """Found on the live site: the right month, then "for nitrogen dioxide (µg/m³)"."""
+    con = duckdb.connect()
+    con.execute("create table mart_rating_daily as select * from (values (2025, 4, 2), "
+                "(2025, 7, 4)) t(year, month, rating_level)")
+    model = ScriptedModel(
+        "```sql\nselect month, sum((rating_level <= 2)::int) as fair_or_better_days from "
+        "mart_rating_daily where year = 2025 group by 1 order by 2 desc limit 1\n```",
+        "**April** had the cleanest air, with 1 day rated fair or better.")
+    answer = ask("Which month of 2025 had the cleanest air?", con=con, model=model)
+    told = model.calls[1][0]["content"]
+    assert "never that it is for nitrogen dioxide" in told and "If the question named none" not in told
+    assert answer.text == "April had the cleanest air, with 1 day rated fair or better."
+
+
 def test_clean_air_goes_by_every_pollutant():
     """July has the least NO2 and the most ozone, so the cleanest month can't be NO2's."""
     con = open_published()

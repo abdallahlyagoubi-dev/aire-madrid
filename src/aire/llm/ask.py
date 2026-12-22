@@ -57,7 +57,8 @@ Domain notes:
 - "Clean air", "cleanest", "dirtiest", "good air", "air quality" or "pollution" with no
   pollutant named: use mart_rating_daily. A clean or good day is rating_level <= 2. The
   cleanest month or year has the highest SHARE of such days, avg((rating_level <= 2)::int),
-  because months differ in length; the dirtiest has the lowest.
+  because months differ in length; the dirtiest has the lowest. Order by the share, and
+  return the number of such days as fair_or_better_days and of all days as days_in_period.
 - The rating exists for the city only. To compare STATIONS with no pollutant named, use
   NO2. There is no data for a single neighbourhood: those questions can't be answered.
 """
@@ -70,7 +71,8 @@ Rules:
 - Prefer the most aggregated table that answers the question.
 - Round averages to 1 decimal place.
 - Return the value that answers the question next to its label (for example the month
-  AND its average), not the label alone.
+  AND its average), not the label alone. "Which station had the most days ..." returns
+  the station AND its number of days.
 - If the question cannot be answered from these tables, return: SELECT 'not answerable' AS note
 Return only the SQL inside a ```sql code block.
 
@@ -84,13 +86,23 @@ SQL that was run:
 Result (CSV, first {n} rows):
 {table}
 
-Answer the question in one to three sentences, in the language of the question, using ONLY
-numbers that appear in the result. Name the pollutant and include units. Write months as
-names (July, or julio in Spanish; not 7). If the
-question named no pollutant and the SQL used NO2, say that the answer is for nitrogen
-dioxide. If the SQL used mart_rating_daily, say it goes by the European Air Quality Index,
-which counts NO2, ozone and particles; days with rating_level <= 2 are days rated fair or
-better. If the result is empty, say that no data matched."""
+Answer the question in one or two sentences of plain text (no markdown, no asterisks), in
+the language of the question, using ONLY numbers that appear in the result. Write µg/m³
+only after a concentration: a number of days, stations or a rank has no unit. Write months
+as names (July, or julio in Spanish; not 7). {note} If the result is empty, say that no data
+matched."""
+
+# What the answer must say about its basis, by the table the query used.
+_RATING_NOTE = """\
+This result is the European Air Quality Index, which rates NO2, ozone, PM10 and PM2.5
+together: say it goes by that index, never that it is for nitrogen dioxide, and give no
+µg/m³. rating_level <= 2 or fair_or_better_days means days when the air was fair or better."""
+_OZONE_NOTE = """\
+Days above 120 are days when ozone passed the EU's 120 µg/m³ over 8 hours. If the SQL
+averages a count over stations, say "at an average station"."""
+_ONE_POLLUTANT_NOTE = """\
+Name the pollutant. If the question named none and the SQL used NO2, say that the answer
+is for nitrogen dioxide."""
 
 _SQL_BLOCK = re.compile(r"```(?:sql)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?")
@@ -135,6 +147,12 @@ def describe_schema(con: duckdb.DuckDBPyConnection) -> str:
                                                                strict=True))
         parts.append(f"{table}({columns})")
     return "Tables:\n" + "\n".join(parts)
+
+
+def answer_note(tables: tuple[str, ...]) -> str:
+    if "mart_rating_daily" in tables:
+        return _RATING_NOTE
+    return _OZONE_NOTE if "fct_ozone_daily" in tables else _ONE_POLLUTANT_NOTE
 
 
 def extract_sql(text: str) -> str:
@@ -206,6 +224,7 @@ def ask(question: str, con: duckdb.DuckDBPyConnection | None = None,
         return Answer(question, "", sql=sql, result=result, attempts=attempts)
     table = result.head(30).to_csv(index=False)
     text = model.complete([{"role": "user", "content": ANSWER_PROMPT.format(
-        question=question, sql=sql, n=min(30, len(result)), table=table)}]).strip()
+        question=question, sql=sql, n=min(30, len(result)), table=table,
+        note=answer_note(checked.tables))}]).strip().replace("**", "")
     return Answer(question, text, sql=sql, result=result, attempts=attempts,
                   unverified_numbers=grounding_check(text, result.head(30), question))
