@@ -109,7 +109,7 @@ export default function (component) {
   const ticks = div('ticks', root);
   data.bands.slice(0, -1).forEach(b => {
     const t = document.createElement('span');
-    t.textContent = b.to; t.style.left = `${b.to / max * 100}%`;
+    t.textContent = Math.floor(b.to); t.style.left = `${b.to / max * 100}%`;
     ticks.appendChild(t);
   });
   if (data.legend && data.legend.length) {

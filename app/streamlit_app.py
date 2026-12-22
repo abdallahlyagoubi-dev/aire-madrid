@@ -67,6 +67,8 @@ if _seen["fingerprint"] != (_fingerprint := _source_fingerprint()):
         del sys.modules[_name]
     _seen["fingerprint"] = _fingerprint
 
+import airmap
+from airmap import CSS as AIRMAP_CSS
 from i18n import (
     LANGS,
     PERCENT,
@@ -90,19 +92,33 @@ from i18n import (
     value,
 )
 from langswitch import language_switch
-from scale import annual_bands, daily_bands, dot_scale
+from scale import annual_bands, daily_bands, dot_scale, index_bands
 from skyview import sky_view
 from touchmap import scroll_to_top_on_change, touch_map
 from wxtiles import CSS as TILES_CSS
 from wxtiles import weather_tiles
 from yearrail import year_rail
 
-from aire import config
+from aire import airindex, config
 from aire.geo import area_of, to_km
 from aire.skyline import haze_strength
 from aire.skyline import svg as skyline_svg
 from aire.streets import fold
-from aire.theme import FONT, HAIRLINE, HAZE, MUTED, NIGHT, RAISED, SKY, TEXT, ZONES, haze
+from aire.theme import (
+    FONT,
+    HAIRLINE,
+    HAZE,
+    INDEX,
+    MUTED,
+    NIGHT,
+    RAISED,
+    SKY,
+    TEXT,
+    ZONES,
+    dim,
+    haze,
+    index_color,
+)
 from aire.warehouse import open_published
 
 MAX_QUESTIONS_PER_SESSION = 15  # protects the free LLM quota on a public deployment
@@ -191,15 +207,18 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
 /* Pills used as switches inside a page (pollutant, standard, day, examples) */
 .st-key-pol [data-testid="stButtonGroup"] > div, .st-key-std [data-testid="stButtonGroup"] > div,
 .st-key-fday [data-testid="stButtonGroup"] > div,
-.st-key-map_mode [data-testid="stButtonGroup"] > div {{ display: inline-flex; flex-wrap: wrap;
+.st-key-map_mode [data-testid="stButtonGroup"] > div,
+.st-key-map_pollutant [data-testid="stButtonGroup"] > div {{ display: inline-flex; flex-wrap: wrap;
   gap: 2px; padding: 3px; background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 999px; }}
 .st-key-pol button, .st-key-std button, .st-key-fday button,
-.st-key-map_mode button {{ border: none !important;
+.st-key-map_mode button, .st-key-map_pollutant button {{ border: none !important;
   border-radius: 999px !important; background: transparent !important; color: {MUTED} !important;
   padding: 6px 14px !important; min-height: 36px; box-shadow: none !important; }}
 .st-key-pol button[aria-checked="true"], .st-key-std button[aria-checked="true"],
 .st-key-fday button[aria-checked="true"],
-.st-key-map_mode button[aria-checked="true"] {{ background: {TEXT} !important; color: {NIGHT} !important; }}
+.st-key-map_mode button[aria-checked="true"],
+.st-key-map_pollutant button[aria-checked="true"] {{ background: {TEXT} !important;
+  color: {NIGHT} !important; }}
 .st-key-example button, .st-key-pick button {{ border-radius: 999px !important;
   border-color: {HAIRLINE} !important; background: {RAISED} !important; color: {TEXT} !important;
   min-height: 40px; }}
@@ -580,10 +599,16 @@ live feed. Gaps and faulty readings are flagged and left out rather than guessed
 today's and tomorrow's average at each station. It starts from yesterday's levels and adds
 ECMWF's weather forecast: wind, rain, temperature, sunshine and how high the air mixes. It is
 redone three more times through the day as newer weather forecasts come out. The night's
-forecast is kept and checked against what the stations then measure.</p>
+forecast is kept and checked against what the stations then measure. Ozone and particles have
+their own models, used on the map.</p>
 <h4>The neighbourhood map</h4>
 <p>There are far fewer stations than neighbourhoods, so a model fills the gaps between them.
-The method was chosen by hiding each station in turn and predicting it from the others.</p>
+Each pollutant's method was chosen by hiding each station in turn and predicting it from the
+others: NO₂ follows the traffic, ozone is worked out from NO₂, and particles get one value for
+the city.</p>
+<h4>The overall rating</h4>
+<p>It is the European Air Quality Index. Each pollutant is rated against its own thresholds,
+from good to extremely poor, and the worst one counts.</p>
 <h4>Taking the weather out</h4>
 <p>Windy, rainy years are cleaner whatever people do. A model learns how the weather moves NO₂
 and removes it, which leaves the change that came from traffic and policy, such as Madrid
@@ -613,10 +638,15 @@ predice la media de hoy y de mañana en cada estación. Parte de los niveles de 
 previsión meteorológica del ECMWF: viento, lluvia, temperatura, sol y hasta qué altura se mezcla
 el aire. Se rehace tres veces más a lo largo del día, cuando salen previsiones del tiempo más
 recientes. La previsión de la noche se guarda y se compara con lo que luego miden las
-estaciones.</p>
+estaciones. El ozono y las partículas tienen sus propios modelos, que se usan en el mapa.</p>
 <h4>El mapa de barrios</h4>
 <p>Hay muchas menos estaciones que barrios, así que un modelo rellena los huecos entre ellas. El
-método se eligió ocultando cada estación por turnos y prediciéndola a partir de las demás.</p>
+método de cada contaminante se eligió ocultando cada estación por turnos y prediciéndola a partir
+de las demás: el NO₂ sigue al tráfico, el ozono se calcula a partir del NO₂ y las partículas
+llevan un solo valor para toda la ciudad.</p>
+<h4>La calificación general</h4>
+<p>Es el Índice Europeo de Calidad del Aire. Cada contaminante se compara con sus propios
+umbrales, de buena a extremadamente desfavorable, y cuenta el peor.</p>
 <h4>Quitar el efecto del tiempo</h4>
 <p>Los años con viento y lluvia salen más limpios hagamos lo que hagamos. Un modelo aprende cómo
 mueve el tiempo el NO₂ y lo descuenta; lo que queda es el cambio que trajeron el tráfico y las
@@ -650,7 +680,7 @@ top_bar.markdown(
 # The language switch and "How it works", side by side at the right of the bar.
 if top_bar.button(T("How it works"), key="how", type="tertiary"):
     how_it_works()
-st.markdown(TILES_CSS, unsafe_allow_html=True)
+st.markdown(TILES_CSS + f"<style>{AIRMAP_CSS}</style>", unsafe_allow_html=True)
 
 tab = st.segmented_control(
     "Section", list(TABS), format_func=lambda t: f":material/{TABS[t]}: {T(t)}", default="Today",
@@ -1157,8 +1187,8 @@ def barrio_card(y: dict, name: str | None, lim: dict[str, float], place: dict | 
         hi_b = max(rows, key=lambda r: r["estimate"])
         within = sum(r["estimate"] <= lim["eu_2030"] for r in rows)
         g = y.get("gradient")
-        grad = ("<p>" + T("It rises by about <strong>{per_km} µg/m³</strong> for every kilometre "
-                          "towards the {towards}.", per_km=num(g["per_km"], 1),
+        grad = ("<p>" + T("Traffic aside, it rises by about <strong>{per_km} µg/m³</strong> for every "
+                          "kilometre towards the {towards}.", per_km=num(g["per_km"], 1),
                           towards=compass(g["rises_towards"])) + "</p>" if g else "")
         return (f'<div class="card quiet"><p style="color:{TEXT};font-size:1.08rem;margin:0">'
                 + T("From <strong>{lo}</strong> in {lo_name} to <strong>{hi}</strong> µg/m³ in "
@@ -1192,115 +1222,53 @@ def barrio_card(y: dict, name: str | None, lim: dict[str, float], place: dict | 
             f'{haze(r["estimate"], 10, 30)}"></i>{html.escape(name)}</div>'
             f'<div class="big small"><span class="n">{value(r["estimate"])}</span>'
             f'<span class="u">µg/m³ NO₂<br>{T("{year} average", year=y["year"])}</span></div>'
-            "<p>" + T("Likely {lo} to {hi} on a typical street away from main roads.",
+            "<p>" + T("Likely {lo} to {hi} at a typical spot, busy streets included.",
                       lo=value(r["low"]), hi=value(r["high"]))
             + f" {verdict(r, lim)}</p>{track(r['estimate'], r['low'], r['high'], lim)}"
             f'<ul class="facts">{facts}</ul></div>')
 
 
-def legend_html(lo: float, hi: float, lim: dict[str, float]) -> str:
-    stops = ", ".join(f"{haze(lo + (hi - lo) * i / 8, lo, hi)} {i / 8 * 100:.0f}%" for i in range(9))
+@st.cache_data(ttl=600, show_spinner=False)
+def _live_hour() -> dict | None:
+    """The city's latest hour, spread over the neighbourhoods; asked for at most every ten
+    minutes, whoever is looking. Raises when the feed fails, so a failure isn't cached."""
+    from aire import now
 
-    def at(v: float) -> float:
-        return (v - lo) / (hi - lo) * 100
-
-    return (f'<div class="legend"><div class="lt">{T("NO₂, annual average, µg/m³")}</div>'
-            f'<div class="ramp" style="background:linear-gradient(90deg,{stops})">'
-            f'</div><div class="ticks"><span style="left:0">{lo:g}<br>{T("WHO guideline")}</span>'
-            f'<span style="left:{at(lim["eu_2030"]):.1f}%">{lim["eu_2030"]:g}<br>{T("2030 limit")}</span>'
-            f'<span style="left:100%">{hi:g}+</span></div>'
-            f'<div class="keys"><span><i style="background:#F4F7FA"></i>{T("Station")}</span>'
-            f'<span><i style="background:{NIGHT};box-shadow:inset 0 0 0 2px #F4F7FA"></i>'
-            f"{T('Roadside station')}</span></div></div>")
+    stations = q("select station_code, station_name, station_type, longitude, latitude "
+                 "from dim_station").set_index("station_code")
+    return now.snapshot(now.fetch(), stations, dt.datetime.now(ZoneInfo("Europe/Madrid")))
 
 
-def legend_day_html(lo: float, hi: float, label: str) -> str:
-    """The map's colour key for a day's forecast: the WHO and EU daily values."""
-    stops = ", ".join(f"{haze(lo + (hi - lo) * i / 8, lo, hi)} {i / 8 * 100:.0f}%" for i in range(9))
-
-    def at(v: float) -> float:
-        return (v - lo) / (hi - lo) * 100
-
-    return (f'<div class="legend"><div class="lt">'
-            f'{T("NO₂, forecast for {when}, µg/m³", when=label.lower())}</div>'
-            f'<div class="ramp" style="background:linear-gradient(90deg,{stops})"></div>'
-            f'<div class="ticks"><span style="left:0">{lo:g}</span>'
-            f'<span style="left:{at(WHO_DAILY_NO2):.1f}%">{WHO_DAILY_NO2:g}<br>{T("WHO daily")}</span>'
-            f'<span style="left:{at(EU_DAILY_NO2):.1f}%">{EU_DAILY_NO2:g}<br>{T("EU daily limit")}</span>'
-            f'<span style="left:100%">{hi:g}+</span></div>'
-            f'<div class="keys"><span><i style="background:#F4F7FA"></i>{T("Station")}</span>'
-            f'<span><i style="background:{NIGHT};box-shadow:inset 0 0 0 2px #F4F7FA"></i>'
-            f"{T('Roadside station')}</span></div></div>")
+def live_hour() -> dict | None:
+    try:
+        with st.spinner(T("Reading the city's stations…")):
+            return _live_hour()
+    except Exception:  # noqa: BLE001 - the city's service is down or slow: the page goes on without
+        return None
 
 
-def barrio_day_card(day: dict, label: str, name: str | None, place: dict | None,
-                    latest: dict) -> str:
-    """The map's card on Today or Tomorrow: the neighbourhood's forecast, or the whole city's."""
-    rows, when = day["barrios"], label.lower()
-    if not name:
-        lo_b = min(rows, key=lambda r: r["estimate"])
-        hi_b = max(rows, key=lambda r: r["estimate"])
-        over_who = sum(r["estimate"] > WHO_DAILY_NO2 for r in rows)
-        over_eu = sum(r["estimate"] > EU_DAILY_NO2 for r in rows)
-        eu = ("<p>" + T("<strong>{n}</strong> above the EU daily limit ({eu}).", n=over_eu,
-                        eu=f"{EU_DAILY_NO2:g}") + "</p>" if over_eu else "")
-        return (f'<div class="card quiet"><p style="color:{TEXT};font-size:1.08rem;margin:0">'
-                + T("{when}, from <strong>{lo}</strong> in {lo_name} to <strong>{hi}</strong> "
-                    "µg/m³ in {hi_name}.", when=label, lo=value(lo_b["estimate"]),
-                    lo_name=html.escape(lo_b["name"]), hi=value(hi_b["estimate"]),
-                    hi_name=html.escape(hi_b["name"]))
-                + "</p><p>"
-                + T("<strong>{n} of {total}</strong> neighbourhoods are forecast above the WHO "
-                    "daily guideline ({who} µg/m³).", n=over_who, total=len(rows),
-                    who=f"{WHO_DAILY_NO2:g}")
-                + f"</p>{eu}<p>" + T("Tap a neighbourhood, or search above.") + "</p></div>")
-    r = next((x for x in rows if x["name"] == name), None)
-    if r is None:
-        return ""
-    near = place_station(place, latest) if place and place.get("barrio") == name else None
-    near_name, km = ((near[0]["station_name"], near[1]) if near
-                     else (r["nearest_station"], r["nearest_km"]))
-    st_fc = next((s_ for s_ in day["stations"] if s_["name"] == near_name), None)
-    opener = (f'<p class="place">{T("<b>{label}</b> is in", label=html.escape(place["label"]))}</p>'
-              if place and place.get("barrio") == name and "label" in place else "")
-    word, meaning = daily_level(r["estimate"])
-    facts = (f'<li><span>{T("Compared with the city")}</span><b>'
-             + T("{rank} cleanest of {total}", rank=ordinal(r["rank"]), total=len(rows))
-             + "</b></li>")
-    if st_fc:
-        road = f" ({T('roadside')})" if st_fc["type"] == "urban traffic" else ""
-        at = T("Forecast at {station}{road}, {km} km", station=html.escape(near_name), road=road,
-               km=num(km, 1))
-        facts += f"<li><span>{at}</span><b>{st_fc['value']:.0f} µg/m³</b></li>"
-    return (f'<div class="card">{opener}<div class="name"><i style="background:'
-            f'{haze(r["estimate"], 10, 60)}"></i>{html.escape(name)}</div>'
-            f'<div class="big small"><span class="n">{value(r["estimate"])}</span>'
-            f'<span class="u">µg/m³ NO₂<br>{T("forecast, {when}", when=when)}</span></div>'
-            f'<div class="level"><i style="background:{haze(r["estimate"], 10, 60)}"></i>'
-            f"<span><b>{word}</b>: {meaning}</span></div>"
-            "<p>" + T("Likely {lo} to {hi} on a typical street away from main roads: the stations' "
-                      "forecasts, spread across the city.", lo=value(r["low"]), hi=value(r["high"]))
-            + f'</p><ul class="facts">{facts}</ul></div>')
+def map_moments(live: dict | None) -> dict[str, dict]:
+    """The forecast days the map can show, each as pollutant -> {city, stations, barrios}."""
+    out = {}
+    for d in (live or {}).get("days", []):
+        if d.get("barrios"):
+            out[d["date"]] = {"NO2": {"city": d["city"], "stations": d["stations"],
+                                      "barrios": d["barrios"]}, **d.get("pollutants", {})}
+    return out
 
 
 def show_map() -> None:
-    n = neighbourhoods()
+    n, more = neighbourhoods(), report("pollutants")
     if not n:
         page(T("Every neighbourhood"), T("The neighbourhood estimates haven't been built yet."))
         return
-    years = sorted(n["years"], reverse=True)
-    lim = limits("NO2")
+    latest = latest_year()
+    names = sorted((b["name"] for b in latest["barrios"]), key=str.casefold)
     page(T("Every neighbourhood"),
-         T("Estimated NO₂ in each of Madrid's 128 neighbourhoods, from the city's monitoring "
-           "stations. Tap one, or search a street."))
-    if st.session_state.get("map_year") not in n["years"]:
-        st.session_state["map_year"] = years[0]  # the latest year, until the rail moves
-    year = st.session_state["map_year"]
-    y = n["years"][year]
-    latest = n["years"][years[0]]
-    names = sorted((b["name"] for b in y["barrios"]), key=str.casefold)
-    live = report("live_forecast")
-    days = {d["date"]: d for d in (live or {}).get("days", []) if d.get("barrios")}
+         T("The air in each of Madrid's 128 neighbourhoods: now, today, tomorrow and since 2014. "
+           "Tap one, or search a street."))
+    today = madrid_today()
+    days = {d: b for d, b in map_moments(report("live_forecast")).items() if d >= str(today)}
     left, right = st.columns([3, 2], gap="large")
     with left:
         search_box("map_search", names, T("Search a street or neighbourhood"))
@@ -1308,89 +1276,301 @@ def show_map() -> None:
         name = chosen_barrio()
         pin = ((place["lon"], place["lat"]) if place and "label" in place and place.get("barrio")
                else None)
-        modes = ["year", *days]
-        mode = (st.segmented_control(
-            "Show", modes, default="year", key="map_mode", required=True,
-            label_visibility="collapsed",
-            format_func=lambda m: T("Yearly average") if m == "year"
-            else day_name(pd.Timestamp(m), madrid_today())) or "year"
-            if days else "year")
-    if mode in days:
-        show_map_day(days[mode], day_name(pd.Timestamp(mode), madrid_today()), name, place, pin,
-                     latest, left, right)
+        pollutant = st.segmented_control(
+            "Pollutant", list(airmap.PICKER), default=airmap.ALL, key="map_pollutant", required=True,
+            label_visibility="collapsed", format_func=airmap.name_of) or airmap.ALL
+        with st.container(key="maprow", horizontal=True, vertical_alignment="center"):
+            modes = ["now", *days, "year"]
+            mode = st.segmented_control(
+                "Show", modes, default=next(iter(days), "now"), key="map_mode", required=True,
+                label_visibility="collapsed",
+                format_func=lambda m: {"now": T("Now"), "year": T("Past years")}.get(m)
+                or day_name(pd.Timestamp(m), today)) or "now"
+            has_dots = not (mode == "year" and pollutant == airmap.ALL)
+            dots = st.toggle(T("Stations"), key="map_dots", disabled=not has_dots) and has_dots
+    ctx = {"name": name, "place": place, "pin": pin, "latest": latest, "left": left, "right": right,
+           "dots": dots}
+    if mode == "year":
+        show_map_year(pollutant, n, more, **ctx)
         return
+    if mode == "now":
+        with left:
+            hour = live_hour()
+        if hour is None:
+            with left:
+                st.caption(T("The city's live service isn't answering, so this is today's forecast."))
+            mode = next(iter(days), None)
+            if mode is None:
+                return
+        else:
+            at = pd.Timestamp(hour["ends_at"])
+            show_map_moment(pollutant, hour["pollutants"], T("at {hour}", hour=f"{at:%H:%M}"),
+                            measured=True, **ctx)
+            return
+    show_map_moment(pollutant, days[mode], day_name(pd.Timestamp(mode), today).lower()
+                    if mode in days else "", measured=False, **ctx)
+
+
+def map_opener(place: dict | None, name: str | None) -> str:
+    if name and place and place.get("barrio") == name and "label" in place:
+        return f'<p class="place">{T("<b>{label}</b> is in", label=html.escape(place["label"]))}</p>'
+    return ""
+
+
+def show_map_moment(pollutant: str, blocks: dict[str, dict], when: str, *, measured: bool,
+                    name: str | None, place: dict | None, pin: tuple[float, float] | None,
+                    latest: dict, left, right, dots: bool) -> None:
+    """The map now, today or tomorrow, for one pollutant or for all of them together."""
+    areas = airmap.by_area(blocks)
+    ratings = airmap.rated(areas)
+    where = {r.station_name: {"longitude": r.longitude, "latitude": r.latitude,
+                              "station_type": r.station_type}
+             for r in q("select station_name, station_type, longitude, latitude from dim_station")
+             .itertuples()}
+    note = (T("Measured {when}", when=when) if measured else T("Forecast for {when}", when=when))
+    centres = {b["name"]: (b["lon"], b["lat"]) for b in latest["barrios"]}
     with left:
-        oldest_first = sorted(years)
-        means = [float(np.mean([b["estimate"] for b in n["years"][y_]["barrios"]]))
-                 for y_ in oldest_first]
-        # the rail's colours span its own years, so the change from year to year shows
-        year_rail(oldest_first, means, [haze(m, min(means) - 1, max(means) + 1) for m in means],
-                  year, on_pick=pick_year)
-        touch_map(barrios(), y["barrios"], y["stations"], year=int(year), selected=name,
-                  pin=pin, lo=lim["who_2021"], hi=2 * lim["eu_2030"] - lim["who_2021"],
-                  on_pick=pick_barrio)
-        st.markdown(legend_html(lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"], lim),
+        touch_map(barrios(), airmap.map_areas(pollutant, areas, ratings),
+                  airmap.map_stations(pollutant, blocks, where, note) if dots else [],
+                  centres=centres, selected=name, pin=pin, on_pick=pick_barrio)
+        st.markdown(airmap.legend_overall(dots) if pollutant == airmap.ALL
+                    else airmap.legend_pollutant(pollutant, when, dots), unsafe_allow_html=True)
+    near = None
+    if name and pollutant != airmap.ALL and pollutant in blocks:
+        rows = [{"station_name": s["name"], **where[s["name"]]}
+                for s in blocks[pollutant]["stations"] if s["name"] in where]
+        lon, lat = pin or centres[name]
+        if rows:
+            s_, km = nearest_station(rows, lon, lat)
+            near = (s_["station_name"], km)
+    with right:
+        st.markdown(airmap.area_card(pollutant, name, blocks, areas, ratings, when,
+                                     opener=map_opener(place, name), near=near, measured=measured)
+                    if name in areas else
+                    airmap.city_card(pollutant, blocks, areas, ratings, when),
                     unsafe_allow_html=True)
-    with right:
-        st.markdown(barrio_card(y, name, lim, place), unsafe_allow_html=True)
-    sub(T("All {n} neighbourhoods, {year}", n=len(y["barrios"]), year=year),
-        T("Each dot is a neighbourhood, placed by its yearly average. Tap one to pick it."))
-    lo_, hi_ = lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
-    top = max(b["estimate"] for b in y["barrios"])
-    dot_scale([barrio_frame(y, str(year), lo_, hi_)],
-              {b["name"]: {"name": b["name"], "kind": "barrio"} for b in y["barrios"]},
-              annual_bands(lim, ZONES), max_value=max(lim["eu_2008"] + 8, top + 4),
-              key="map_scale", noun=(T("neighbourhood"), T("neighbourhoods")), selected=name,
-              pickable=True, dot=11, stagger=6, on_pick=pick_barrio)
-    with st.expander(T("How the map is made")):
-        best = min(y["scores"], key=lambda r: r["mae"]) if y.get("scores") else None
-        st.markdown('<p class="note">' + T(
-            "{n} stations can't measure 128 neighbourhoods, so a model fills the gaps. Several ways "
-            "of doing it were tested by hiding each station in turn and predicting it from the "
-            "others; the most accurate draws the map, typically {mae} µg/m³ off. Roadside stations "
-            "read about 4 µg/m³ above the streets around them, so they're adjusted first. Each "
-            "estimate describes a typical street away from main roads; the range around it is "
-            "where the true value likely falls.", n=len(y["stations"]),
-            mae=num(best["mae"], 1) if best else "?") + "</p>", unsafe_allow_html=True)
+    if pollutant == airmap.ALL:
+        year_history(name)
+    elif pollutant in blocks:
+        index_dots(pollutant, blocks[pollutant], when, name, measured)
+    how_map_is_made(pollutant, None if measured else report("forecast_all"))
 
 
-def show_map_day(day: dict, label: str, name: str | None, place: dict | None,
-                 pin: tuple[float, float] | None, latest: dict, left, right) -> None:
-    """The map on Today or Tomorrow: each neighbourhood's forecast, from the stations'."""
-    coords = {s_["station_name"]: s_ for s_ in latest["stations"]}
-    stations = [{"station_name": s_["name"], "station_type": s_["type"], "value": s_["value"],
-                 "longitude": coords[s_["name"]]["longitude"],
-                 "latitude": coords[s_["name"]]["latitude"]}
-                for s_ in day["stations"] if s_["name"] in coords]
-    lo, hi = 10.0, 60.0
+def index_dots(pollutant: str, block: dict, when: str, name: str | None, measured: bool) -> None:
+    """Every neighbourhood on the index's bands, or every station for the particles, which
+    have one value for the city."""
+    rows = block.get("barrios")
+    if rows:
+        values = [[r["name"], r["estimate"], r["low"], r["high"]] for r in rows]
+        items = {r["name"]: {"name": r["name"], "kind": "barrio"} for r in rows}
+        sub(T("All {n} neighbourhoods, {year}", n=len(rows), year=when),
+            T("Each dot is a neighbourhood. Tap one to pick it."))
+    else:
+        values = [[s_["name"], s_["value"], s_["low"], s_["high"]] for s_ in block["stations"]]
+        items = {s_["name"]: {"name": s_["name"], "kind": "bg",
+                              "note": T("roadside") if s_["type"] == "urban traffic" else ""}
+                 for s_ in block["stations"]}
+        sub(T("Every station, {when}", when=when),
+            T("Each dot is a station that measures {pollutant}.", pollutant=airmap.in_text(pollutant)))
+    top = max(v[1] for v in values)
+    upto = min(airindex.level(pollutant, top) + 1, 5)
+    edge = airindex.BANDS[pollutant][min(upto, 4)]
+    dot_scale([{"label": when, "values": [[*v, index_color(airindex.position(pollutant, v[1]))]
+                                          for v in values],
+                "mark": {"label": T("City average"), "value": float(np.mean([v[1] for v in values]))}}],
+              items, index_bands(pollutant, [airmap.level_name(i) for i in range(6)],
+                                 [dim(c) for c in INDEX], upto),
+              max_value=float(max(top * 1.12, min(edge, airindex.BANDS[pollutant][upto - 1] * 1.35))),
+              key=f"map_dots_{pollutant}", selected=name if rows else None, pickable=bool(rows),
+              noun=((T("neighbourhood"), T("neighbourhoods")) if rows
+                    else (T("station"), T("stations"))),
+              dot=11 if rows else 15, stagger=6 if rows else 34, on_pick=pick_barrio if rows else None)
+
+
+def year_history(name: str | None) -> None:
+    """Under the Overall map: every year since 2014, by how its days were rated."""
+    years = (report("pollutants") or {}).get("years", {})
+    shown = [y for y in sorted(years) if "overall" in years[y]]
+    if len(shown) < 2:
+        return
+    first, last = years[shown[0]], years[shown[-1]]
+    if name:
+        a, b = (airmap.good_days(y["overall"]["barrios"][name]["levels"]) for y in (first, last))
+        sub(T("{name} since {year}", name=html.escape(name), year=shown[0]),
+            T("The share of each year's days at each rating."))
+    else:
+        a, b = airmap.typical(first), airmap.typical(last)
+        sub(T("Madrid since {year}", year=shown[0]),
+            T("The share of each year's days at each rating, averaged over the neighbourhoods."))
+    st.markdown(airmap.level_key(), unsafe_allow_html=True)
+    chart(style(airmap.year_bars(years, name), 340))
+    first_c, last_c = (np.sum([b_["causes"] for b_ in y["overall"]["barrios"].values()], axis=0)
+                       for y in (first, last))
+    no2, o3 = airindex.POLLUTANTS.index("NO2"), airindex.POLLUTANTS.index("O3")
+    text = T("Days with fair air or better went from <strong>{a}</strong> in {first} to "
+             "<strong>{b}</strong> in {last}.", a=a, b=b, first=shown[0], last=shown[-1])
+    if not name:
+        text += " " + T("What spoils the rest is changing: NO₂ set the rating on {n1} of them in "
+                        "{first} and {n2} in {last}, while ozone went from {o1} to {o2}.",
+                        n1=pct(first_c[no2] / first_c.sum()), n2=pct(last_c[no2] / last_c.sum()),
+                        o1=pct(first_c[o3] / first_c.sum()), o2=pct(last_c[o3] / last_c.sum()),
+                        first=shown[0], last=shown[-1])
+    st.markdown(f'<p class="note">{text}</p>', unsafe_allow_html=True)
+
+
+def show_map_year(pollutant: str, n: dict, more: dict | None, *, name: str | None,
+                  place: dict | None, pin: tuple[float, float] | None, latest: dict, left, right,
+                  dots: bool) -> None:
+    """The map in a past year: NO₂ and the particles as yearly averages, ozone as days above
+    its target, Overall as days rated fair or better."""
+    others = (more or {}).get("years", {})
+    centres = {b["name"]: (b["lon"], b["lat"]) for b in latest["barrios"]}
+    opener = map_opener(place, name)
+    if pollutant == "NO2":
+        years = sorted(n["years"])
+        figures = [float(np.mean([b["estimate"] for b in n["years"][y]["barrios"]])) for y in years]
+    elif pollutant == airmap.ALL:
+        years = [y for y in sorted(others) if "overall" in others[y]]
+        figures = [airmap.typical(others[y]) for y in years]
+    elif pollutant == "O3":
+        years = [y for y in sorted(others) if "O3" in others[y]]
+        figures = [float(np.mean([b["estimate"] for b in others[y]["O3"]["barrios"]])) for y in years]
+    else:
+        years = [y for y in sorted(others) if pollutant in others[y]]
+        figures = [others[y][pollutant]["city"] for y in years]
+    if not years:
+        with right:
+            st.markdown(airmap.missing_card(pollutant), unsafe_allow_html=True)
+        return
+    year = st.session_state.get("map_year")
+    if year not in years:  # not every pollutant has every year: the latest, until the rail moves
+        year = years[-1]
+    more_is_better = pollutant == airmap.ALL
+    span_lo, span_hi = min(figures) - 1, max(figures) + 1
+    colors = [haze(span_lo + span_hi - f if more_is_better else f, span_lo, span_hi) for f in figures]
+    counted = pollutant in (airmap.ALL, "O3")
+    unit = (T("days fair or better") if pollutant == airmap.ALL else
+            T("days above target") if pollutant == "O3" else "µg/m³")
+    lim = limits(pollutant) if not counted else {}
+    lo, hi = (lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]) if lim else (0.0, 70.0)
+
+    def station_dots(rows: list[dict], text, color) -> list[dict]:
+        return [{"name": s_["station_name"], "lon": s_["longitude"], "lat": s_["latitude"],
+                 "fill": color(s_["value"]), "big": text(s_["value"]),
+                 "small": T("Measured in {year}", year=year)
+                 + (T(", by a busy road") if s_["station_type"] == "urban traffic" else "")}
+                for s_ in rows]
+
+    if pollutant == airmap.ALL:
+        rows = others[year]["overall"]["barrios"]
+        total = others[year]["overall"]["days"]
+        areas = {b: {"fill": airmap.year_color(airmap.good_days(v["levels"])),
+                     "big": T("{n} days", n=airmap.good_days(v["levels"])),
+                     "small": T("fair or better, of {days}", days=total)} for b, v in rows.items()}
+        stations: list[dict] = []
+        card = airmap.year_card(others[year], year, name if name in rows else None, opener)
+        a, b = airmap.GOOD_DAYS_SCALE
+        legend = airmap.legend_year(T("Days fair or better in {year}", year=year), a, b,
+                                    [(a, ""), (80, ""), (160, ""), (b, "")], False, reverse=True)
+    elif pollutant == "O3":
+        y = others[year]["O3"]
+        areas = {r["name"]: {"fill": haze(r["estimate"], lo, hi),
+                             "big": T("{n} days", n=f"{r['estimate']:.0f}"),
+                             "small": T("likely {lo} to {hi}", lo=f"{r['low']:.0f}",
+                                        hi=f"{r['high']:.0f}")} for r in y["barrios"]}
+        stations = station_dots(y["stations"], lambda v: T("{n} days", n=f"{v:.0f}"),
+                                lambda v: haze(v, lo, hi))
+        card = airmap.ozone_card(others[year], year, name if name in areas else None, opener)
+        legend = airmap.legend_year(
+            T("Days in {year} with ozone above 120 µg/m³", year=year), lo, hi,
+            [(lo, ""), (airmap.OZONE_NOW, T("EU maximum today")), (hi, "")], dots)
+    elif pollutant == "NO2":
+        y = n["years"][year]
+        areas = {r["name"]: {"fill": haze(r["estimate"], lo, hi),
+                             "big": f'{value(r["estimate"])} µg/m³',
+                             "small": T("likely {lo} to {hi}", lo=value(r["low"]),
+                                        hi=value(r["high"]))} for r in y["barrios"]}
+        stations = station_dots(y["stations"], lambda v: f"{num(v, 1)} µg/m³",
+                                lambda v: haze(v, lo, hi))
+        card = barrio_card(y, name, lim, place)
+    else:
+        y = others[year][pollutant]
+        areas = {b: {"fill": haze(y["city"], lo, hi), "big": f'{value(y["city"])} µg/m³',
+                     "small": T("the whole city's average")} for b in centres}
+        stations = station_dots(y["stations"], lambda v: f"{num(v, 1)} µg/m³",
+                                lambda v: haze(v, lo, hi))
+        card = airmap.particles_card(others[year], year, pollutant, lim)
+    if lim:
+        legend = airmap.legend_year(
+            T("{pollutant}, average for {year}, µg/m³", pollutant=airmap.name_of(pollutant), year=year),
+            lo, hi, [(lo, T("WHO guideline")), (lim["eu_2030"], T("2030 limit")), (hi, "")], dots)
     with left:
-        touch_map(barrios(), day["barrios"], stations, year=0, selected=name, pin=pin, lo=lo,
-                  hi=hi, on_pick=pick_barrio, note=T("Forecast for {when}", when=label.lower()))
-        st.markdown(legend_day_html(lo, hi, label), unsafe_allow_html=True)
+        year_rail(years, figures, colors, year, unit=unit, on_pick=pick_year,
+                  spoken=unit if counted else None)
+        touch_map(barrios(), areas, stations if dots else [], centres=centres, selected=name, pin=pin,
+                  on_pick=pick_barrio)
+        st.markdown(legend, unsafe_allow_html=True)
     with right:
-        st.markdown(barrio_day_card(day, label, name, place, latest), unsafe_allow_html=True)
-    rows = day["barrios"]
-    sub(T("All {n} neighbourhoods, {year}", n=len(rows), year=label.lower()),
-        T("Each dot is a neighbourhood, placed by its forecast. Tap one to pick it."))
-    top = max(r["estimate"] for r in rows)
-    dot_scale([{"label": label,
-                "values": [[r["name"], r["estimate"], r["low"], r["high"], haze(r["estimate"], lo, hi)]
-                           for r in rows],
-                "mark": {"label": T("Average"),
-                         "value": float(np.mean([r["estimate"] for r in rows]))}}],
-              {r["name"]: {"name": r["name"], "kind": "barrio"} for r in rows},
-              daily_bands(WHO_DAILY_NO2, EU_DAILY_NO2, ZONES),
-              max_value=max(70.0, float(np.ceil((top + 6) / 5) * 5)), key="map_scale_day",
-              noun=(T("neighbourhood"), T("neighbourhoods")), selected=name, pickable=True,
-              dot=11, stagger=6, on_pick=pick_barrio)
+        st.markdown(card, unsafe_allow_html=True)
+    if pollutant == airmap.ALL:
+        year_history(name)
+    elif pollutant == "NO2":
+        y = n["years"][year]
+        sub(T("All {n} neighbourhoods, {year}", n=len(y["barrios"]), year=year),
+            T("Each dot is a neighbourhood, placed by its yearly average. Tap one to pick it."))
+        top = max(b["estimate"] for b in y["barrios"])
+        dot_scale([barrio_frame(y, str(year), lo, hi)],
+                  {b["name"]: {"name": b["name"], "kind": "barrio"} for b in y["barrios"]},
+                  annual_bands(lim, ZONES), max_value=max(lim["eu_2008"] + 8, top + 4),
+                  key="map_scale", noun=(T("neighbourhood"), T("neighbourhoods")), selected=name,
+                  pickable=True, dot=11, stagger=6, on_pick=pick_barrio)
+    how_map_is_made(pollutant, None)
+
+
+def how_map_is_made(pollutant: str, tested: dict | None) -> None:
+    tests = (report("pollutants") or {}).get("tests")
     with st.expander(T("How this map is made")):
-        st.markdown('<p class="note">' + T(
-            "The forecast at each station is spread across the city with the same method as the "
-            "yearly map: a city-wide gradient, with roadside stations adjusted. Tested by hiding "
-            "each station in turn over 120 days of 2025, it missed a measured day by about 4 "
-            "µg/m³, against about 5 for the city average. On top of that comes the forecast's own "
-            "error, so the ranges are wide: read it as the shape of the day, not a street-level "
-            "measurement.") + "</p>", unsafe_allow_html=True)
+        years = (report("pollutants") or {}).get("years", {})
+        last = years[max(years)] if years else {}
+        counts = {p: len(last[p]["stations"]) for p in ("O3", "PM10", "PM2.5") if p in last}
+        parts = [T("There are far fewer stations than neighbourhoods: {no2} measure NO₂, {pm10} PM10, "
+                   "{o3} ozone and {pm25} PM2.5. To choose how to fill the gaps, each station was "
+                   "hidden in turn and predicted from the others. A method is used only if it beats "
+                   "giving every neighbourhood the city's average.",
+                   no2=len(latest_year()["stations"]), pm10=counts.get("PM10", 0),
+                   o3=counts.get("O3", 0), pm25=counts.get("PM2.5", 0))]
+        if pollutant in (airmap.ALL, "NO2"):
+            parts.append(T("<strong>NO₂</strong> follows its position in the city and the traffic "
+                           "counted within about 250 metres, from the city's 4,600 traffic sensors."))
+        if pollutant in (airmap.ALL, "O3"):
+            parts.append(T("<strong>Ozone</strong> is worked out from NO₂: exhaust fumes destroy "
+                           "ozone, so it is low where NO₂ is high. The two together change smoothly "
+                           "across the city; taking each neighbourhood's NO₂ away leaves its ozone."))
+        if pollutant in (airmap.ALL, "PM10", "PM2.5"):
+            parts.append(T("<strong>PM10 and PM2.5</strong> get one value for the whole city, because "
+                           "no method placed them better than the average."))
+        if pollutant == airmap.ALL:
+            parts.append(T("<strong>The rating</strong> is the European Air Quality Index: each "
+                           "pollutant has its own thresholds, set by its health risk, and the worst "
+                           "one counts. The index is made for hourly readings. For a whole day we "
+                           "apply it to the 24-hour average, and for ozone to the highest 8-hour "
+                           "average. Spain's own index uses looser thresholds, so it can look better "
+                           "than this one."))
+        if tested:
+            t = tested["pollutants"]
+            parts.append(T("<strong>The forecasts</strong> come from a model per pollutant, tested on "
+                           "{first} to {last}. For today they were off by {o3} µg/m³ for ozone, {pm10} "
+                           "for PM10 and {pm25} for PM2.5, {skill} closer than \"same as yesterday\". "
+                           "Saharan dust is a blind spot: the model only sees it once it has arrived.",
+                           first=tested["test_years"][0], last=tested["test_years"][-1],
+                           o3=num(t["O3"]["1"]["mae"], 1), pm10=num(t["PM10"]["1"]["mae"], 1),
+                           pm25=num(t["PM2.5"]["1"]["mae"], 1),
+                           skill=pct(np.mean([t[p]["1"]["skill_pct"] for p in t]) / 100)))
+        st.markdown("".join(f'<p class="note">{x}</p>' for x in parts), unsafe_allow_html=True)
+        if tests:
+            st.markdown(airmap.tests_table(tests) + '<p class="note">'
+                        + T("Average error on stations the method couldn't see, over {n} days since "
+                            "2024.", n=tests["day"]["days"]) + "</p>", unsafe_allow_html=True)
 
 
 # --- Trends ---------------------------------------------------------------------------

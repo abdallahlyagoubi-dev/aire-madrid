@@ -54,6 +54,9 @@ jobs:
       - name: Download and ingest
         run: aire ingest --download
 
+      - name: Update ozone's 8-hour figures from the hourly archive
+        run: aire ozone
+
       - name: Fetch hourly weather (ERA5 via Open-Meteo)
         continue-on-error: true
         run: aire weather

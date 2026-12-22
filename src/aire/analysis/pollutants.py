@@ -114,8 +114,11 @@ def run(con, out_dir: Path | None = None) -> dict:
     if not test_days:
         raise ValueError(f"no days since {TEST_FROM} to test the methods on")
     by_day = pd.concat([sp.hidden_errors(readings_on(daily, d), stations) for d in test_days])
+    # finished years only: summer is ozone's season and winter NO2's, so eleven months can't
+    # be compared with twelve
+    last_day = daily["NO2"].index.max()
     complete = [int(y) for y, n in daily["NO2"].groupby(daily["NO2"].index.year).size().items()
-                if n >= MIN_DAYS_RATED]
+                if n >= MIN_DAYS_RATED and last_day >= pd.Timestamp(year=y, month=12, day=31)]
     by_year = pd.concat([sp.hidden_errors(
         {"NO2": annual_means(con, "NO2", y), "O3": ozone_days(daily["O3"], y),
          "PM10": annual_means(con, "PM10", y), "PM2.5": annual_means(con, "PM2.5", y)},

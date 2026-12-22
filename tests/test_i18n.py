@@ -19,7 +19,8 @@ from i18n_es import ES  # noqa: E402
 
 # Dicts whose values (or keys, for TABS) go through T() as variables, not as literals.
 VARIABLE_KEYS = {"DRIVER_WORDS": "values", "STANDARDS": "values", "STANDARDS_IN_TEXT": "values",
-                 "TABS": "keys"}
+                 "TABS": "keys", "POLLUTANT_NAMES": "values", "LEVEL_NAMES": "values",
+                 "METHOD_NAMES": "values"}
 
 
 def _keys() -> dict[str, str]:
