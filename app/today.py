@@ -385,7 +385,8 @@ CSS = f"""
 
 .rword {{ min-width: 0; margin: 0.7rem 0 0.2rem; }}
 .rword .n {{ display: block; color: {TEXT}; font-size: clamp(2.1rem, 4.6vw, 3.1rem); font-weight: 650;
-  letter-spacing: -0.035em; line-height: 1.02; text-wrap: balance; }}
+  letter-spacing: -0.035em; line-height: 1.02; text-wrap: balance; overflow-wrap: normal;
+  word-break: normal; }}
 .card.quiet .rword .n {{ font-size: clamp(1.8rem, 3.2vw, 2.3rem); }}
 .rword .u {{ display: block; color: {MUTED}; font-size: 0.95rem; line-height: 1.45; margin-top: 9px; }}
 .pols {{ list-style: none; padding: 0; margin: 1.1rem 0 0; }}
@@ -423,6 +424,7 @@ table.lim.four tr.pick th.st {{ color: {SKY}; }}
   .card.quiet .pols li {{ grid-template-columns: 3.2rem minmax(34px, 1fr) 2.1rem 5.5rem; }}
   .pols b {{ grid-template-columns: 2rem 1fr; column-gap: 6px; }}
   .pstats b.w {{ font-size: 1.12rem; }}
+  .rword .n, .card.quiet .rword .n {{ font-size: clamp(1.45rem, 7vw, 2rem); }}
   .tests.skill th, .tests.skill td {{ padding-right: 8px; font-size: 0.8rem; }}
 }}
 """

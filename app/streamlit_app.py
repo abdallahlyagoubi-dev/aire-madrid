@@ -196,7 +196,8 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
 
 /* Navigation: a pill row under the skyline on wide screens, a tab bar at the bottom of
    the screen on phones. */
-.st-key-nav {{ display: flex !important; justify-content: center; position: sticky; top: 0;
+.st-key-nav {{ display: flex !important; width: 100% !important; justify-content: center;
+  position: sticky; top: 0;
   z-index: 60; padding: 10px 0; background: linear-gradient({NIGHT} 70%, rgba(14, 26, 38, 0)); }}
 .st-key-nav [data-testid="stButtonGroup"] {{ width: auto; }}
 .st-key-nav [data-testid="stButtonGroup"] > div {{ display: inline-flex; flex-wrap: nowrap;
@@ -394,7 +395,8 @@ table.lim td.na {{ color: {MUTED}; background: #152435; }}
   .st-key-nav, .st-key-nav > div, .st-key-nav [data-testid="stButtonGroup"] {{ display: block !important;
     width: 100% !important; }}
   .st-key-nav [data-testid="stButtonGroup"] > div {{ display: grid !important;
-    grid-template-columns: repeat(5, 1fr); width: 100%; padding: 0; gap: 0;
+    grid-template-columns: repeat(5, 1fr); width: 100% !important; max-width: none !important;
+    padding: 0; gap: 0;
     background: transparent; border: none; border-radius: 0; }}
   .st-key-nav button {{ min-height: 56px; padding: 6px 2px !important; border-radius: 14px !important; }}
   .st-key-nav button span[data-has-shortcut] {{ flex-direction: column; gap: 3px; }}
