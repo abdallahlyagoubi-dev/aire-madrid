@@ -19,9 +19,9 @@ function hash(s) {
 }
 
 // numbers as the page writes them: 9.5 in English, 9,5 in Spanish
-let comma = false;
+let comma = false, whole = false;  // whole: the values are counts of days
 const fmt = v => {
-  const s = Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v).toString();
+  const s = Math.abs(v) < 10 && !whole ? v.toFixed(1) : Math.round(v).toString();
   return comma ? s.replace('.', ',') : s;
 };
 const fill = (t, kw) => t.replace(/\{(\w+)\}/g, (_, k) => kw[k]);
@@ -42,6 +42,7 @@ export default function (component) {
   S.base = data.base;
   if (S.cleanup) S.cleanup();
   comma = data.lang === 'es';
+  whole = !!data.whole;
   const tx = data.text || {};
 
   const frames = data.frames, items = data.items, max = data.max;

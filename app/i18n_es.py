@@ -293,10 +293,6 @@ ES: dict[str, str] = {
     "model takes the weather out.":
         "La línea ámbar sube y baja con las estaciones del año y el tiempo; la blanca es lo que "
         "queda cuando un modelo quita el efecto del tiempo.",
-    "Each dot is a neighbourhood's yearly NO₂. Press play or move the slider to watch them move "
-    "from {first} to {last}, or follow one.":
-        "Cada punto es el NO₂ anual de un barrio. Dale al play o mueve el control para verlos "
-        "moverse de {first} a {last}, o sigue uno.",
     "Follow a neighbourhood": "Sigue un barrio",
     "<strong>{name}</strong>: {v0} µg/m³ in {y0}, {v1} in {y1} ({change}). Now {rank} lowest of "
     "{total}.":
@@ -386,7 +382,34 @@ ES: dict[str, str] = {
         "recién salidos de los coches lo destruyen. Así que parte de la subida puede ser la otra "
         "cara de un tráfico más limpio. Aun quitando el efecto del tiempo, ha subido cada año desde "
         "2021, y todavía no se sabe por qué.",
-    "Every neighbourhood's NO₂, year by year": "El NO₂ de cada barrio, año a año",
+    "Every neighbourhood, year by year": "Todos los barrios, año a año",
+    "Each dot is a neighbourhood. Press play or move the slider to watch them move, or follow one.":
+        "Cada punto es un barrio. Dale al play o mueve el control para verlos moverse, o sigue uno.",
+    "The yearly average of NO₂, in µg/m³. Within the 2030 limit of {limit}: <strong>{a}</strong> of "
+    "{total} neighbourhoods in {first}, <strong>{b}</strong> in {last}.":
+        "La media anual de NO₂, en µg/m³. Dentro del límite de 2030, de {limit}: <strong>{a}</strong> "
+        "de {total} barrios en {first}, <strong>{b}</strong> en {last}.",
+    "Days a year with ozone above 120 µg/m³. Within the {now} the EU allows: <strong>{a}</strong> of "
+    "{total} neighbourhoods in {first}, <strong>{b}</strong> in {last}.":
+        "Días al año con el ozono por encima de 120 µg/m³. Dentro de los {now} que permite la UE: "
+        "<strong>{a}</strong> de {total} barrios en {first}, <strong>{b}</strong> en {last}.",
+    "Days a year with fair air or better, all pollutants together, so further right is cleaner. A "
+    "typical neighbourhood went from <strong>{a}</strong> in {first} to <strong>{b}</strong> in "
+    "{last}.":
+        "Días al año con aire bueno o razonable, con todos los contaminantes juntos: cuanto más a la "
+        "derecha, más limpio. Un barrio típico pasó de <strong>{a}</strong> en {first} a "
+        "<strong>{b}</strong> en {last}.",
+    "<strong>{name}</strong>: {v0} days in {y0}, {v1} in {y1}. Now {rank} fewest of {total}.":
+        "<strong>{name}</strong>: {v0} días en {y0}, {v1} en {y1}. Ahora es el {rank} con menos, de "
+        "{total}.",
+    "<strong>{name}</strong>: {v0} days in {y0}, {v1} in {y1}. Now {rank} best of {total}.":
+        "<strong>{name}</strong>: {v0} días en {y0}, {v1} en {y1}. Ahora es el {rank} mejor de "
+        "{total}.",
+    "Within the EU's {n} days": "Dentro de los {n} días de la UE",
+    "Above it": "Por encima",
+    "Under a quarter of the year": "Menos de un cuarto del año",
+    "Up to half of it": "Hasta la mitad",
+    "More than half": "Más de la mitad",
     "Each station against the limits, newest year first: yearly averages, and for ozone the days above "
     "its limit. On a phone, swipe the table sideways.":
         "Cada estación frente a los límites, del año más reciente al más antiguo: medias anuales y, "

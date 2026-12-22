@@ -163,6 +163,26 @@ def annual_bands(lim: dict[str, float], colors: list[str]) -> list[dict]:
     ]
 
 
+def ozone_bands(now: int, colors: list[str]) -> list[dict]:
+    """Days a year above ozone's 120 µg/m³, against what the EU allows today. The 18 of 2030
+    would leave a zone too narrow to name; the station table has it."""
+    return [
+        {"to": now + 0.49, "label": T("Within the EU's {n} days", n=now), "short": f"≤{now}",
+         "color": colors[0]},
+        {"to": 10_000, "label": T("Above it"), "short": f">{now}", "color": colors[3]},
+    ]
+
+
+def good_day_bands(colors: list[str]) -> list[dict]:
+    """Days a year with fair air or better: here more is better, so the clean colour is on the
+    right."""
+    return [
+        {"to": 91.49, "label": T("Under a quarter of the year"), "short": "≤91", "color": colors[3]},
+        {"to": 182.49, "label": T("Up to half of it"), "short": "92–182", "color": colors[2]},
+        {"to": 10_000, "label": T("More than half"), "short": ">182", "color": colors[0]},
+    ]
+
+
 def index_bands(pollutant: str, names: list[str], colors: list[str], upto: int) -> list[dict]:
     """One pollutant on the European index, from Good up to the rating `upto`."""
     edges = BANDS[pollutant]
@@ -182,22 +202,23 @@ def dot_scale(frames: list[dict], items: dict[str, dict], bands: list[dict], *, 
               pickable: bool = False, dot: int = 14, stagger: int = 32, flag_max: bool = False,
               legend: list[tuple[str, str]] | None = None, caption: str = "",
               on_pick: Callable[[str], None] | None = None, trail: bool = False,
-              unit: str = "µg/m³", ticks: bool = True) -> str | None:
+              unit: str = "µg/m³", ticks: bool = True, whole: bool = False) -> str | None:
     """frames: [{label, values: [[id, value, low, high, glow colour]], mark: {label, value}}].
     A value row may end with its own tooltip (HTML) and flag text, for a scale whose numbers
-    mean nothing to a reader; a mark may carry its `text` for the same reason.
+    mean nothing to a reader; a mark may carry its `text` for the same reason. `whole` is for
+    counts, which never take a decimal.
     Returns the picked id when a dot was tapped on a pickable scale ('' to clear), else None."""
     payload = {
         "frames": frames, "items": items, "bands": bands, "max": max_value, "noun": list(noun),
         "start": start, "controls": controls, "autoplay": autoplay, "pickable": pickable,
         "dot": dot, "stagger": stagger, "flag_max": flag_max, "legend": legend or [],
         "caption": caption, "unit": unit, "selected": selected, "trail": trail,
-        "ticks": ticks,
+        "ticks": ticks, "whole": whole,
         "lang": lang(), "text": {"likely": T("likely {lo} to {hi}"), "play": T("Play"),
                                  "pause": T("Pause"), "year": T("Year")},
     }
     # a new selection or a new day moves the dots; anything else redraws the picture
-    shown = json.dumps([frames, items, bands, max_value, controls, lang()], sort_keys=True,
+    shown = json.dumps([frames, items, bands, max_value, controls, unit, lang()], sort_keys=True,
                        default=str)
     payload["base"] = f"{key}:{hashlib.sha1(shown.encode()).hexdigest()}"
     result = _SCALE(data=payload, key=key, on_picked_change=_relay(key, on_pick))

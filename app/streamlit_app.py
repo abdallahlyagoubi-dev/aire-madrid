@@ -93,7 +93,14 @@ from i18n import (
     value,
 )
 from langswitch import language_switch
-from scale import annual_bands, dot_scale, index_bands, overall_bands
+from scale import (
+    annual_bands,
+    dot_scale,
+    good_day_bands,
+    index_bands,
+    overall_bands,
+    ozone_bands,
+)
 from skyview import sky_view
 from touchmap import scroll_to_top_on_change, touch_map
 from wxtiles import CSS as TILES_CSS
@@ -135,6 +142,7 @@ OZONE_RULES = {"eu_2008": (120, 25), "eu_2030": (120, 18), "who_2021": (100, 3)}
 # Published as valid, but the sensor read 25 to 45 µg/m³ under every other station for months
 # (Arturo Soria from February to November, Ensanche de Vallecas over the summer).
 DOUBTFUL_OZONE = {("Arturo Soria", 2019), ("Ensanche de Vallecas", 2021)}
+TREND_DOTS = (airmap.ALL, "NO2", "O3")  # what the neighbourhoods' dots can show on Trends
 MIN_OZONE_DAYS = 300  # days with a valid figure for a station's year to count
 # The limits table: within is blue, over is amber, with a hard switch at the limit itself
 # (19 and 22 must never look alike when one passes and the other fails). Each side gets
@@ -216,17 +224,20 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
 .st-key-fday [data-testid="stButtonGroup"] > div,
 .st-key-map_mode [data-testid="stButtonGroup"] > div,
 .st-key-map_pollutant [data-testid="stButtonGroup"] > div,
-.st-key-st_pollutant [data-testid="stButtonGroup"] > div {{ display: inline-flex; flex-wrap: wrap;
+.st-key-st_pollutant [data-testid="stButtonGroup"] > div,
+.st-key-trend_pollutant [data-testid="stButtonGroup"] > div {{ display: inline-flex; flex-wrap: wrap;
   gap: 2px; padding: 3px; background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 999px; }}
 .st-key-pol button, .st-key-std button, .st-key-fday button,
-.st-key-map_mode button, .st-key-map_pollutant button, .st-key-st_pollutant button {{ border: none !important;
+.st-key-map_mode button, .st-key-map_pollutant button, .st-key-st_pollutant button,
+.st-key-trend_pollutant button {{ border: none !important;
   border-radius: 999px !important; background: transparent !important; color: {MUTED} !important;
   padding: 6px 14px !important; min-height: 36px; box-shadow: none !important; }}
 .st-key-pol button[aria-checked="true"], .st-key-std button[aria-checked="true"],
 .st-key-fday button[aria-checked="true"],
 .st-key-map_mode button[aria-checked="true"],
 .st-key-map_pollutant button[aria-checked="true"],
-.st-key-st_pollutant button[aria-checked="true"] {{ background: {TEXT} !important;
+.st-key-st_pollutant button[aria-checked="true"],
+.st-key-trend_pollutant button[aria-checked="true"] {{ background: {TEXT} !important;
   color: {NIGHT} !important; }}
 .st-key-example button, .st-key-pick button {{ border-radius: 999px !important;
   border-color: {HAIRLINE} !important; background: {RAISED} !important; color: {TEXT} !important;
@@ -1666,6 +1677,91 @@ def ozone_chart(d: pd.DataFrame) -> go.Figure:
     return style(fig, 300, hover="closest")
 
 
+def neighbourhood_series(pollutant: str, n: dict, rated: dict) -> dict[str, dict[str, tuple]]:
+    """year -> neighbourhood -> (value, low, high), for the Trends dots: NO₂'s yearly average,
+    the days ozone passed its limit, or the days rated fair or better. PM10 and PM2.5 have one
+    value for the whole city, so they have no dots to show."""
+    if pollutant == "NO2":
+        return {y: {b["name"]: (b["estimate"], b["low"], b["high"]) for b in v["barrios"]}
+                for y, v in sorted(n["years"].items())}
+    if pollutant == "O3":
+        return {y: {b["name"]: (b["estimate"], b["low"], b["high"]) for b in v["O3"]["barrios"]}
+                for y, v in sorted(rated.items()) if "O3" in v}
+    return {y: {name: (airmap.good_days(b["levels"]), None, None)
+                for name, b in v["overall"]["barrios"].items()}
+            for y, v in sorted(rated.items()) if "overall" in v}
+
+
+def neighbourhood_years(n: dict, rated: dict) -> str | None:
+    """Every neighbourhood as a dot that moves through the years; returns the one followed."""
+    sub(T("Every neighbourhood, year by year"),
+        T("Each dot is a neighbourhood. Press play or move the slider to watch them move, or follow "
+          "one."))
+    options = [p for p in TREND_DOTS if neighbourhood_series(p, n, rated)]
+    pick = st.segmented_control("Pollutant", options, default=options[0], key="trend_pollutant",
+                                required=True, format_func=airmap.name_of,
+                                label_visibility="collapsed") or options[0]
+    series = neighbourhood_series(pick, n, rated)
+    years, names = list(series), sorted({b for v in series.values() for b in v}, key=str.casefold)
+    first, last = series[years[0]], series[years[-1]]
+    follow = follow_picker(names)
+    top = max(v[0] for y in series.values() for v in y.values())
+    now = airmap.OZONE_NOW
+    if pick == "NO2":
+        lim = limits("NO2")
+        lo, hi = lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
+        bands, max_value = annual_bands(lim, ZONES), max(lim["eu_2008"] + 8, top + 4)
+        within = [sum(v[0] <= lim["eu_2030"] for v in y.values()) for y in (first, last)]
+        about = T("The yearly average of NO₂, in µg/m³. Within the 2030 limit of {limit}: "
+                  "<strong>{a}</strong> of {total} neighbourhoods in {first}, <strong>{b}</strong> in "
+                  "{last}.", limit=f"{lim['eu_2030']:g}", a=within[0], b=within[1], total=len(last),
+                  first=years[0], last=years[-1])
+    elif pick == "O3":
+        lo, hi = 0.0, 70.0
+        bands, max_value = ozone_bands(now, ZONES), max(70.0, top + 4)
+        within = [sum(v[0] <= now for v in y.values()) for y in (first, last)]
+        about = T("Days a year with ozone above 120 µg/m³. Within the {now} the EU allows: "
+                  "<strong>{a}</strong> of {total} neighbourhoods in {first}, <strong>{b}</strong> in "
+                  "{last}.", now=now, a=within[0], b=within[1], total=len(last), first=years[0],
+                  last=years[-1])
+    else:
+        lo, hi = airmap.GOOD_DAYS_SCALE
+        bands, max_value = good_day_bands(ZONES), max(240.0, top + 10)
+        about = T("Days a year with fair air or better, all pollutants together, so further right is "
+                  "cleaner. A typical neighbourhood went from <strong>{a}</strong> in {first} to "
+                  "<strong>{b}</strong> in {last}.", a=round(np.median([v[0] for v in first.values()])),
+                  b=round(np.median([v[0] for v in last.values()])), first=years[0], last=years[-1])
+
+    def color(v: float) -> str:
+        return haze(lo + hi - v if pick == airmap.ALL else v, lo, hi)
+
+    st.markdown(f'<p class="note">{about}</p>', unsafe_allow_html=True)
+    counted = pick != "NO2"
+    dot_scale([{"label": y, "values": [[b, *v, color(v[0])] for b, v in vals.items()],
+                "mark": {"label": T("Average"),
+                         "value": float(np.mean([v[0] for v in vals.values()]))}}
+               for y, vals in series.items()],
+              {b: {"name": b, "kind": "barrio"} for b in names}, bands, max_value=max_value,
+              key="trend_scale", noun=(T("neighbourhood"), T("neighbourhoods")),
+              start=len(years) - 1, controls="slider", dot=10, stagger=5, selected=follow,
+              pickable=True, on_pick=pick_barrio, trail=True, whole=counted,
+              unit=T("days") if counted else "µg/m³")
+    if follow and follow in first and follow in last:
+        a, b = first[follow][0], last[follow][0]
+        place = 1 + sum(v[0] > b if pick == airmap.ALL else v[0] < b for v in last.values())
+        said = {"name": html.escape(follow), "y0": years[0], "y1": years[-1], "rank": ordinal(place),
+                "total": len(last)}
+        text = (T("<strong>{name}</strong>: {v0} µg/m³ in {y0}, {v1} in {y1} ({change}). Now {rank} "
+                  "lowest of {total}.", v0=value(a), v1=value(b),
+                  change=signed((b / a - 1) * 100, 0) + PERCENT[lang()], **said) if pick == "NO2" else
+                T("<strong>{name}</strong>: {v0} days in {y0}, {v1} in {y1}. Now {rank} fewest of "
+                  "{total}.", v0=f"{a:.0f}", v1=f"{b:.0f}", **said) if pick == "O3" else
+                T("<strong>{name}</strong>: {v0} days in {y0}, {v1} in {y1}. Now {rank} best of "
+                  "{total}.", v0=f"{a:.0f}", v1=f"{b:.0f}", **said))
+        st.markdown(f'<p class="note">{text}</p>', unsafe_allow_html=True)
+    return follow
+
+
 def show_trends() -> None:
     dw = report("deweather")
     lt = dw["city"].get("long_term") if dw else None
@@ -1738,33 +1834,11 @@ def show_trends() -> None:
     n = neighbourhoods()
     follow, near = None, None
     if n:
-        years = sorted(n["years"])
-        lim = limits("NO2")
-        lo_, hi_ = lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]
-        top = max(b["estimate"] for y_ in n["years"].values() for b in y_["barrios"])
-        sub(T("Every neighbourhood's NO₂, year by year"),
-            T("Each dot is a neighbourhood's yearly NO₂. Press play or move the slider to watch "
-              "them move from {first} to {last}, or follow one.", first=years[0], last=years[-1]))
-        follow = follow_picker(sorted({b["name"] for y_ in n["years"].values() for b in y_["barrios"]},
-                                      key=str.casefold))
-        dot_scale([barrio_frame(n["years"][y_], y_, lo_, hi_) for y_ in years],
-                  {b["name"]: {"name": b["name"], "kind": "barrio"}
-                   for y_ in years for b in n["years"][y_]["barrios"]},
-                  annual_bands(lim, ZONES), max_value=max(lim["eu_2008"] + 8, top + 4),
-                  key="trend_scale", noun=(T("neighbourhood"), T("neighbourhoods")),
-                  start=len(years) - 1, controls="slider", dot=10, stagger=5,
-                  selected=follow, pickable=True, on_pick=pick_barrio, trail=True)
+        follow = neighbourhood_years(n, rated)
         if follow:
-            path = [(y_, b) for y_ in years for b in n["years"][y_]["barrios"] if b["name"] == follow]
-            (y0, b0), (y1, b1) = path[0], path[-1]
-            change = (b1["estimate"] / b0["estimate"] - 1) * 100
-            near = (b1["nearest_station"], b1["nearest_km"])
-            st.markdown('<p class="note">' + T(
-                "<strong>{name}</strong>: {v0} µg/m³ in {y0}, {v1} in {y1} ({change}). Now {rank} "
-                "lowest of {total}.", name=html.escape(follow), v0=value(b0["estimate"]), y0=y0,
-                v1=value(b1["estimate"]), y1=y1,
-                change=signed(change, 0) + PERCENT[lang()], rank=ordinal(b1["rank"]),
-                total=len(n["years"][y1]["barrios"])) + "</p>", unsafe_allow_html=True)
+            last_no2 = n["years"][max(n["years"])]["barrios"]
+            near = next(((b["nearest_station"], b["nearest_km"]) for b in last_no2
+                         if b["name"] == follow), None)
 
     sub(T("Station by station"), T("Each station against the limits, newest year first: yearly "
                                    "averages, and for ozone the days above its limit. On a phone, "

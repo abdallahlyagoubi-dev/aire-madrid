@@ -100,3 +100,25 @@ def test_a_station_shows_only_what_it_measures():
 def test_the_page_says_when_live_readings_are_missing():
     assert "aren't answering" in today.now_strip(None)
     assert "Reading" in today.now_strip(None, waiting=True)
+
+
+def test_the_trends_dots_tell_the_two_stories():
+    """The Overall / NO₂ / Ozone selector: every neighbourhood in every year, and the counts the
+    page writes above the dots."""
+    from ast import FunctionDef, parse, unparse
+
+    source = (APP / "streamlit_app.py").read_text()
+    code = next(unparse(f) for f in parse(source).body
+                if isinstance(f, FunctionDef) and f.name == "neighbourhood_series")
+    scope = {"airmap": airmap}
+    exec(code, scope)  # the app file itself can't be imported: it draws the page
+    n = json.loads((APP.parent / "reports" / "neighbourhoods.json").read_text())
+    rated = json.loads((APP.parent / "reports" / "pollutants.json").read_text())["years"]
+    series = {p: scope["neighbourhood_series"](p, n, rated) for p in ("all", "NO2", "O3")}
+    for y in series.values():
+        assert list(y) == sorted(y) and {len(v) for v in y.values()} == {128}
+    mean = {p: [np.mean([v[0] for v in y[k].values()]) for k in ("2014", "2025")]
+            for p, y in series.items()}
+    assert mean["NO2"][1] < mean["NO2"][0]      # cleaner
+    assert mean["O3"][1] > 2 * mean["O3"][0]    # worse
+    assert mean["all"][1] > 2 * mean["all"][0]  # more fair days

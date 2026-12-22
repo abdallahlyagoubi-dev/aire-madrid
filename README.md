@@ -102,8 +102,8 @@ swipe) and just as usable on a computer:
   city's latest hour), today, tomorrow or any year since 2014. Tap a neighbourhood or search
   a street for its card, and switch on the stations to see each one's own reading.
 - **Trends**: the city's NO₂ month by month with the weather taken out, the days a year with
-  too much ozone, every neighbourhood's NO₂ year by year (press play, or follow one and watch
-  its trail back to 2014), and every station against the EU and WHO limits, ozone included.
+  too much ozone, every neighbourhood year by year for the overall rating, NO₂ or ozone (press
+  play, or follow one and watch its trail back to 2014), and every station against the EU and WHO limits, ozone included.
 - **Insights**: what the weather does to NO₂ and to ozone, and the Madrid Central study.
 - **Ask**: questions in plain English or Spanish, answered from the data, with the query
   behind each answer shown.
