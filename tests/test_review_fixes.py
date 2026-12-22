@@ -91,3 +91,16 @@ def test_file_addresses_come_from_the_portal_api_with_a_fallback():
         "201410-29-calidad-aire-diario-csv/download/201410-29-calidad-aire-diario-csv.csv")
     years = [y for r in sources["resources"] for y in r["years"]]
     assert len(years) == len(set(years)) and min(years) == 2014  # one file per year
+
+
+def test_no_report_is_cached_for_good():
+    """Found on the live site: neighbourhoods() was cached with nothing in its key, so after a
+    deploy the page kept showing the old estimates until someone rebooted the app."""
+    import ast
+    from pathlib import Path
+
+    tree = ast.parse((Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py").read_text())
+    unkeyed = {f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and not f.args.args
+               and any("cache_data" in ast.unparse(d) and "ttl" not in ast.unparse(d)
+                       for d in f.decorator_list)}
+    assert unkeyed <= {"barrios"}  # the neighbourhoods' outlines, which never change

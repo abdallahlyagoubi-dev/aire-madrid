@@ -679,9 +679,8 @@ scroll_to_top_on_change(tab)
 
 
 # --- Shared: finding a place ----------------------------------------------------------
-@st.cache_data(show_spinner=False)
 def neighbourhoods() -> dict | None:
-    return report("neighbourhoods")
+    return report("neighbourhoods")  # cached there, by the file's date
 
 
 def latest_year() -> dict | None:
