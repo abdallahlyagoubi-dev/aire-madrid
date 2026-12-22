@@ -44,3 +44,30 @@ gap_fills:
     member: Anio24/dic_mo24.csv
     check_month: "2024-11"
     check_member: Anio24/nov_mo24.csv
+
+# Hourly archive, read only for ozone: its limits are set on 8-hour averages, which the
+# daily files don't have (src/aire/ozone.py). Closed years are downloaded once.
+hourly:
+  package: 201200-0-calidad-aire-horario
+  api_url: "https://datos.madrid.es/api/3/action/package_show?id={package}"
+  url_template: "https://datos.madrid.es/dataset/{package}/resource/{resource}/download/{resource}.{ext}"
+  resources:
+    - {id: 201200-9-calidad-aire-horario-zip, year: 2014}
+    - {id: 201200-26-calidad-aire-horario-zip, year: 2015}
+    - {id: 201200-25-calidad-aire-horario-zip, year: 2016}
+    - {id: 201200-7-calidad-aire-horario-zip, year: 2017}
+    - {id: 201200-18-calidad-aire-horario-zip, year: 2018}
+    - {id: 201200-6-calidad-aire-horario-zip, year: 2019}
+    - {id: 201200-4-calidad-aire-horario-zip, year: 2020}
+    - {id: 201200-5-calidad-aire-horario-zip, year: 2021}
+    - {id: 201200-23-calidad-aire-horario-zip, year: 2022}
+    - {id: 201200-3-calidad-aire-horario-zip, year: 2023}
+    - {id: 201200-0-calidad-aire-horario-zip, year: 2024}
+    - {id: 201200-1-calidad-aire-horario-csv}  # 2025 onwards, republished monthly
+
+# Vehicle counts for the neighbourhood map (src/aire/traffic.py). October 2025: a full
+# working month with no long holidays. Rebuild with `aire traffic`.
+traffic:
+  month: "2025-10"
+  counts_url: "https://datos.madrid.es/dataset/208627-0-transporte-ptomedida-historico/resource/208627-15-transporte-ptomedida-historico-zip/download/208627-15-transporte-ptomedida-historico-zip.zip"
+  locations_url: "https://datos.madrid.es/dataset/202468-0-intensidad-trafico/resource/202468-45-intensidad-trafico-csv/download/202468-45-intensidad-trafico-csv.csv"

@@ -1,0 +1,247 @@
+"""From station readings to all 128 neighbourhoods, for every pollutant.
+
+Each pollutant is spread by the method that predicted hidden stations best (each station
+hidden in turn, predicted from the others; see `validate`, scored in reports/pollutants.json):
+
+* NO2: a slope across the city plus the traffic within about 250 m (aire.traffic);
+* ozone: worked out from NO2. Traffic fumes destroy ozone, so ozone is low exactly where
+  NO2 is high, and "ozone + k × NO2" is much smoother across the city than ozone itself.
+  That total is spread, then each neighbourhood's own NO2 is taken back out;
+* PM10 and PM2.5: one value for the whole city. They come mostly from the wider region, and
+  no method placed them better than the plain average of the stations.
+
+Everything here is linear regression, so a day takes a millisecond and the whole history
+can be rebuilt. Ranges are 90% prediction intervals for a new spot in the neighbourhood.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import lru_cache
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+from aire import traffic
+from aire.geo import to_km, to_lonlat
+
+LEVEL = 0.90
+MIN_STATIONS = 8  # fewer than this and a pollutant isn't spread at all
+MIN_NO2_STATIONS = 12
+MIN_PM25_STATIONS = 4  # there were only 6 until 2018; PM2.5 hardly varies across the city
+
+# Ozone's k (µg/m³ of ozone, or days, per µg/m³ of NO2) and how the total is spread. Each
+# was picked on hidden stations; the neighbouring values of k did nearly as well.
+OZONE = {"day": (0.75, True), "hour": (0.5, False), "days_over": (1.5, True)}
+
+
+@dataclass(frozen=True)
+class Areas:
+    """The neighbourhoods as averages over points spread across each one."""
+
+    names: tuple[str, ...]
+    centre: np.ndarray  # km
+    mean: np.ndarray  # (n, 4): the average of [1, east, north, traffic]
+    outer: np.ndarray  # (n, 4, 4): the average of its outer product, for the variance
+
+
+@lru_cache(maxsize=1)
+def areas() -> Areas:
+    from aire.analysis import neighbourhoods as nb
+
+    names, centres, means, outers = [], [], [], []
+    for b in nb.load_barrios():
+        pts = nb.sample_points(b["rings"], 0.15)
+        x = np.column_stack([np.ones(len(pts)), pts, traffic.intensity(pts)])
+        names.append(b["name"])
+        centres.append(pts.mean(axis=0))
+        means.append(x.mean(axis=0))
+        outers.append(x.T @ x / len(x))
+    return Areas(tuple(names), np.array(centres), np.array(means), np.array(outers))
+
+
+def station_design(stations: pd.DataFrame) -> np.ndarray:
+    """[1, east, north, traffic] at each station."""
+    xy = to_km(stations.longitude, stations.latitude)
+    return np.column_stack([np.ones(len(xy)), xy, traffic.intensity(xy)])
+
+
+@dataclass
+class Fit:
+    beta: np.ndarray
+    cov: np.ndarray  # (X'X)^-1
+    sigma: float
+    dof: int
+    cols: list[int]
+
+    def at(self, a: Areas) -> tuple[np.ndarray, np.ndarray]:
+        """Estimate and standard error of a new spot, for every neighbourhood."""
+        mean = a.mean[:, self.cols] @ self.beta
+        var = np.einsum("nij,ji->n", a.outer[np.ix_(range(len(a.names)), self.cols, self.cols)],
+                        self.cov)
+        return mean, self.sigma * np.sqrt(1 + var)
+
+    @property
+    def t(self) -> float:
+        return float(stats.t.ppf(0.5 + LEVEL / 2, self.dof))
+
+
+def regress(x: np.ndarray, y: np.ndarray, cols: list[int]) -> Fit:
+    x = x[:, cols]
+    cov = np.linalg.pinv(x.T @ x)
+    beta = cov @ x.T @ y
+    dof = max(len(y) - len(cols), 1)
+    return Fit(beta, cov, float(np.sqrt(((y - x @ beta) ** 2).sum() / dof)), dof, cols)
+
+
+FLAT, SLOPE, TRAFFIC = [0], [0, 1, 2], [0, 1, 2, 3]
+
+
+def spread(readings: dict[str, pd.Series], stations: pd.DataFrame, *,
+           ozone: str = "day") -> dict[str, dict]:
+    """Every pollutant's neighbourhoods from one set of readings.
+
+    readings: pollutant -> Series(station_code -> value); stations: indexed by code, with
+    longitude and latitude. Returns pollutant -> {estimate, half} (arrays in the order of
+    `areas().names`) or, for the particles, {city, half}. Pollutants with too few stations
+    are left out."""
+    a = areas()
+    x = pd.DataFrame(station_design(stations), index=stations.index)
+    out: dict[str, dict] = {}
+
+    def rows(p: str) -> pd.Series:
+        s = readings.get(p)
+        return pd.Series(dtype=float) if s is None else s[s.index.isin(x.index)].dropna().astype(float)
+
+    no2 = rows("NO2")
+    no2_est = None
+    if len(no2) >= MIN_NO2_STATIONS:
+        f = regress(x.loc[no2.index].to_numpy(), no2.to_numpy(), TRAFFIC)
+        est, se = f.at(a)
+        no2_est = est
+        out["NO2"] = {"estimate": np.clip(est, 0, None), "half": f.t * se}
+
+    o3 = rows("O3")
+    both = o3.index.intersection(no2.index)
+    if no2_est is not None and len(both) >= MIN_STATIONS:
+        k, sloped = OZONE[ozone]
+        f = regress(x.loc[both].to_numpy(), (o3[both] + k * no2[both]).to_numpy(),
+                    SLOPE if sloped else FLAT)
+        est, se = f.at(a)
+        out["O3"] = {"estimate": np.clip(est - k * no2_est, 0, None), "half": f.t * se}
+
+    for p in ("PM10", "PM2.5"):
+        s = rows(p)
+        if len(s) >= (MIN_PM25_STATIONS if p == "PM2.5" else MIN_STATIONS):
+            f = regress(np.ones((len(s), 1)), s.to_numpy(), FLAT)
+            out[p] = {"city": float(f.beta[0]), "half": f.t * f.sigma * np.sqrt(1 + 1 / len(s))}
+    return out
+
+
+def barrio_rows(estimate: np.ndarray, half: np.ndarray, stations: pd.DataFrame,
+                digits: int = 1) -> list[dict]:
+    """The rows the map and its cards read, one per neighbourhood."""
+    a = areas()
+    xy = to_km(stations.longitude, stations.latitude)
+    names = stations.station_name.tolist()
+    ranks = pd.Series(np.round(estimate, digits)).rank(method="min").astype(int)
+    lonlat = to_lonlat(a.centre)
+    out = []
+    for i, name in enumerate(a.names):
+        d = np.linalg.norm(xy - a.centre[i], axis=1)
+        j = int(d.argmin())
+        e, h = float(estimate[i]), float(half[i])
+        out.append({"name": name, "lon": round(float(lonlat[i, 0]), 5),
+                    "lat": round(float(lonlat[i, 1]), 5), "estimate": round(e, digits),
+                    "low": round(max(e - h, 0.0), digits), "high": round(e + h, digits),
+                    "rank": int(ranks[i]), "nearest_station": names[j],
+                    "nearest_km": round(float(d[j]), 1)})
+    return out
+
+
+# --- Validation: every station hidden in turn ----------------------------------------------
+def _hidden(x: np.ndarray, y: np.ndarray, cols: list[int]) -> tuple[np.ndarray, np.ndarray]:
+    """Each row predicted from the others (exact for least squares), with the half-width of
+    its 90% range."""
+    n = len(y)
+    pred, half = np.empty(n), np.empty(n)
+    for i in range(n):
+        keep = np.arange(n) != i
+        f = regress(x[keep], y[keep], cols)
+        xi = x[i, cols]
+        pred[i] = xi @ f.beta
+        half[i] = f.t * f.sigma * np.sqrt(1 + xi @ f.cov @ xi)
+    return pred, half
+
+
+def hidden_errors(readings: dict[str, pd.Series], stations: pd.DataFrame, *,
+                  ozone: str = "day") -> pd.DataFrame:
+    """One period's test: pollutant, station, method, absolute error, inside the range?"""
+    x = pd.DataFrame(station_design(stations), index=stations.index)
+    road = (stations.station_type == "urban traffic").astype(float)
+    out = []
+
+    def add(p, method, codes, truth, pred, half):
+        for c, t, q, w in zip(codes, truth, pred, half, strict=True):
+            out.append((p, int(c), method, abs(q - t), bool(abs(q - t) <= w)))
+
+    def clean(p):
+        s = readings.get(p)
+        return pd.Series(dtype=float) if s is None else s[s.index.isin(x.index)].dropna().astype(float)
+
+    no2, o3 = clean("NO2"), clean("O3")
+    hidden_no2 = None
+    if len(no2) >= MIN_NO2_STATIONS:
+        xx, y = x.loc[no2.index].to_numpy(), no2.to_numpy()
+        with_road = np.column_stack([xx[:, :3], road[no2.index].to_numpy()])
+        for method, (m, cols) in {"average": (xx, FLAT), "slope": (with_road, TRAFFIC),
+                                  "traffic": (xx, TRAFFIC)}.items():
+            pred, half = _hidden(m, y, cols)
+            add("NO2", method, no2.index, y, pred, half)
+            if method == "traffic":
+                hidden_no2 = pd.Series(pred, index=no2.index)
+    if len(o3) >= MIN_STATIONS:
+        for method, cols in {"average": FLAT, "slope": SLOPE}.items():
+            pred, half = _hidden(x.loc[o3.index].to_numpy(), o3.to_numpy(), cols)
+            add("O3", method, o3.index, o3.to_numpy(), pred, half)
+        both = o3.index.intersection(no2.index)
+        if hidden_no2 is not None and len(both) >= MIN_STATIONS:
+            k, sloped = OZONE[ozone]
+            pred, half = _hidden(x.loc[both].to_numpy(), (o3[both] + k * no2[both]).to_numpy(),
+                                 SLOPE if sloped else FLAT)
+            # the hidden station's NO2 is unknown too, so its own estimate is used
+            add("O3", "from NO2", both, o3[both].to_numpy(),
+                pred - k * hidden_no2[both].to_numpy(), half)
+    for p in ("PM10", "PM2.5"):
+        s = clean(p)
+        if len(s) >= MIN_STATIONS:
+            for method, cols in {"average": FLAT, "slope": SLOPE}.items():
+                pred, half = _hidden(x.loc[s.index].to_numpy(), s.to_numpy(), cols)
+                add(p, method, s.index, s.to_numpy(), pred, half)
+    return pd.DataFrame(out, columns=["pollutant", "station_code", "method", "error", "inside"])
+
+
+CHOSEN = {"NO2": "traffic", "O3": "from NO2", "PM10": "average", "PM2.5": "average"}
+
+
+def summarise(errors: pd.DataFrame, resamples: int = 4000) -> dict:
+    """Average error per method, and how sure the ranking is: the share of station
+    resamples in which the method beats the plain city average."""
+    out = {}
+    rng = np.random.default_rng(1)
+    for p, g in errors.groupby("pollutant"):
+        per = g.groupby(["method", "station_code"]).error.agg(["sum", "count"])
+        base = per.loc["average"]
+        rows = []
+        for method, m in g.groupby("method"):
+            s = per.loc[method].join(base, rsuffix="_avg", how="inner")
+            gain = (s["sum_avg"] / s["count_avg"] - s["sum"] / s["count"]).to_numpy()
+            pick = rng.integers(0, len(gain), (resamples, len(gain)))
+            rows.append({"method": method, "mae": round(float(m.error.mean()), 2),
+                         "coverage": round(float(m.inside.mean()), 2),
+                         "beats_average": None if method == "average"
+                         else round(float((gain[pick].mean(axis=1) > 0).mean()), 2),
+                         "chosen": CHOSEN[p] == method})
+        out[p] = sorted(rows, key=lambda r: r["mae"])
+    return out
