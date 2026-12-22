@@ -236,8 +236,10 @@ def day_body(day: dict, blocks: dict[str, dict], r: dict, *, main: bool) -> dict
     limit = (" " + T("NO₂ passes the EU daily limit at <strong>{n} of {total}</strong> stations.",
                      n=len(day["above_limit"]), total=len(day["stations"]))
              if day["above_limit"] else "")
+    word = level_name(r["level"])
+    long = " long" if max(map(len, word.split())) > 9 else ""  # "Razonablemente", "Desfavorable"
     return {
-        "head": (f'<div class="rword"><span class="n">{level_name(r["level"])}</span>'
+        "head": (f'<div class="rword"><span class="n{long}">{word}</span>'
                  f'<span class="u">{because(r)}<br>{spread_of(r)}</span></div>'),
         "body": (pollutant_rows(blocks, r["cause"] if r["level"] else None, ranges=main)
                  + f'<p class="punit">{T("City averages in µg/m³, each on its own scale.")}</p>'
@@ -388,6 +390,8 @@ CSS = f"""
   letter-spacing: -0.035em; line-height: 1.02; text-wrap: balance; overflow-wrap: normal;
   word-break: normal; }}
 .card.quiet .rword .n {{ font-size: clamp(1.8rem, 3.2vw, 2.3rem); }}
+.rword .n.long {{ font-size: clamp(1.45rem, 3.3vw, 2.6rem); }}
+.card.quiet .rword .n.long {{ font-size: clamp(1.35rem, 2.1vw, 1.7rem); }}
 .rword .u {{ display: block; color: {MUTED}; font-size: 0.95rem; line-height: 1.45; margin-top: 9px; }}
 .pols {{ list-style: none; padding: 0; margin: 1.1rem 0 0; }}
 .pols li {{ display: grid; grid-template-columns: 4rem minmax(40px, 1fr) 6.6rem 5.4rem;
@@ -424,7 +428,14 @@ table.lim.four tr.pick th.st {{ color: {SKY}; }}
   .card.quiet .pols li {{ grid-template-columns: 3.2rem minmax(34px, 1fr) 2.1rem 5.5rem; }}
   .pols b {{ grid-template-columns: 2rem 1fr; column-gap: 6px; }}
   .pstats b.w {{ font-size: 1.12rem; }}
-  .rword .n, .card.quiet .rword .n {{ font-size: clamp(1.45rem, 7vw, 2rem); }}
+  .rword .n, .card.quiet .rword .n, .rword .n.long, .card.quiet .rword .n.long {{
+    font-size: clamp(1.45rem, 7vw, 2rem); }}
   .tests.skill th, .tests.skill td {{ padding-right: 8px; font-size: 0.8rem; }}
+}}
+/* tablets: the two days still sit side by side, so the smaller card gives its picture's room
+   to the word */
+@media (min-width: 641px) and (max-width: 960px) {{
+  .card.quiet .scene {{ display: none; }}
+  .rword .n.long, .card.quiet .rword .n, .card.quiet .rword .n.long {{ font-size: 1.5rem; }}
 }}
 """

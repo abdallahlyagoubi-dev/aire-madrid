@@ -220,7 +220,7 @@ def _pollutant_facts(values: dict[str, dict]) -> str:
             v = values[p]["value"]
             lvl = airindex.level(p, v)
             rows.append(f'<li><span>{dot(INDEX[lvl])}{name_of(p)}</span><b>{value(v)} µg/m³, '
-                        f"{level_name(lvl).lower()}</b></li>")
+                        f"{level_word(lvl)}</b></li>")
     return "".join(rows)
 
 
