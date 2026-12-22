@@ -9,8 +9,9 @@ monitoring stations, January 2014 to today, refreshed automatically every month.
 - ingestion that checks every file before accepting it
 - a tested dbt + DuckDB warehouse
 - every station graded against EU and WHO limits
-- an NO₂ estimate for each of the city's 128 neighbourhoods, from a method that had to
-  win a validation test
+- a map of NO₂, ozone, PM10 and PM2.5 in each of the city's 128 neighbourhoods, now, today,
+  tomorrow and since 2014, each pollutant spread by the method that won a validation test
+- one overall rating per neighbourhood, on the European Air Quality Index
 - the weather taken out of the trend ("deweathering"), so a windy year can't pass for
   progress
 - a causal study of the Madrid Central low-emission zone
@@ -32,8 +33,14 @@ monitoring stations, January 2014 to today, refreshed automatically every month.
 stations, the annual average dropped from 35.0 µg/m³ in 2014 to 22.5 in 2025. With the
 weather taken out, city-wide NO₂ fell even more, 41% against 36% as measured: 2014's
 weather was kind to air quality, so the measured fall understates the improvement. In
-2014–2016 no neighbourhood was estimated within the EU limit that applies from 2030; in
-2025, 40 of 128 were.
+2014, 4 of 128 neighbourhoods were estimated within the EU limit that applies from 2030; in
+2025, 16 were.
+
+**Bad-air days are becoming ozone days.** Rating every day since 2014 on the European index,
+a typical neighbourhood had fair air or better on 61 days in 2014 and 149 in 2025. NO₂ set
+the rating on 78% of the other days in 2014 and 55% in 2025, while ozone went from 21% to
+43%. Ozone passed 120 µg/m³ for eight hours on about 52 days in 2025; the EU allows 25 a
+year today and 18 from 2030.
 
 ### 2025, station by station
 
@@ -47,11 +54,11 @@ Every station met the EU's current annual limits. Most are still above the NO₂
 applies from 2030, and almost none meet the WHO's health guidelines. The highest NO₂ was
 at Plaza Elíptica, 31.7 µg/m³ against a 2030 limit of 20.
 
-Across the 128 neighbourhoods, estimated NO₂ runs from 9.5 µg/m³ in El Pardo to 29.2 in
-Casco Histórico de Vallecas, rising about 0.8 µg/m³ for every kilometre towards the
-south-east. 40 of 128 neighbourhoods are estimated within the 2030 limit.
+Across the 128 neighbourhoods, estimated NO₂ runs from 8.2 µg/m³ in El Pardo to 29.5 in
+Adelfas, busy streets included. It follows the traffic, and apart from that rises about
+0.8 µg/m³ for every kilometre towards the south-east.
 
-![The neighbourhood map: each of Madrid's 128 neighbourhoods coloured by its estimated NO₂, with a year rail above it running from 2014 to 2025](docs/neighbourhoods.png)
+![The map: tomorrow's overall rating in each of Madrid's 128 neighbourhoods, with a picker for each pollutant and one for now, today, tomorrow or past years](docs/neighbourhoods.png)
 
 ### Weather, Madrid Central, tomorrow
 
@@ -85,9 +92,9 @@ swipe) and just as usable on a computer:
   the polluted layer rising and falling in the colour of the day's air. Then a street
   search, and every station's forecast as dots on the WHO and EU bands that glide when you
   switch between today and tomorrow.
-- **Map**: all 128 neighbourhoods, with a year rail from 2014 to the latest year (each stop
-  in the colour of that year's air), a card for the one you tap or search, and every
-  neighbourhood as a dot on the limit bands.
+- **Map**: all 128 neighbourhoods. Pick the overall rating or one pollutant, and now (the
+  city's latest hour), today, tomorrow or any year since 2014. Tap a neighbourhood or search
+  a street for its card, and switch on the stations to see each one's own reading.
 - **Trends**: the city's NO₂ month by month with the weather taken out, every neighbourhood
   year by year (press play, or follow one and watch its trail back to 2014), and every
   station against the EU and WHO limits.
@@ -125,23 +132,49 @@ flowchart LR
 
 ### Your neighbourhood: which way of filling the gaps?
 
-Twenty-three stations can't measure 128 neighbourhoods, so the map is a model, and the
-model had to earn its place. Four methods were scored by hiding each station in turn
-and predicting it from the others:
+Twenty-three stations can't measure 128 neighbourhoods, and only 11 to 14 measure ozone or
+particles, so the map is a model, and the model had to earn its place. Every method was
+scored by hiding each station in turn and predicting it from the others. For NO₂, over the
+12 yearly averages since 2014:
 
-| Method | Typical error (µg/m³) |
+| Method | Average error (µg/m³) |
 |---|---|
-| **City-wide gradient** (a tilted plane), used for the map | **2.9** |
-| Gradient plus a Gaussian process | 3.1 |
-| Gaussian process (kriging) | 3.3 |
-| Inverse-distance weighting | 3.4 |
-| Network average | 3.7 |
+| **Position in the city plus nearby traffic**, used for the map | **3.8** |
+| Position only (a tilted plane) | 4.6 |
+| Plane plus a Gaussian process | 4.7 |
+| Gaussian process (kriging) | 5.0 |
+| Inverse-distance weighting | 5.2 |
+| Network average | 5.3 |
 
-Kriging, the textbook answer, lost: with this few stations there's no local pattern to
-find beyond the south-east gradient, and a more flexible model only fits noise. Roadside
-stations are adjusted first, so the map describes a typical street away from main roads.
-Each neighbourhood gets a 90% range, and the same ranges caught 87% of the hidden
-stations.
+Kriging, the textbook answer, lost: with this few stations there's little local pattern to
+find, and a more flexible model only fits noise. What did help was knowing where the traffic
+is. The city counts vehicles at 4,600 points, and the traffic within about 250 m improved
+the prediction in all 12 years. That distance was picked without looking at the hidden
+station.
+
+The other pollutants had to beat the city's plain average on single days:
+
+| Pollutant | Used on the map | Error (µg/m³) | City average |
+|---|---|---|---|
+| NO₂ | position and nearby traffic | 4.2 | 4.8 |
+| Ozone | worked out from NO₂ | 4.0 | 4.7 |
+| PM10 | the city average | 3.9 | 3.9 |
+| PM2.5 | the city average | 1.8 | 1.8 |
+
+Exhaust fumes destroy ozone, so ozone is low exactly where NO₂ is high, and the two together
+change much more smoothly than either alone. The map spreads that total and takes each
+neighbourhood's NO₂ back out. Nothing placed the particles better than the average, so they
+get one value for the whole city instead of detail nobody measured. Every estimate has a 90%
+range, and those ranges caught 89 to 92% of the hidden readings.
+
+### One rating for four pollutants
+
+Micrograms of different pollutants can't be added: 40 of ozone is harmless, 40 of PM2.5 is
+nearly three times the WHO's daily guideline. The European Air Quality Index rates each one
+against its own thresholds and keeps the worst. It is made for hourly readings, which is how
+"Now" uses it. For whole days the same thresholds go on the 24-hour average, and on ozone's
+highest 8-hour average; a past year is shown by counting its days. SO₂, the index's fifth
+pollutant, is left out because it hasn't left "good" in Madrid since 2024.
 
 ### Weather or progress? Deweathering
 
@@ -171,7 +204,7 @@ started" proves nothing. The study:
    - a difference-in-differences estimate as a cross-check
    - the same study on weather-normalised NO₂
 
-### Today's and tomorrow's NO₂, live
+### Today and tomorrow, live
 
 Every night just after midnight, GitHub Actions reads yesterday's NO₂ from the city's
 real-time feed and ECMWF's weather forecast, forecasts today and tomorrow at every station,
@@ -180,6 +213,10 @@ the forecast with ECMWF's newer runs as they come out. The site shows it with th
 beside it, hour by hour (temperature, cloud, rain, wind, how high the air mixes), and
 what moves the number, in µg/m³ (SHAP).
 
+- **Every pollutant gets its own model.** Ozone (as its highest 8-hour average), PM10 and
+  PM2.5 are forecast the same way. Tested on 2023 to 2025 they were off by 7.7, 4.2 and
+  2.1 µg/m³ for today, about 30% closer than "same as yesterday". They have their own log,
+  `reports/forecast_log_all.csv`.
 - **The weather is what makes it work.** Without it, LightGBM beats "same as yesterday" by
   about a tenth; with the target day's wind and mixing height it beats it by well over a
   third, and catches most days above the EU daily limit instead of under half. Numbers
@@ -251,6 +288,7 @@ streets when unsure, and snaps a missing number to the nearest one on the same s
 - [x] Weather in the forecast, and a live forecast every night, scored as it goes
 - [x] The forecast redone four times a day, and its weather drawn hour by hour
 - [x] A site redesigned for phones: tab bar, tap-to-zoom map, year rail, follow a neighbourhood
+- [x] Ozone, PM10 and PM2.5 on the map, with one overall rating, live readings and forecasts
 - [ ] v2: hourly data, for the hourly NO₂ limit and Madrid's traffic-protocol triggers
 
 ## Limitations
@@ -259,15 +297,21 @@ streets when unsure, and snaps a missing number to the nearest one on the same s
   zone, with 90% data capture net of maintenance, and lets authorities subtract natural
   sources such as Saharan dust. This project judges each station on 85% of calendar days
   and subtracts nothing, so a station can fail here and pass officially, mainly for PM10.
-- **Daily data only.** The hourly NO₂ limit and ozone's 8-hour target are out of scope.
+- **Mostly daily data.** Hourly data is used for ozone's 8-hour average and for "Now"; the
+  hourly NO₂ limit is out of scope.
 - **One station inside the zone.** The Madrid Central result describes the centre of the
   zone, not the whole city, and the placebo test can't do better than p = 0.04 with 24
   stations.
 - **December 2024 is rebuilt.** The city's 2024 daily file stops on 30 November. That
   month is rebuilt from the hourly archive with the city's own rule, after the same rule
   reproduced November 2024 (95% of values identical, all within one rounding unit).
-- **The neighbourhood map is an estimate from 23 points.** It shows the city-wide
-  gradient, not differences between streets, and its ranges are wide (about ±6 µg/m³).
+- **The neighbourhood map is an estimate from 11 to 23 points.** It shows differences between
+  neighbourhoods, not between streets, and its ranges are wide.
+- **Ozone's rise isn't explained.** Since 2024 every station reads about 10 µg/m³ more than
+  the day's weather accounts for. Falling NO₂ would raise ozone, but how much of this it
+  explains hasn't been tested, and a change of instruments can't be ruled out from the data.
+- **Saharan dust surprises the particle forecast.** The model has no dust forecast, so it
+  sees dust only once the stations have.
 - **The weather grid is 25 km.** It describes the city's weather, not a street's.
 - **The forecast's backtest assumes perfect weather.** Live errors will be larger; the
   track record on the site measures by how much. It scores the night run only.
@@ -291,7 +335,7 @@ make setup                     # pip install -e ".[dev]"
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
 make all                       # ingest → weather → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 133 tests, including an end-to-end run on real data
+make test                      # 179 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:

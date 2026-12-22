@@ -18,6 +18,7 @@ import streamlit as st
 from i18n import T, lang
 from touchmap import _relay
 
+from aire.airindex import BANDS
 from aire.theme import HAIRLINE, MUTED, NIGHT, RAISED, SKY, TEXT
 
 DOT = "#F4F7FA"
@@ -165,19 +166,33 @@ def annual_bands(lim: dict[str, float], colors: list[str]) -> list[dict]:
     ]
 
 
+def index_bands(pollutant: str, names: list[str], colors: list[str], upto: int) -> list[dict]:
+    """One pollutant on the European index, from Good up to the rating `upto`."""
+    edges = BANDS[pollutant]
+    out = []
+    for i in range(upto + 1):
+        last = i == upto
+        short = f"≤{edges[0]}" if i == 0 else (f">{edges[i - 1]}" if last
+                                               else f"{edges[i - 1] + 1}–{edges[i]}")
+        out.append({"to": 10_000 if last else edges[i] + 0.499, "label": names[i], "short": short,
+                    "color": colors[i]})
+    return out
+
+
 def dot_scale(frames: list[dict], items: dict[str, dict], bands: list[dict], *, max_value: float,
               key: str, noun: tuple[str, str] = ("station", "stations"), start: int = 0,
               controls: str | None = None, autoplay: bool = False, selected: str | None = None,
               pickable: bool = False, dot: int = 14, stagger: int = 32, flag_max: bool = False,
               legend: list[tuple[str, str]] | None = None, caption: str = "",
-              on_pick: Callable[[str], None] | None = None, trail: bool = False) -> str | None:
+              on_pick: Callable[[str], None] | None = None, trail: bool = False,
+              unit: str = "µg/m³") -> str | None:
     """frames: [{label, values: [[id, value, low, high, glow colour]], mark: {label, value}}].
     Returns the picked id when a dot was tapped on a pickable scale ('' to clear), else None."""
     payload = {
         "frames": frames, "items": items, "bands": bands, "max": max_value, "noun": list(noun),
         "start": start, "controls": controls, "autoplay": autoplay, "pickable": pickable,
         "dot": dot, "stagger": stagger, "flag_max": flag_max, "legend": legend or [],
-        "caption": caption, "unit": "µg/m³", "selected": selected, "trail": trail,
+        "caption": caption, "unit": unit, "selected": selected, "trail": trail,
         "lang": lang(), "text": {"likely": T("likely {lo} to {hi}"), "play": T("Play"),
                                  "pause": T("Pause"), "year": T("Year")},
     }

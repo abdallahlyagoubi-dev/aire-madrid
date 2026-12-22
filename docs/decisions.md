@@ -65,6 +65,9 @@ protocol, ozone's 8-hour target, and rush-hour versus night-time analysis of Mad
 Central. Hourly ingestion is the obvious v2. The parser refuses hourly files with a
 clear message rather than mis-reading them.
 
+**Since then** (decision 23): the hourly archive is read for ozone alone, to work out its
+8-hour figure, and the live feed's latest hour is shown on the map.
+
 ## 7. Madrid Central: synthetic control first, difference-in-differences as a check
 
 **Why not just compare before and after?** NO₂ was falling across the whole city (fleet
@@ -135,6 +138,9 @@ A map with no external dependency can't break that way, and it reads more like a
 diagram than a street map, which suits 24 stations better.
 
 ## 13. Neighbourhood estimates: the method is chosen by validation, not by fashion
+
+_First version, replaced by decision 22, which adds traffic and picks one method for every
+year._
 
 Twenty-three stations can't measure 128 neighbourhoods, so the map is a model. Four ways
 of filling the gaps are scored by leave-one-out validation (hide each station, predict it
@@ -291,3 +297,58 @@ The backtest-only forecast used no weather and beat "same as yesterday" by about
   by 11-15 µg/m³. Deweathering had silently dropped those 181 days too. They are now
   estimated from the other weather (R² 0.91 for the daily mean on held-out months),
   flagged, and a warning-level dbt test keeps any new gap visible.
+
+## 22. Traffic in the NO₂ map, and one method for every year
+
+The first map could only say "roadside or not". The city publishes 15-minute vehicle counts
+from about 4,600 sensors, so each point of the city can have its own traffic: the counts
+around it, weighted by a bell curve, square-rooted because twice the cars don't make twice
+the NO₂. A plane plus that term cuts the average error over 12 yearly averages from 4.6 to
+3.8 µg/m³ and wins in every one of them.
+
+* **The distance was not tuned on the answer.** Seven distances from 150 m to 1 km were
+  tried. For each hidden station the distance was picked from the other stations only; the
+  gain survived, and 250 m was the usual pick. Beyond 500 m traffic adds nothing.
+* **One month of counts serves every year.** Which roads are busy changes slowly. The gain
+  in 2014 is as large as in 2025, with counts from October 2025.
+* **One method for all years.** The method used to be picked year by year, so 2014 and 2021
+  fell back to the city average and showed one flat colour. The lowest error over all years
+  now decides, and years can be compared.
+* **What a number means changed.** Estimates now include the busy streets, where the old map
+  described a street away from them, so fewer neighbourhoods meet the 2030 limit (16 of 128
+  in 2025, 40 before). The air didn't change; the definition did.
+
+## 23. Ozone from NO₂, and particles left flat
+
+* **Ozone.** Spreading 13 ozone readings beat the city average only just. Exhaust fumes turn
+  ozone into NO₂, so "ozone + k × NO₂" is smooth across the city: spread that, then subtract
+  the neighbourhood's NO₂. The error on single days falls from 4.7 to 4.0 µg/m³, better than
+  the average in every resample of the stations. The hidden station's NO₂ is hidden too, as it
+  is for a neighbourhood. k is 0.75 for days and 0.5 for hours; values either side did nearly
+  as well.
+* **Particles.** No method beat the city average on single days, so PM10 and PM2.5 get one
+  value for the city. A shaded map would have shown differences nobody measured.
+* **Weather isn't used to tell neighbourhoods apart.** Its grid is far coarser than a
+  neighbourhood. It says when the air will be bad, so it drives the forecasts.
+* **Ozone's daily figure** is the highest 8-hour average, by the EU's rule (6 of 8 hours, 18
+  of 24 averages), from the hourly archive. The city's own report for 2025 says all 13 stations
+  passed the target more than 25 times; so do these numbers.
+
+## 24. One rating: the European index, not a formula of our own
+
+* **The worst pollutant counts.** Concentrations of different pollutants can't be added.
+  Weighted sums exist (Canada's AQHI) but their weights come from deaths in Canadian cities.
+  The European index is official, simple, and comparable with other cities.
+* **European thresholds rather than Spain's.** Both keep the worst pollutant, but Spain's index
+  still uses the older bands, where NO₂ is "good" up to 40. In the European one the top of
+  "fair" is the WHO's short-term guideline, which the site already used. The page says Spain's
+  own index can look better.
+* **Whole days are an adaptation.** The index is defined on hourly readings. For days, the same
+  bands go on the averages the WHO guidelines use, and the page says so.
+* **Years are counted, not averaged.** The index means nothing on a yearly average, so a past
+  year shows how many of its days were fair or better in each neighbourhood.
+* **No "pick any two pollutants".** It added buttons and no answer. One pollutant, or all.
+* **SO₂ is left out.** Since 2024 no hour has passed 14 µg/m³ and "good" ends at 20.
+* **"Now" is asked for by the page itself**, cached for ten minutes, because a committed file
+  would be hours old. If the city's service doesn't answer, the map falls back to today's
+  forecast and says so.

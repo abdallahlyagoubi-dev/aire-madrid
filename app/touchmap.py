@@ -22,9 +22,9 @@ from collections.abc import Callable
 
 import numpy as np
 import streamlit as st
-from i18n import T, lang, num, value
+from i18n import T, lang
 
-from aire.theme import HAIRLINE, MUTED, NIGHT, RAISED, SKY, TEXT, haze
+from aire.theme import HAIRLINE, MUTED, NIGHT, RAISED, SKY, TEXT
 from aire.webmap import PAD, PLACES, _project
 
 CSS = f"""
@@ -37,8 +37,8 @@ svg {{ display: block; width: 100%; height: auto; overflow: hidden; border-radiu
 .area:hover {{ filter: brightness(1.14); }}
 .sel {{ fill: none; stroke: {TEXT}; stroke-width: 2.4; vector-effect: non-scaling-stroke;
   pointer-events: none; }}
-.stn {{ fill: #F4F7FA; stroke: {NIGHT}; vector-effect: non-scaling-stroke; cursor: pointer; }}
-.stn.road {{ fill: {NIGHT}; stroke: #F4F7FA; }}
+.stn {{ stroke: #F4F7FA; vector-effect: non-scaling-stroke; cursor: pointer; }}
+.halo {{ fill: {NIGHT}; opacity: 0.55; pointer-events: none; }}
 .lbl {{ fill: {TEXT}; opacity: 0.82; pointer-events: none; paint-order: stroke; transition: opacity 200ms;
   stroke: {NIGHT}; stroke-opacity: 0.55; font-family: Archivo, system-ui, sans-serif;
   font-weight: 500; }}
@@ -108,11 +108,7 @@ export default function (component) {
       t.textContent = l.t; t.__l = l; return t;
     });
     s.gStations = el('g', {}, svg);
-    s.stations = data.stations.map(st => {
-      const c = el('circle', { cx: st.x, cy: st.y, class: 'stn' + (st.road ? ' road' : '') },
-                   s.gStations);
-      c.__s = st; return c;
-    });
+    s.stations = [];
     s.pin = el('circle', { class: 'pin', r: 0, cx: -99, cy: -99 }, svg);
     s.tip = document.createElement('div'); s.tip.className = 'tip'; wrap.appendChild(s.tip);
     s.reset = document.createElement('button');
@@ -136,7 +132,7 @@ export default function (component) {
       s.tip.classList.add('on');
     };
     s.hideTip = () => s.tip.classList.remove('on');
-    const areaTip = a => `<b>${a.n}</b><span class="v">${a.v} µg/m³</span>${a.r}`;
+    const areaTip = a => `<b>${a.n}</b><span class="v">${a.v}</span>${a.r}`;
 
     svg.addEventListener('pointermove', e => {
       if (e.pointerType !== 'mouse') return;
@@ -146,14 +142,14 @@ export default function (component) {
         const p = pt.matrixTransform(svg.getScreenCTM().inverse());
         showTip(areaTip(t.__a), p.x, p.y);
       } else if (t.__s) {
-        showTip(`<b>${t.__s.n}</b><span class="v">${t.__s.v} µg/m³</span>${t.__s.k}`, t.__s.x, t.__s.y);
+        showTip(`<b>${t.__s.n}</b><span class="v">${t.__s.v}</span>${t.__s.k}`, t.__s.x, t.__s.y);
       } else s.hideTip();
     });
     svg.addEventListener('pointerleave', () => s.hideTip());
     svg.addEventListener('click', e => {
       const t = e.target;
       if (t.__s) {  // a station: show what it measured, here, without leaving the map
-        showTip(`<b>${t.__s.n}</b><span class="v">${t.__s.v} µg/m³</span>${t.__s.k}`, t.__s.x, t.__s.y);
+        showTip(`<b>${t.__s.n}</b><span class="v">${t.__s.v}</span>${t.__s.k}`, t.__s.x, t.__s.y);
         clearTimeout(s.tipTimer); s.tipTimer = setTimeout(s.hideTip, 3500);
         return;
       }
@@ -174,7 +170,8 @@ export default function (component) {
     s.svg.setAttribute('viewBox', v.join(' '));
     // drawing units per screen pixel: dots and labels keep their size at any zoom or width
     const px = v[2] / (s.svg.getBoundingClientRect().width || 560);
-    s.stations.forEach(c => { c.setAttribute('r', 4.8 * px); c.setAttribute('stroke-width', 1.6); });
+    s.stations.forEach(([h, c]) => { h.setAttribute('r', 8.2 * px); c.setAttribute('r', 5.6 * px);
+                                     c.setAttribute('stroke-width', 1.8); });
     s.labels.forEach(t => { t.setAttribute('font-size', 12.5 * px);
                             t.setAttribute('stroke-width', 3 * px); });
     s.pin.setAttribute('r', s.pinOn ? 7 * px : 0);
@@ -211,7 +208,7 @@ export default function (component) {
     const a = name && s.paths[name] ? s.paths[name].__a : null;
     s.selbar.classList.toggle('on', !!a);
     if (a) s.selbar.innerHTML =
-      `<b>${a.n}</b><span class="v">${a.v} µg/m³</span><span class="r">${a.r}</span>`;
+      `<b>${a.n}</b><span class="v">${a.v}</span><span class="r">${a.r}</span>`;
   }
 
   function select(name, animated) {
@@ -227,8 +224,14 @@ export default function (component) {
 
   // Data from Python: colours may change (year), the selection may come from the search.
   data.areas.forEach(a => { const p = s.paths[a.n]; if (p) { p.setAttribute('fill', a.f); p.__a = a; } });
-  const stById = {}; data.stations.forEach(st => stById[st.n] = st);
-  s.stations.forEach(c => { if (stById[c.__s.n]) c.__s = stById[c.__s.n]; });
+  // Which stations show depends on the switch and on the pollutant, so they are redrawn.
+  s.gStations.replaceChildren();
+  s.stations = data.stations.map(st => {
+    const h = el('circle', { cx: st.x, cy: st.y, class: 'halo' }, s.gStations);
+    const c = el('circle', { cx: st.x, cy: st.y, class: 'stn', fill: st.f }, s.gStations);
+    c.__s = st;
+    return [h, c];
+  });
   s.pinOn = !!data.pin;
   if (data.pin) { s.pin.setAttribute('cx', data.pin.x); s.pin.setAttribute('cy', data.pin.y); }
   const want = data.selected || null;
@@ -258,43 +261,39 @@ def _geometry(geo_key: str, geo: list[dict]) -> dict:
             "paths": {b["name"]: path(b["rings"]) for b in geo}}
 
 
-def touch_map(geo: list[dict], estimates: list[dict], stations: list[dict], *, year: int,
-              selected: str | None, pin: tuple[float, float] | None, lo: float, hi: float,
-              key: str = "map", on_pick: Callable[[str], None] | None = None,
-              note: str | None = None) -> str | None:
+def touch_map(geo: list[dict], areas: dict[str, dict], stations: list[dict], *,
+              centres: dict[str, tuple[float, float]], selected: str | None,
+              pin: tuple[float, float] | None, key: str = "map",
+              on_pick: Callable[[str], None] | None = None) -> str | None:
     """Draw the map; returns the neighbourhood just tapped ('' for 'Whole city'), else None.
+
+    areas: name -> {fill, big, small}, the colour and the two lines of its label; stations:
+    {name, lon, lat, fill, big, small}, drawn as dots in their own colour (an empty list
+    draws none); centres: name -> (lon, lat), for the place labels.
 
     Pass on_pick to act on a tap before the page reruns. Reading the return value instead is
     one run too late: by then this run has already sent the map the old selection, so the
     map would jump back to the previous neighbourhood while the card shows the new one."""
     g = _geometry("barrios", geo)
-    est = {e["name"]: e for e in estimates}
 
     def xy(lon: float, lat: float) -> tuple[float, float]:
         x, y = _project(lon, lat)[0]
         return round(float(x - g["x0"]), 1), round(float(y - g["y0"]), 1)
 
-    areas = [{"n": html.escape(name), "d": d, "f": haze(est[name]["estimate"], lo, hi),
-              "v": value(est[name]["estimate"]),
-              "r": T("likely {lo} to {hi}", lo=value(est[name]["low"]),
-                     hi=value(est[name]["high"]))}
-             for name, d in g["paths"].items() if name in est]
+    drawn = [{"n": html.escape(name), "d": d, "f": areas[name]["fill"], "v": areas[name]["big"],
+              "r": areas[name]["small"]} for name, d in g["paths"].items() if name in areas]
     labels = []
     for name, (label, _dx, dy) in PLACES.items():
-        if name in est:
-            x, y = xy(est[name]["lon"], est[name]["lat"])
+        if name in centres:
+            x, y = xy(*centres[name])
             labels.append({"t": _place(label), "x": x, "y": y + (6 if dy > 0 else -5)})
-    stn = [{"n": html.escape(s["station_name"]),
-            "v": num(s["value"], 1), "road": s["station_type"] == "urban traffic",
-            "k": (note or T("Measured in {year}", year=year))
-            + (T(", by a busy road") if s["station_type"] == "urban traffic" else ""),
-            **dict(zip(("x", "y"), xy(s["longitude"], s["latitude"]), strict=True))}
-           for s in stations]
+    stn = [{"n": html.escape(s["name"]), "v": s["big"], "k": s["small"], "f": s["fill"],
+            **dict(zip(("x", "y"), xy(s["lon"], s["lat"]), strict=True))} for s in stations]
     payload = {
-        "sig": f"barrios-v1-{lang()}", "w": round(g["w"], 1), "h": round(g["h"], 1),
+        "sig": f"barrios-v2-{lang()}", "w": round(g["w"], 1), "h": round(g["h"], 1),
         "text": {"map": T("Map of Madrid neighbourhoods"), "whole": T("Whole city"),
                  "click": T("Click a neighbourhood"), "tap": T("Tap a neighbourhood")},
-        "areas": areas, "labels": labels, "stations": stn, "selected": selected,
+        "areas": drawn, "labels": labels, "stations": stn, "selected": selected,
         "pin": dict(zip(("x", "y"), xy(*pin), strict=True)) if pin else None,
     }
     result = _MAP(data=payload, key=key, on_picked_change=_relay(key, on_pick))

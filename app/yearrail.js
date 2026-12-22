@@ -58,7 +58,7 @@ export default function (component) {
     thumb.style.setProperty('--c', data.colors[i]);
     pill.classList.toggle('r', pct > 80);  // near an end, the label opens inwards
     pill.classList.toggle('l', pct < 20);
-    pill.innerHTML = `<b>${years[i]}</b><span>${data.means[i]} µg/m³</span>`;
+    pill.innerHTML = `<b>${years[i]}</b><span>${data.means[i]} ${data.text.unit}</span>`;
     head.innerHTML = `<span>${data.text.year}</span>`;
     stops.forEach((s, k) => s.classList.toggle('past', k <= i));
     labelEls.forEach((l, k) => l.classList.toggle('on', k === i));

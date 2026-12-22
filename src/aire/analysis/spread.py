@@ -21,12 +21,17 @@ from functools import lru_cache
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 
-from aire import traffic
+from aire import config, traffic
 from aire.geo import to_km, to_lonlat
 
 LEVEL = 0.90
+# Student's t for a 90% range, by degrees of freedom from 1 to 30. A table, so the dashboard
+# can spread the live readings without installing scipy.
+T90 = (6.314, 2.920, 2.353, 2.132, 2.015, 1.943, 1.895, 1.860, 1.833, 1.812, 1.796, 1.782, 1.771,
+       1.761, 1.753, 1.746, 1.740, 1.734, 1.729, 1.725, 1.721, 1.717, 1.714, 1.711, 1.708, 1.706,
+       1.703, 1.701, 1.699, 1.697)
+AREAS_ASSET = config.REPO_ROOT / "app" / "assets" / "madrid_areas.npz"
 MIN_STATIONS = 8  # fewer than this and a pollutant isn't spread at all
 MIN_NO2_STATIONS = 12
 MIN_PM25_STATIONS = 4  # there were only 6 until 2018; PM2.5 hardly varies across the city
@@ -48,6 +53,21 @@ class Areas:
 
 @lru_cache(maxsize=1)
 def areas() -> Areas:
+    """Read from the file built by `aire traffic` (building it takes a few seconds)."""
+    if not AREAS_ASSET.exists():
+        return build_areas()
+    with np.load(AREAS_ASSET) as f:
+        return Areas(tuple(str(n) for n in f["names"]), f["centre"], f["mean"], f["outer"])
+
+
+def write_areas() -> None:
+    a = build_areas()
+    np.savez_compressed(AREAS_ASSET, names=np.array(a.names), centre=a.centre.round(4),
+                        mean=a.mean.round(5), outer=a.outer.round(5))
+    areas.cache_clear()
+
+
+def build_areas() -> Areas:
     from aire.analysis import neighbourhoods as nb
 
     names, centres, means, outers = [], [], [], []
@@ -84,7 +104,7 @@ class Fit:
 
     @property
     def t(self) -> float:
-        return float(stats.t.ppf(0.5 + LEVEL / 2, self.dof))
+        return T90[self.dof - 1] if self.dof <= len(T90) else 1.645 + 1.56 / self.dof
 
 
 def regress(x: np.ndarray, y: np.ndarray, cols: list[int]) -> Fit:
@@ -119,8 +139,9 @@ def spread(readings: dict[str, pd.Series], stations: pd.DataFrame, *,
     if len(no2) >= MIN_NO2_STATIONS:
         f = regress(x.loc[no2.index].to_numpy(), no2.to_numpy(), TRAFFIC)
         est, se = f.at(a)
-        no2_est = est
-        out["NO2"] = {"estimate": np.clip(est, 0, None), "half": f.t * se}
+        # a straight line can run below anything measured; real air never reads zero
+        no2_est = np.maximum(est, no2.min() / 2)
+        out["NO2"] = {"estimate": no2_est, "half": f.t * se}
 
     o3 = rows("O3")
     both = o3.index.intersection(no2.index)
@@ -129,7 +150,8 @@ def spread(readings: dict[str, pd.Series], stations: pd.DataFrame, *,
         f = regress(x.loc[both].to_numpy(), (o3[both] + k * no2[both]).to_numpy(),
                     SLOPE if sloped else FLAT)
         est, se = f.at(a)
-        out["O3"] = {"estimate": np.clip(est - k * no2_est, 0, None), "half": f.t * se}
+        out["O3"] = {"estimate": np.maximum(est - k * no2_est, o3[both].min() / 2),
+                     "half": f.t * se}
 
     for p in ("PM10", "PM2.5"):
         s = rows(p)

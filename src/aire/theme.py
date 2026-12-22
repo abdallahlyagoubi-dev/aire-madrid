@@ -11,6 +11,9 @@ NIGHT, RAISED, HAIRLINE = "#0E1A26", "#132433", "#22364A"
 TEXT, MUTED, SKY = "#EDF1F4", "#9AACBB", "#7CC4F0"
 # Concentration: cool and dim when clean, warm and bright when polluted (monotonic lightness).
 HAZE = ["#4F7A93", "#8E9479", "#C9A35F", "#EBA24A", "#FFC27A"]
+# The European index's six ratings, Good to Extremely poor. Unlike the haze they need telling
+# apart at a glance, colour-blind or not: neighbours differ by 11+ (OKLab) in every simulation.
+INDEX = ["#3D84B8", "#7DBB8C", "#F0D06A", "#EE8238", "#CC3B40", "#8A3F93"]
 ZONES = ["#123049", "#1E3340", "#33372F", "#4B3B24"]  # clean → over the legal limit
 FONT = "Archivo, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
 
@@ -54,3 +57,16 @@ def haze(value: float, lo: float, hi: float, stops: list[str] = HAZE) -> str:
     f = pos - i
     a, b = _to_oklab(stops[i]), _to_oklab(stops[i + 1])
     return _from_oklab(tuple(x + (y - x) * f for x, y in zip(a, b, strict=True)))
+
+
+def index_color(position: float) -> str:
+    """Colour for a place on the index (aire.airindex.position): each rating's own colour in
+    the middle of its band, blending towards the next. One pollutant's map uses it, so the
+    same colour means the same rating on every map."""
+    return haze(position, 0.5, 5.5, INDEX)
+
+
+def dim(color: str, amount: float = 0.72) -> str:
+    """A colour sunk towards the page's background, for bands behind the dots."""
+    a, b = _to_oklab(color), _to_oklab(NIGHT)
+    return _from_oklab(tuple(x + (y - x) * amount for x, y in zip(a, b, strict=True)))
