@@ -25,9 +25,7 @@ ES: dict[str, str] = {
     "Away from traffic": "Lejos del tráfico",
     "Average": "Media",
     "City average": "Media de la ciudad",
-    "city average": "media de la ciudad",
     "{n} of {total}": "{n} de {total}",
-    "of {total}": "de {total}",
     "Year": "Año",
     "Play": "Reproducir",
     "Pause": "Pausa",
@@ -45,30 +43,35 @@ ES: dict[str, str] = {
     "the EU limit": "el límite de la UE",
     "the 2030 limit": "el límite de 2030",
     "the WHO guideline": "la guía de la OMS",
-    "EU daily limit": "Límite diario de la UE",
     "WHO guideline met": "Guía OMS cumplida",
-    "Within the EU limit": "Dentro del límite de la UE",
-    "Above the EU limit": "Por encima del límite de la UE",
     "2030 limit met": "Límite 2030 cumplido",
     "Today's limit met": "Límite actual cumplido",
     "Above the limit": "Por encima del límite",
 
     # --- how a day's air reads ------------------------------------------------------------
-    "Clean": "Limpio",
-    "Moderate": "Moderado",
-    "Polluted": "Contaminado",
-    "within the WHO daily guideline ({who} µg/m³)":
-        "dentro de la guía diaria de la OMS ({who} µg/m³)",
-    "above the WHO guideline, within the EU daily limit ({eu})":
-        "por encima de la guía de la OMS, dentro del límite diario de la UE ({eu})",
-    "above the EU daily limit ({eu} µg/m³)": "por encima del límite diario de la UE ({eu} µg/m³)",
-    "About an average day.": "Un día bastante normal.",
-    "Higher than an average day because of {up}.": "Más alto que un día normal, por {up}.",
-    "Higher than an average day because of {up}, despite {down}.":
-        "Más alto que un día normal por {up}, pese a {down}.",
-    "Lower than an average day thanks to {down}.": "Más bajo que un día normal gracias a {down}.",
-    "Lower than an average day thanks to {down}, despite {up}.":
-        "Más bajo que un día normal gracias a {down}, pese a {up}.",
+    "in every neighbourhood": "en todos los barrios",
+    "in {n} of {total} neighbourhoods": "en {n} de {total} barrios",
+    "mainly {cause}": "sobre todo {cause}",
+    "{when}'s forecast is <strong>{word}</strong>": "{when}, calidad del aire <strong>{word}</strong>",
+    " and {then}'s is <strong>{word}</strong>": "; {then}, <strong>{word}</strong>",
+    ", mainly because of {cause}": ", sobre todo por {cause}",
+    ", both mainly because of {cause}": ". Los dos días, sobre todo por {cause}",
+    "Every pollutant is within the WHO's daily guidelines.":
+        "Todos los contaminantes están dentro de las guías diarias de la OMS.",
+    "Above the WHO's daily guideline: {list}.": "Por encima de la guía diaria de la OMS: {list}.",
+    "{pollutant} ({v}, guideline {who})": "{pollutant} ({v}; la guía es {who})",
+    "NO₂ passes the EU daily limit at <strong>{n} of {total}</strong> stations.":
+        "El NO₂ supera el límite diario de la UE en <strong>{n} de {total}</strong> estaciones.",
+    "Expect about as much {pollutant} as on an average day.":
+        "Habrá más o menos tanto {pollutant} como un día normal.",
+    "Expect more {pollutant} than on an average day because of {up}.":
+        "Habrá más {pollutant} que un día normal por {up}.",
+    "Expect more {pollutant} than on an average day because of {up}, despite {down}.":
+        "Habrá más {pollutant} que un día normal por {up}, pese a {down}.",
+    "Expect less {pollutant} than on an average day thanks to {down}.":
+        "Habrá menos {pollutant} que un día normal gracias a {down}.",
+    "Expect less {pollutant} than on an average day thanks to {down}, despite {up}.":
+        "Habrá menos {pollutant} que un día normal gracias a {down}, pese a {up}.",
     # what moves a forecast (up, then down)
     "pollution already in the air": "la contaminación que ya hay en el aire",
     "cleaner air yesterday": "el aire más limpio de ayer",
@@ -84,20 +87,54 @@ ES: dict[str, str] = {
     "low pressure": "las bajas presiones",
     "a working day": "ser día laborable",
     "the weekend or a holiday": "ser fin de semana o festivo",
+    "the weekend": "ser fin de semana",
+    "high ozone in recent days": "el ozono alto de los últimos días",
+    "low ozone in recent days": "el poco ozono de los últimos días",
+    "particles already in the air": "las partículas que ya hay en el aire",
+    "sun and heat": "el sol y el calor",
+    "the heat": "el calor",
+    "cloudy skies": "las nubes",
+    "the time of year": "la época del año",
 
     # --- the bar at the top ---------------------------------------------------------------
-    "Madrid's skyline. The haze behind it follows each day's NO₂ forecast.":
-        "El perfil de Madrid. La bruma que tiene detrás sigue la previsión de NO₂ de cada día.",
-    "Today's forecast: <b>{v} µg/m³</b> of NO₂, {meaning}. The haze behind the skyline follows it.":
-        "Previsión para hoy: <b>{v} µg/m³</b> de NO₂, {meaning}. La bruma tras el perfil de la "
-        "ciudad la sigue.",
+    "Madrid's skyline. The haze behind it follows each day's air.":
+        "El perfil de Madrid. La bruma que tiene detrás sigue el aire de cada día.",
+    "Today's forecast: <b>{word}</b>, {cause}. The haze behind the skyline follows it.":
+        "Previsión para hoy: <b>{word}</b>, {cause}. La bruma tras el perfil de la ciudad la sigue.",
 
     # --- Today ----------------------------------------------------------------------------
-    "Today's forecast is <strong>{word}</strong>.": "Previsión para hoy: aire <strong>{word}</strong>.",
-    "{when}'s forecast is <strong>{word}</strong>.":
-        "Previsión para {when}: aire <strong>{word}</strong>.",
-    "It's made every night from yesterday's measurements and ECMWF's weather forecast.":
-        "Se calcula cada noche con las mediciones de ayer y la previsión meteorológica del ECMWF.",
+    "Right now": "Ahora mismo",
+    "measured at {hour}": "medido a las {hour}",
+    "The city's live readings aren't answering right now; the forecast is below.":
+        "El servicio en tiempo real del Ayuntamiento no responde ahora mismo; la previsión está "
+        "debajo.",
+    "City averages in µg/m³, each on its own scale.":
+        "Medias de la ciudad en µg/m³, cada una en su propia escala.",
+    "City": "Ciudad",
+    "{when}, mainly {cause} ({v} µg/m³)": "{when}, sobre todo {cause} ({v} µg/m³)",
+    "fair or better in {year}: {rank} best of {total} neighbourhoods":
+        "buenos o razonables en {year}: el {rank} mejor de {total} barrios",
+    "Forecast in µg/m³, coloured by each pollutant's rating. A dash means the station doesn't "
+    "measure it.":
+        "Previsión en µg/m³, con el color de la calificación de cada contaminante. Un guion: la "
+        "estación no lo mide.",
+    "The station nearest {where}, <strong>{station}</strong>, doesn't measure {pollutant}.":
+        "La estación más cercana a {where}, <strong>{station}</strong>, no mide {pollutant}.",
+    "Live so far": "En directo",
+    "{v} over {n} days": "{v} en {n} días",
+    "Closer than “same as yesterday”": "Mejor que «igual que ayer»",
+    "NO₂, year by year": "NO₂, año a año",
+    "For NO₂, it caught {recall} of the days above the EU daily limit.":
+        "En el NO₂, detectó el {recall} de los días por encima del límite diario de la UE.",
+    "Saharan dust is a blind spot: the model only sees it once it has arrived.":
+        "El polvo del Sáhara es un punto ciego: el modelo solo lo ve cuando ya ha llegado.",
+    "Tested on past years, each predicted by a model that never saw it, with the weather that "
+    "happened; live forecasts carry the weather forecast's own errors too. Every night's forecast "
+    "is kept and scored against what the stations then measure.":
+        "Probada con años anteriores, cada uno predicho por un modelo que no lo había visto y con "
+        "el tiempo que hizo de verdad; las previsiones en directo arrastran además los errores de "
+        "la previsión meteorológica. La previsión de cada noche se guarda y se compara con lo que "
+        "luego miden las estaciones.",
     "Tonight's forecast hasn't been made yet.": "La previsión de esta noche aún no está hecha.",
     "This forecast is from {date}; the nightly update hasn't run since.":
         "Esta previsión es del {date}; la actualización nocturna no se ha ejecutado desde entonces.",
@@ -107,16 +144,12 @@ ES: dict[str, str] = {
     "Rain": "Lluvia",
     "Showers": "Chubascos",
     "and hazy": "y con boina",
-    "likely <strong>{lo}</strong> to <strong>{hi}</strong>":
-        "probablemente entre <strong>{lo}</strong> y <strong>{hi}</strong>",
-    "<strong>{n} of {total}</strong> stations above the EU daily limit":
-        "<strong>{n} de {total}</strong> estaciones por encima del límite diario de la UE",
     "The sky, hour by hour": "El cielo, hora a hora",
-    "Fumes stay in the layer of air that mixes, shaded here in the colour of the day's air. "
-    "Tonight it sinks to about {m} m, below the Cuatro Torres; by day the sun lifts it.":
-        "Los humos se quedan en la capa de aire que se mezcla, sombreada aquí con el color del "
-        "aire del día. Esta noche baja hasta unos {m} m, por debajo de las Cuatro Torres; de día "
-        "el sol la levanta.",
+    "Fumes stay in the layer of air that mixes; the warmer its colour here, the more NO₂ is "
+    "forecast. Tonight it sinks to about {m} m, below the Cuatro Torres; by day the sun lifts it.":
+        "Los humos se quedan en la capa de aire que se mezcla; cuanto más cálido es aquí su color, "
+        "más NO₂ se espera. Esta noche baja hasta unos {m} m, por debajo de las Cuatro Torres; de "
+        "día el sol la levanta.",
     "Weather and mixing height, hour by hour, {start} to {end}":
         "Tiempo y altura de mezcla, hora a hora, del {start} al {end}",
     "The cloud band thickens as the sky clouds over. Temperature in °C; rain in mm for each hour "
@@ -126,9 +159,8 @@ ES: dict[str, str] = {
         "mm por hora (menos de 2 mm es lluvia débil); las flechas señalan hacia dónde sopla el "
         "viento, en km/h. Toca o pasa el ratón por cualquier hora para ver sus datos.",
     "Your street": "Tu calle",
-    "Type an address or a neighbourhood: the air near it today, and how it usually compares.":
-        "Escribe una dirección o un barrio: el aire que tiene cerca hoy, y cómo suele quedar "
-        "frente al resto.",
+    "Type an address or a neighbourhood: its air now, today, and how it usually compares.":
+        "Escribe una dirección o un barrio: su aire ahora, hoy, y cómo suele quedar frente al resto.",
     "e.g. Calle de Alcalá 120, or Goya": "p. ej. Calle de Alcalá 120, o Goya",
     "Did you mean": "Quizá buscabas",
     "Nothing in Madrid matches that. Try a street name as it's signposted.":
@@ -138,40 +170,19 @@ ES: dict[str, str] = {
         "Esa dirección está fuera de los barrios del mapa.",
     "See it on the map": "Verlo en el mapa",
     "<b>{label}</b> is in": "<b>{label}</b> está en",
-    "Today at {station}{road}, {km} km away": "Hoy en {station}{road}, a {km} km",
-    "to the nearest station, {station}{road}": "a la estación más cercana, {station}{road}",
-    "Average in {name}, {year}": "Media en {name}, {year}",
-    "cleanest neighbourhood in the city": "barrio más limpio de la ciudad",
     "Every station": "Todas las estaciones",
-    "Each dot is a monitoring station, placed by its forecast. Switch the day to watch them move.":
-        "Cada punto es una estación de medición, colocada según su previsión. Cambia de día "
-        "para verlas moverse.",
+    "Each dot is a monitoring station. It is rated on the pollutants it measures, so one without "
+    "ozone can look better than its streets on an ozone day.":
+        "Cada punto es una estación de medición. Se califica por los contaminantes que mide, así "
+        "que una sin ozono puede salir mejor que sus calles un día de ozono.",
     "In blue: <strong>{station}</strong>, the station nearest {where} ({km} km).":
         "En azul: <strong>{station}</strong>, la estación más cercana a {where} ({km} km).",
-    "Station by station, with ranges": "Estación a estación, con márgenes",
     "Bars are the forecast; whiskers the range it fell within 8 times in 10 when tested on past "
     "years. Roadside stations sit next to traffic and read higher than the streets around them.":
         "Las barras son la previsión; los bigotes, el margen en el que cayó 8 de cada 10 veces al "
         "probarla con años anteriores. Las estaciones de tráfico están pegadas a la calzada y "
         "marcan más que las calles de su alrededor.",
     "How good is the forecast?": "¿Cómo de buena es la previsión?",
-    'Live, over {days} days since {since}: off by <strong>{mae} µg/m³</strong> on average, against '
-    '{pers} for "same as yesterday".':
-        "En directo, en {days} días desde el {since}: falla de media en <strong>{mae} µg/m³</strong>, "
-        "frente a {pers} si se dice «igual que ayer».",
-    "Every forecast is kept and scored against what the stations then measure; the live record "
-    "appears after a few days.":
-        "Cada previsión se guarda y se compara con lo que luego miden las estaciones; el historial "
-        "en directo aparece al cabo de unos días.",
-    'Tested on {first} to {last}, each year predicted by a model that never saw it: off by '
-    '<strong>{mae1} µg/m³</strong> on average for today and {mae2} for tomorrow, {skill} better '
-    'than "same as yesterday". It caught {recall} of days above the EU daily limit. That test used '
-    "the weather that happened; live forecasts carry the weather forecast's own errors too.":
-        "Probada de {first} a {last}, cada año predicho por un modelo que no lo había visto: falla "
-        "de media en <strong>{mae1} µg/m³</strong> para hoy y en {mae2} para mañana, un {skill} "
-        "mejor que decir «igual que ayer». Detectó el {recall} de los días por encima del límite "
-        "diario de la UE. Esa prueba usó el tiempo que hizo de verdad; las previsiones en directo "
-        "arrastran además los errores de la previsión meteorológica.",
     "With the weather": "Con el tiempo",
     "Without the weather": "Sin el tiempo",
     "Same as yesterday": "Igual que ayer",
@@ -201,8 +212,8 @@ ES: dict[str, str] = {
     "Dry": "Seco",
     "No rain expected.": "No se espera lluvia.",
     "Over {n} h.": "Durante {n} h.",
-    "Over {n} h, heaviest around {when}. Rain washes NO₂ out.":
-        "Durante {n} h, con más fuerza hacia las {when}. La lluvia arrastra el NO₂.",
+    "Over {n} h, heaviest around {when}. Rain cleans the air.":
+        "Durante {n} h, con más fuerza hacia las {when}. La lluvia limpia el aire.",
     "Rain hour by hour": "Lluvia hora a hora",
     "Sky": "Cielo",
     "{pct}<small>% cloud</small>": "{pct}<small> % de nubes</small>",
@@ -262,7 +273,6 @@ ES: dict[str, str] = {
         "desde 2030 ({eu} µg/m³).",
     "Tap a neighbourhood, or search above.": "Toca un barrio o búscalo arriba.",
     "Compared with the city": "Frente a la ciudad",
-    "{rank} cleanest of {total}": "{rank} más limpio de {total}",
     "Nearest station": "Estación más cercana",
     "Measured there in {year}": "Medido allí en {year}",
     "Forecast there today": "Previsión allí para hoy",
@@ -275,20 +285,7 @@ ES: dict[str, str] = {
 
     # --- Trends ---------------------------------------------------------------------------
     "Is the air getting better?": "¿Está mejorando el aire?",
-    "Yes. City-wide NO₂ fell <strong>{obs}</strong> from {first} to {last}, and "
-    "<strong>{norm}</strong> once the weather is taken out. It is still above the limit that "
-    "applies from 2030 at most stations.":
-        "Sí. El NO₂ del conjunto de la ciudad bajó un <strong>{obs}</strong> de {first} a {last}, "
-        "y un <strong>{norm}</strong> al quitar el efecto del tiempo. Aun así, sigue por encima "
-        "del límite que se aplica desde 2030 en la mayoría de las estaciones.",
-    "City-wide NO₂, month by month, and every station against the limits.":
-        "El NO₂ de toda la ciudad, mes a mes, y cada estación frente a los límites.",
-    "NO₂, {first} to {last}": "NO₂, de {first} a {last}",
-    "{a} to {b} µg/m³, as measured": "de {a} a {b} µg/m³, según lo medido",
     "With the weather removed": "Sin el efecto del tiempo",
-    "the change people made": "el cambio que hicimos las personas",
-    "Stations within the 2030 limit": "Estaciones dentro del límite de 2030",
-    "in {year}, up from {n0} in {year0}": "en {year}, frente a {n0} en {year0}",
     "City-wide NO₂ by month, µg/m³": "NO₂ de toda la ciudad por mes, µg/m³",
     "As measured": "Según lo medido",
     "Lockdown": "Confinamiento",
@@ -296,21 +293,16 @@ ES: dict[str, str] = {
     "model takes the weather out.":
         "La línea ámbar sube y baja con las estaciones del año y el tiempo; la blanca es lo que "
         "queda cuando un modelo quita el efecto del tiempo.",
-    "Every neighbourhood, year by year": "Todos los barrios, año a año",
     "Each dot is a neighbourhood's yearly NO₂. Press play or move the slider to watch them move "
     "from {first} to {last}, or follow one.":
         "Cada punto es el NO₂ anual de un barrio. Dale al play o mueve el control para verlos "
         "moverse de {first} a {last}, o sigue uno.",
     "Follow a neighbourhood": "Sigue un barrio",
-    "<strong>{name}</strong>: {v0} µg/m³ in {y0}, {v1} in {y1} ({change}). Now {rank} cleanest of "
+    "<strong>{name}</strong>: {v0} µg/m³ in {y0}, {v1} in {y1} ({change}). Now {rank} lowest of "
     "{total}.":
         "<strong>{name}</strong>: {v0} µg/m³ en {y0}, {v1} en {y1} ({change}). Ahora es el {rank} "
-        "más limpio de {total}.",
+        "más bajo de {total}.",
     "Station by station": "Estación a estación",
-    "Each station's yearly average against the limits, newest year first. On a phone, swipe the "
-    "table sideways.":
-        "La media anual de cada estación frente a los límites, del año más reciente al más "
-        "antiguo. En el móvil, desliza la tabla hacia los lados.",
     "No station has a complete enough year for this comparison.":
         "Ninguna estación tiene un año lo bastante completo para esta comparación.",
     "In {year}, <strong>{n} of {total}</strong> stations were within {standard} for {pollutant} "
@@ -328,15 +320,11 @@ ES: dict[str, str] = {
     "Over it": "Por encima",
     "Deeper colour: further from the limit": "Color más intenso: más lejos del límite",
     "– not a full year": "– año incompleto",
+    "* far below every other station: probably a faulty sensor":
+        "* muy por debajo de las demás estaciones: probablemente un sensor averiado",
 
     # --- Insights -------------------------------------------------------------------------
     "What moves Madrid's air": "Qué mueve el aire de Madrid",
-    "Weather explains about <strong>{share}</strong> of NO₂'s day-to-day swings. ":
-        "El tiempo explica alrededor del <strong>{share}</strong> de las subidas y bajadas "
-        "diarias del NO₂. ",
-    "And the low-emission zone in the centre made a difference, though a modest one.":
-        "Y la zona de bajas emisiones del centro marcó la diferencia, aunque modesta.",
-    "A lid and the wind": "El techo y el viento",
     "On still days a layer of warm air sits over the city like a lid and holds traffic fumes near "
     "the ground; wind carries them away.":
         "Los días sin viento, una capa de aire cálido se queda sobre la ciudad como un techo y "
@@ -372,6 +360,65 @@ ES: dict[str, str] = {
     "With the weather taken out first, the gap is {ugm3} µg/m³ ({pct}).":
         "Quitando antes el efecto del tiempo, la diferencia es de {ugm3} µg/m³ ({pct}).",
 
+    # --- Trends: ozone beside NO₂ ----------------------------------------------------------------
+    "Mostly. NO₂ fell <strong>{obs}</strong> from {first} to {last}, and far more days have fair "
+    "air. But ozone is going the other way: an average station had too much of it on "
+    "<strong>{o1}</strong> days in {last_o}, against {o0} in {first_o}.":
+        "En general, sí. El NO₂ bajó un <strong>{obs}</strong> de {first} a {last} y hay muchos más "
+        "días con aire razonable. Pero el ozono va al revés: una estación media lo tuvo demasiado "
+        "alto <strong>{o1}</strong> días en {last_o}, frente a {o0} en {first_o}.",
+    "NO₂ month by month, and every station against the limits.":
+        "El NO₂ mes a mes, y cada estación frente a los límites.",
+    "Days fair or better": "Días buenos o razonables",
+    "in a typical neighbourhood, {first} to {last}": "en un barrio típico, de {first} a {last}",
+    "NO₂, yearly average": "NO₂, media anual",
+    "{a} to {b} µg/m³; {norm} with the weather removed":
+        "de {a} a {b} µg/m³; {norm} sin el efecto del tiempo",
+    "Days with too much ozone": "Días con demasiado ozono",
+    "at an average station; the EU allows {n}": "en una estación media; la UE permite {n}",
+    "Days a year with ozone above 120 µg/m³, average station":
+        "Días al año con el ozono por encima de 120 µg/m³, estación media",
+    "from 2030": "desde 2030",
+    "Ozone isn't emitted: sunlight makes it out of fumes and vapours, and fresh exhaust destroys it. "
+    "So part of the rise may be the other side of cleaner traffic. With the weather taken out it has "
+    "still gone up every year since 2021, and the cause isn't known yet.":
+        "El ozono no se emite: la luz del sol lo forma a partir de humos y vapores, y los gases "
+        "recién salidos de los coches lo destruyen. Así que parte de la subida puede ser la otra "
+        "cara de un tráfico más limpio. Aun quitando el efecto del tiempo, ha subido cada año desde "
+        "2021, y todavía no se sabe por qué.",
+    "Every neighbourhood's NO₂, year by year": "El NO₂ de cada barrio, año a año",
+    "Each station against the limits, newest year first: yearly averages, and for ozone the days above "
+    "its limit. On a phone, swipe the table sideways.":
+        "Cada estación frente a los límites, del año más reciente al más antiguo: medias anuales y, "
+        "en el ozono, los días por encima de su límite. En el móvil, desliza la tabla hacia los lados.",
+    "Each number is the days in the year when ozone went above {over} µg/m³ for 8 hours. In {year}, "
+    "<strong>{n} of {total}</strong> stations stayed within the {allowed} days of {standard}.":
+        "Cada número son los días del año en que el ozono superó los {over} µg/m³ durante 8 horas. "
+        "En {year}, <strong>{n} de {total}</strong> estaciones se quedaron dentro de los {allowed} "
+        "días que marca {standard}.",
+    "The EU judges the average of three years.": "La UE lo juzga con la media de tres años.",
+
+    # --- Insights: ozone ------------------------------------------------------------------------
+    "Weather explains about <strong>{share}</strong> of NO₂'s day-to-day swings, and sunshine makes "
+    "ozone. ":
+        "El tiempo explica alrededor del <strong>{share}</strong> de las subidas y bajadas diarias "
+        "del NO₂, y el sol forma el ozono. ",
+    "The low-emission zone in the centre made a difference, though a modest one.":
+        "La zona de bajas emisiones del centro marcó la diferencia, aunque modesta.",
+    "NO₂: a lid and the wind": "NO₂: el techo y el viento",
+    "Ozone needs sun": "El ozono necesita sol",
+    "NO₂ builds up on still winter days; ozone, on long sunny ones, because sunlight makes it. On days "
+    "that reach {c:.0f} °C the city's average passed the EU's 120 µg/m³ <strong>{hot}</strong> of the "
+    "time, and on the rest {rest}.":
+        "El NO₂ se acumula los días de invierno sin viento; el ozono, los días largos y soleados, "
+        "porque lo forma la luz del sol. Los días que llegan a {c:.0f} °C, la media de la ciudad "
+        "superó los 120 µg/m³ de la UE el <strong>{hot}</strong> de las veces; el resto, {rest}.",
+    "almost never": "casi nunca",
+    "The more sunshine, the more ozone": "Cuanto más sol, más ozono",
+    "Heat adds to it": "El calor lo aumenta",
+    "Sunshine in the day, kWh/m²": "Sol recibido en el día, kWh/m²",
+    "Average temperature, °C": "Temperatura media, °C",
+
     # --- Ask ------------------------------------------------------------------------------
     "Ask the data": "Pregunta a los datos",
     "Ask in plain English, or Spanish. A language model writes the database query, the query is "
@@ -379,6 +426,8 @@ ES: dict[str, str] = {
         "Pregunta con tus palabras, en español o en inglés. Un modelo de lenguaje escribe la "
         "consulta a la base de datos, la consulta se revisa antes de ejecutarse y cada número de "
         "la respuesta se coteja con el resultado.",
+    "Which station had the most days with too much ozone in 2025?":
+        "¿Qué estación tuvo más días con demasiado ozono en 2025?",
     "Which month of 2025 had the cleanest air?": "¿Qué mes de 2025 tuvo el aire más limpio?",
     "Which station had the highest NO2 in 2025?": "¿Qué estación tuvo el NO2 más alto en 2025?",
     "How many stations met the 2030 NO2 limit in 2025?":
@@ -435,7 +484,14 @@ ES: dict[str, str] = {
     "PM2.5": "PM2.5",
     # the ratings, in the words of Spain's official index
     "Good": "Buena",
+    "good": "buena",
+    "fair": "razonable",
+    "moderate": "regular",
+    "poor": "desfavorable",
+    "very poor": "muy desfavorable",
+    "extremely poor": "extr. desfavorable",
     "Fair": "Razonablemente buena",
+    "Moderate": "Regular",
     "Poor": "Desfavorable",
     "Very poor": "Muy desfavorable",
     "Extremely poor": "Extremadamente desfavorable",

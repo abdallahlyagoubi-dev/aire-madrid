@@ -143,14 +143,11 @@ JS = Path(__file__).with_name("scale.js").read_text(encoding="utf-8")
 _SCALE = st.components.v2.component("aire_scale", css=CSS, js=JS)
 
 
-def daily_bands(who: float, eu: float, colors: list[str]) -> list[dict]:
-    """A day's NO₂: the WHO 24-hour guideline and the EU daily limit."""
-    return [
-        {"to": who, "label": T("WHO guideline met"), "short": f"≤{who:g}", "color": colors[0]},
-        {"to": eu, "label": T("Within the EU limit"), "short": f"{who:g}–{eu:g}",
-         "color": colors[2]},
-        {"to": 10_000, "label": T("Above the EU limit"), "short": f">{eu:g}", "color": colors[3]},
-    ]
+def overall_bands(names: list[str], colors: list[str], upto: int) -> list[dict]:
+    """The index itself (aire.airindex.position), where every pollutant fits: one equal step
+    per rating, up to the rating `upto`."""
+    return [{"to": 10_000 if i == upto else i + 0.9995, "label": names[i], "short": names[i],
+             "color": colors[i]} for i in range(upto + 1)]
 
 
 def annual_bands(lim: dict[str, float], colors: list[str]) -> list[dict]:
@@ -185,14 +182,17 @@ def dot_scale(frames: list[dict], items: dict[str, dict], bands: list[dict], *, 
               pickable: bool = False, dot: int = 14, stagger: int = 32, flag_max: bool = False,
               legend: list[tuple[str, str]] | None = None, caption: str = "",
               on_pick: Callable[[str], None] | None = None, trail: bool = False,
-              unit: str = "µg/m³") -> str | None:
+              unit: str = "µg/m³", ticks: bool = True) -> str | None:
     """frames: [{label, values: [[id, value, low, high, glow colour]], mark: {label, value}}].
+    A value row may end with its own tooltip (HTML) and flag text, for a scale whose numbers
+    mean nothing to a reader; a mark may carry its `text` for the same reason.
     Returns the picked id when a dot was tapped on a pickable scale ('' to clear), else None."""
     payload = {
         "frames": frames, "items": items, "bands": bands, "max": max_value, "noun": list(noun),
         "start": start, "controls": controls, "autoplay": autoplay, "pickable": pickable,
         "dot": dot, "stagger": stagger, "flag_max": flag_max, "legend": legend or [],
         "caption": caption, "unit": unit, "selected": selected, "trail": trail,
+        "ticks": ticks,
         "lang": lang(), "text": {"likely": T("likely {lo} to {hi}"), "play": T("Play"),
                                  "pause": T("Pause"), "year": T("Year")},
     }

@@ -20,7 +20,7 @@ from i18n_es import ES  # noqa: E402
 # Dicts whose values (or keys, for TABS) go through T() as variables, not as literals.
 VARIABLE_KEYS = {"DRIVER_WORDS": "values", "STANDARDS": "values", "STANDARDS_IN_TEXT": "values",
                  "TABS": "keys", "POLLUTANT_NAMES": "values", "LEVEL_NAMES": "values",
-                 "METHOD_NAMES": "values"}
+                 "LEVEL_WORDS": "values", "METHOD_NAMES": "values"}
 
 
 def _keys() -> dict[str, str]:
@@ -94,8 +94,9 @@ def test_dates_in_spanish(spanish):
 
 
 def test_spanish_contracts_a_el_and_de_el(spanish):
-    assert (i18n.T("Lower than an average day thanks to {down}.", down="el viento")
-            == "Más bajo que un día normal gracias al viento.")
+    assert (i18n.T("Expect less {pollutant} than on an average day thanks to {down}.",
+                   pollutant="NO₂", down="el viento")
+            == "Habrá menos NO₂ que un día normal gracias al viento.")
     assert i18n.T("Wind from the {where}", where="este") == "Viento del este"
     # not before a place's name
     assert "en El Pardo" in i18n.T("From <strong>{lo}</strong> in {lo_name} to <strong>{hi}"

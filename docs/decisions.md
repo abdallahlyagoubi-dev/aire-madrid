@@ -352,3 +352,22 @@ the NO₂. A plane plus that term cuts the average error over 12 yearly averages
 * **"Now" is asked for by the page itself**, cached for ten minutes, because a committed file
   would be hours old. If the city's service doesn't answer, the map falls back to today's
   forecast and says so.
+
+## 25. The same rating on every page
+
+* **What was wrong.** The first page rated the day on NO₂ alone. In 2025 it would have said
+  "clean" on 241 days, and on 82 of them the overall rating was moderate or worse, nearly all
+  of them for ozone between May and August. The Map, on the same day, said so.
+* **The city's rating is the one most neighbourhoods have**, on the first page, in the Map's
+  headline and in the daily table "ask the data" reads. Rating the city's average instead
+  would let the pages disagree on days close to a threshold.
+* **A word leads, not a number.** The pollutant behind the rating changes with the season, and
+  a page going from "16" (NO₂) to "110" (ozone) would look like air seven times worse.
+* **The reasons follow the pollutant.** Each model explains its own forecast (SHAP). NO₂'s
+  causes have fixed wording; the others name the day's actual weather, because wind raises
+  ozone in winter and lowers it in summer. A cause the day's weather doesn't bear out isn't
+  mentioned: "mild weather" at 8 °C would be wrong even if the model's group says so.
+* **A station is rated on what it measures.** Only four of the 22 in the forecast measure all
+  four pollutants, so the page says a station without ozone can look better than its streets.
+* **Trends no longer answers "yes".** NO₂ is down by a third and days with too much ozone have
+  doubled, so the answer is "mostly", with both numbers.

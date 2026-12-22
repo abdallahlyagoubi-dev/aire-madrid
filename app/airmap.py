@@ -22,6 +22,7 @@ ALL = "all"
 PICKER = (ALL, *airindex.POLLUTANTS)
 POLLUTANT_NAMES = {"all": "Overall", "NO2": "NO₂", "O3": "Ozone", "PM10": "PM10", "PM2.5": "PM2.5"}
 LEVEL_NAMES = {0: "Good", 1: "Fair", 2: "Moderate", 3: "Poor", 4: "Very poor", 5: "Extremely poor"}
+LEVEL_WORDS = {0: "good", 1: "fair", 2: "moderate", 3: "poor", 4: "very poor", 5: "extremely poor"}
 OZONE_NOW, OZONE_2030 = 25, 18  # days a year above 120 µg/m³ the EU allows, today and from 2030
 MEASURED_AS = {"NO2": "24-hour average", "O3": "highest 8-hour average", "PM10": "24-hour average",
                "PM2.5": "24-hour average"}
@@ -44,8 +45,13 @@ def the(pollutant: str) -> str:
 
 
 def level_name(level: int) -> str:
-    # "Moderate" is "Moderado" on the Today page, about NO₂; Spain's index says "Regular"
-    return "Regular" if level == 2 and es() else T(LEVEL_NAMES[level])
+    return T(LEVEL_NAMES[level])
+
+
+def level_word(level: int) -> str:
+    """The rating beside a number, in lower case and short enough for a phone: Spain's
+    "razonablemente buena" becomes "razonable"."""
+    return T(LEVEL_WORDS[level])
 
 
 def dot(color: str) -> str:
@@ -72,12 +78,19 @@ def rated(areas: dict[str, dict[str, dict]]) -> dict[str, dict]:
     return {n: airindex.overall({p: v["value"] for p, v in ps.items()}) for n, ps in areas.items()}
 
 
+def city_level(ratings: dict[str, dict]) -> tuple[int, str, int]:
+    """(the rating most neighbourhoods have, what sets it in most of them, how many have it).
+    A tie goes to the worse rating, as in aire.analysis.pollutants.city_rating."""
+    levels = Counter(r["level"] for r in ratings.values())
+    top = max(levels, key=lambda k: (levels[k], k))
+    causes = Counter(r["cause"] for r in ratings.values() if r["level"] == top)
+    return top, causes.most_common(1)[0][0], levels[top]
+
+
 def headline(ratings: dict[str, dict], when: str) -> str:
     """The city in one sentence: "Fair in 125 of 128 neighbourhoods right now, mainly because
     of ozone." """
-    levels = Counter(r["level"] for r in ratings.values())
-    top, n = levels.most_common(1)[0]
-    cause = Counter(r["cause"] for r in ratings.values() if r["level"] == top).most_common(1)[0][0]
+    top, cause, n = city_level(ratings)
     if n == len(ratings):
         return (T("<strong>{level}</strong> in every neighbourhood {when}, mainly because of {cause}.",
                   level=level_name(top), when=when, cause=the(cause)) if top else

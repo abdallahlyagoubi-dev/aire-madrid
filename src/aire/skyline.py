@@ -3,8 +3,9 @@
 A line drawing of landmarks a Madrileño would name (west to east: the Royal Palace and
 the Almudena's dome, Plaza de España's two towers, Telefónica on Gran Vía, the Metrópolis
 dome, Torre Picasso, the leaning Puerta de Europa towers, and the Cuatro Torres), with a
-haze behind it whose strength is today's NO₂ forecast. On a clean day the sky behind the
-towers is clear; on a day like 16 December 2026 (56 µg/m³) an amber band sits on them.
+haze behind it whose strength is today's place on the European index. On a clean day the sky
+behind the towers is clear; on a day like 16 December 2026 (56 µg/m³ of NO₂, Moderate and
+close to Poor) an amber band sits on them.
 """
 
 from __future__ import annotations
@@ -79,18 +80,19 @@ def buildings() -> list[str]:
 BEACON = (835.5, H - 71 - 2.2)  # the aviation light on Torre de Cristal
 
 
-def haze_strength(no2: float | None) -> float:
-    """0 (clear) to 1 (thick): 15 µg/m³ is a clean day, 60 a bad one."""
-    if no2 is None:
+def haze_strength(position: float | None) -> float:
+    """0 (clear) to 1 (thick), from aire.airindex.position: clear up to a third of the way
+    through Fair (15 µg/m³ of NO₂, 73 of ozone), thick from Poor (60 and 120)."""
+    if position is None:
         return 0.15
-    return min(max((no2 - 15) / 45, 0.0), 1.0)
+    return min(max((position - 4 / 3) / (3 - 4 / 3), 0.0), 1.0)
 
 
-def svg(no2: float | None = None, label: str = "", uid: str = "sky") -> str:
+def svg(position: float | None = None, label: str = "", uid: str = "sky") -> str:
     """The drawing. Outlines are drawn first and all the shapes filled over them, so only
     the silhouette's outer edge shows: one continuous skyline, no seams between blocks."""
-    k = haze_strength(no2)
-    color = haze(no2 if no2 is not None else 15, 10, 60)
+    k = haze_strength(position)
+    color = haze(position if position is not None else 4 / 3, 1, 3)
     shapes = "".join(f'<path d="{d}"/>' for d in buildings())
     cx, r = 540.0, 470.0  # the smog sits over the centre and fades out before either edge
     flat = f"translate({cx:g} {H:g}) scale(1 0.15) translate({-cx:g} {-H:g})"
