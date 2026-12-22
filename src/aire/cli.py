@@ -10,6 +10,8 @@
     aire eval-llm                             # score the LLM layer on evals/questions.yml
     aire tomorrow [--refresh]                 # today's and tomorrow's NO2 forecast (4 times a day)
     aire streets                              # rebuild the street search's address list
+    aire ozone [--force]                      # ozone's 8-hour figures from the hourly archive
+    aire traffic                              # rebuild the traffic behind the neighbourhood map
     aire all --from-dir ...                   # ingest + weather + build + analyze + publish
 """
 
@@ -50,8 +52,15 @@ def _build(_args) -> None:
 
 
 def _analyze(_args) -> None:
-    from aire import forecast
-    from aire.analysis import deweather, madrid_central, neighbourhoods, trends
+    from aire import forecast, forecast_all
+    from aire.analysis import (
+        deweather,
+        madrid_central,
+        neighbourhoods,
+        ozone_weather,
+        pollutants,
+        trends,
+    )
     from aire.config import FIGURES_DIR
     from aire.report import write_findings
     from aire.warehouse import connect
@@ -59,8 +68,10 @@ def _analyze(_args) -> None:
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     # Deweathering runs before Madrid Central, which uses it as a robustness check.
     analyses = {"trends": trends.run, "neighbourhoods": neighbourhoods.run,
-                "deweather": deweather.run, "madrid_central": madrid_central.run,
-                "forecast": forecast.run}
+                "pollutants": pollutants.run, "deweather": deweather.run,
+                "ozone_weather": ozone_weather.run,
+                "madrid_central": madrid_central.run, "forecast": forecast.run,
+                "forecast_all": forecast_all.run}
     with connect() as con:
         for name, run in analyses.items():
             # Each analysis needs different years. One without enough data is skipped
@@ -68,7 +79,7 @@ def _analyze(_args) -> None:
             try:
                 run(con)
                 print(f"{name:>15}: done")
-            except ValueError as exc:
+            except (ValueError, FileNotFoundError) as exc:
                 print(f"{name:>15}: skipped ({str(exc)[:160]})")
     print(f"Wrote {write_findings()}")
 
@@ -92,6 +103,21 @@ def _streets(_args) -> None:
 
     path = streets.write_asset(streets.download())
     print(f"Wrote {len(streets.load.__wrapped__(path)):,} addresses to {path}")
+
+
+def _ozone(args) -> None:
+    from aire import ozone
+
+    d = ozone.update(force=args.force)
+    print(f"{len(d):,} station-days, {d.measured_on.min()} to {d.measured_on.max()}")
+
+
+def _traffic(_args) -> None:
+    from aire import traffic
+    from aire.analysis import spread
+
+    print(f"{len(traffic.build()):,} traffic sensors")
+    spread.write_areas()
 
 
 def _tomorrow(args) -> None:
@@ -122,6 +148,10 @@ def _all(args) -> None:
         _weather(args)
     except (requests.RequestException, RateLimited) as exc:  # optional: the rest still runs
         print(f"weather: skipped ({exc})")
+    try:
+        _ozone(argparse.Namespace(force=False))
+    except (requests.RequestException, ValueError) as exc:  # the committed table still works
+        print(f"ozone: skipped ({exc})")
     _build(args)
     _analyze(args)
     _publish(args)
@@ -152,12 +182,15 @@ def main(argv: list[str] | None = None) -> None:
     tomorrow.add_argument("--refresh", action="store_true",
                           help="daytime refresh with ECMWF's newer run; leave the track record alone")
     sub.add_parser("streets", help="Rebuild the app's address list from the street directory")
+    p_ozone = sub.add_parser("ozone", help="Ozone's highest 8-hour mean per day, from hourly data")
+    p_ozone.add_argument("--force", action="store_true", help="Rebuild closed years too")
+    sub.add_parser("traffic", help="Rebuild the traffic data behind the neighbourhood map")
     add_ingest_args(sub.add_parser("all", help="ingest + build + analyze + publish"))
 
     args = parser.parse_args(argv)
     handlers = {"ingest": _ingest, "weather": _weather, "build": _build, "analyze": _analyze,
                 "publish": _publish, "ask": _ask, "eval-llm": _eval_llm, "tomorrow": _tomorrow,
-                "streets": _streets, "all": _all}
+                "streets": _streets, "ozone": _ozone, "traffic": _traffic, "all": _all}
     handlers[args.command](args)
 
 

@@ -107,9 +107,10 @@ export default function (component) {
   const tip = div('tip', root);
 
   const ticks = div('ticks', root);
-  data.bands.slice(0, -1).forEach(b => {
+  if (data.ticks === false) ticks.style.height = '8px';
+  else data.bands.slice(0, -1).forEach(b => {
     const t = document.createElement('span');
-    t.textContent = b.to; t.style.left = `${b.to / max * 100}%`;
+    t.textContent = Math.floor(b.to); t.style.left = `${b.to / max * 100}%`;
     ticks.appendChild(t);
   });
   if (data.legend && data.legend.length) {
@@ -227,7 +228,7 @@ export default function (component) {
     const W = layer.clientWidth, x = m.value / max * W;
     mark.style.display = '';
     mark.style.transform = `translateX(${x}px)`;
-    markLabel.textContent = `${m.label} ${fmt(m.value)}`;
+    markLabel.textContent = m.text ? `${m.label}: ${m.text}` : `${m.label} ${fmt(m.value)}`;
     mark.classList.toggle('flip', x > W * 0.62);
   }
 
@@ -271,7 +272,8 @@ export default function (component) {
       const isSel = id === selected, isTop = data.flag_max && top && id === top[0] && !selected;
       d.el.classList.toggle('sel', isSel);
       d.el.classList.toggle('flagged', (isSel || isTop) && d.v !== null);
-      d.flag.textContent = d.v === null ? '' : `${d.it.name} ${fmt(d.v)}`;
+      d.flag.textContent = d.v === null ? ''
+        : d.row && d.row[6] ? `${d.it.name}: ${d.row[6]}` : `${d.it.name} ${fmt(d.v)}`;
     });
     // after the dots have glided, so the trail meets the dot where it lands
     clearTimeout(S.trailTimer);
@@ -302,7 +304,7 @@ export default function (component) {
     const row = d.row, range = row[2] !== null && row[2] !== undefined
       ? `<br>${fill(tx.likely || 'likely {lo} to {hi}', { lo: fmt(row[2]), hi: fmt(row[3]) })}` : '';
     tip.innerHTML = `<b>${d.it.name}</b>${d.it.note ? ` <span>${d.it.note}</span>` : ''}` +
-      `<br><b>${fmt(d.v)}</b> ${data.unit}${range}`;
+      `<br>${row[5] || `<b>${fmt(d.v)}</b> ${data.unit}${range}`}`;
     const fr = field.getBoundingClientRect(), rr = root.getBoundingClientRect();
     tip.classList.add('on');
     const w = tip.offsetWidth, h = tip.offsetHeight;

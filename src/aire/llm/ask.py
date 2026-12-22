@@ -26,8 +26,9 @@ from aire.warehouse import open_published
 
 SCHEMA_NOTES = """\
 Domain notes:
-- Source: Madrid city council air-quality network, 24 stations, DAILY mean values only
-  (no hourly data). Units are µg/m³ except CO (mg/m³).
+- Source: Madrid city council air-quality network, 24 stations, DAILY values only (no
+  hourly data). Units are µg/m³ except CO (mg/m³). Every value is the day's 24-hour mean,
+  except fct_ozone_daily.max_8h_mean.
 - pollutant values: 'NO2','NO','NOx','O3','PM10','PM2.5','SO2','CO','BEN','TOL','EBE', ...
 - station_type values: 'urban traffic', 'urban background', 'suburban'.
 - Station names include accents, e.g. 'Plaza Elíptica', 'Ramón y Cajal', 'Méndez Álvaro',
@@ -43,8 +44,22 @@ Domain notes:
 - For "city-wide average per day" use mart_city_daily.mean_value.
 - Every value belongs to ONE pollutant, in its own unit: always filter on pollutant (or
   group by it). Never average across pollutants.
-- "Clean air", "cleanest", "dirtiest", "air quality" or "pollution" with no pollutant
-  named means NO2, the city's main traffic pollutant.
+- fct_ozone_daily.max_8h_mean is the day's highest 8-hour mean of ozone at a station, the
+  figure ozone's limits use. "Too much ozone", "above the limit/target" or "days above 120"
+  means max_8h_mean > 120 (EU target; at most 25 days a year at a station, 18 from 2030);
+  the WHO guideline is 100. 'O3' in the other tables is a 24-hour mean: use it only for
+  averages. "How many days" for the whole city, with no station named: average the count
+  per station.
+- mart_rating_daily: one row per day for the whole city, all pollutants together. rating is
+  the European Air Quality Index in most of its 128 neighbourhoods; rating_level is 1 Good,
+  2 Fair, 3 Moderate, 4 Poor, 5 Very poor, 6 Extremely poor. main_pollutant ('NO2','O3',
+  'PM10','PM2.5') sets the rating. no2, ozone_8h, pm10 and pm25 are the city's averages.
+- "Clean air", "cleanest", "dirtiest", "good air", "air quality" or "pollution" with no
+  pollutant named: use mart_rating_daily. A clean or good day is rating_level <= 2. The
+  cleanest month or year has the highest SHARE of such days, avg((rating_level <= 2)::int),
+  because months differ in length; the dirtiest has the lowest.
+- The rating exists for the city only. To compare STATIONS with no pollutant named, use
+  NO2. There is no data for a single neighbourhood: those questions can't be answered.
 """
 
 SYSTEM_PROMPT = """\
@@ -73,7 +88,9 @@ Answer the question in one to three sentences, in the language of the question, 
 numbers that appear in the result. Name the pollutant and include units. Write months as
 names (July, or julio in Spanish; not 7). If the
 question named no pollutant and the SQL used NO2, say that the answer is for nitrogen
-dioxide. If the result is empty, say that no data matched."""
+dioxide. If the SQL used mart_rating_daily, say it goes by the European Air Quality Index,
+which counts NO2, ozone and particles; days with rating_level <= 2 are days rated fair or
+better. If the result is empty, say that no data matched."""
 
 _SQL_BLOCK = re.compile(r"```(?:sql)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?")
@@ -111,7 +128,7 @@ def describe_schema(con: duckdb.DuckDBPyConnection) -> str:
         "select table_name, column_name, data_type from information_schema.columns "
         "order by table_name, ordinal_position"
     ).df()
-    cols = cols[cols.table_name.isin(config.PUBLISHED_TABLES)]
+    cols = cols[cols.table_name.isin(config.QUERY_TABLES)]
     parts = []
     for table, group in cols.groupby("table_name", sort=False):
         columns = ", ".join(f"{c} {t.lower()}" for c, t in zip(group.column_name, group.data_type,

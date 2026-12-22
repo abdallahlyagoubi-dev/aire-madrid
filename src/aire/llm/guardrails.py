@@ -54,7 +54,7 @@ def _function_name(node: exp.Func) -> str:
     return node.sql_name().upper()
 
 
-def check_sql(sql: str, allowed_tables: tuple[str, ...] = config.PUBLISHED_TABLES,
+def check_sql(sql: str, allowed_tables: tuple[str, ...] = config.QUERY_TABLES,
               max_rows: int = MAX_ROWS) -> CheckedSQL:
     sql = sql.strip().rstrip(";").strip()
     if not sql:
@@ -119,6 +119,18 @@ VALUE_COLUMNS = {
 }
 
 
+def _compares_ozone_with_its_limit(stmt: exp.Expression) -> bool:
+    if not any(lit.is_string and lit.name.upper() == "O3" for lit in stmt.find_all(exp.Literal)):
+        return False
+    for node in stmt.find_all(exp.GT, exp.GTE, exp.LT, exp.LTE):
+        for side, other in ((node.left, node.right), (node.right, node.left)):
+            if (isinstance(side, exp.Literal) and not side.is_string
+                    and float(side.name) in (100.0, 120.0, 180.0, 240.0)
+                    and {c.name.lower() for c in other.find_all(exp.Column)} & VALUE_COLUMNS):
+                return True
+    return False
+
+
 def lint_sql(checked: CheckedSQL) -> None:
     """Domain rules for mistakes that are safe to run but give wrong answers.
 
@@ -134,9 +146,17 @@ def lint_sql(checked: CheckedSQL) -> None:
         # particles and carbon monoxide (a different unit) together and answered "March".
         raise LintError(
             "These tables hold several pollutants, each in its own unit, so their values "
-            "must never be averaged or compared across pollutants. Filter on pollutant (for "
-            "'air quality' or 'clean air' with no pollutant named, use pollutant = 'NO2') "
-            "or group by pollutant."
+            "must never be averaged or compared across pollutants. Filter on pollutant or "
+            "group by pollutant. For how clean the city's air was with no pollutant named, use "
+            "mart_rating_daily; to compare stations with none named, use pollutant = 'NO2'."
+        )
+    if (set(checked.tables) & MULTI_POLLUTANT_TABLES and "fct_ozone_daily" not in checked.tables
+            and _compares_ozone_with_its_limit(stmt)):
+        # These tables hold ozone's 24-hour mean, which never reaches the limits: "days above
+        # 120" would come back as zero, when an average station had 52 in 2025.
+        raise LintError(
+            "Ozone's limits (120 and 100 µg/m³) are for the day's highest 8-hour mean. Use "
+            "fct_ozone_daily.max_8h_mean; the ozone in the other tables is a 24-hour mean."
         )
     if "mart_annual_compliance" in checked.tables:
         # Found in the live app: "met the EU 2030 annual limit" was answered without a

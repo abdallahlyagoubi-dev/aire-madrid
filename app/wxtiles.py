@@ -243,7 +243,7 @@ def rain_tile(w: dict, hourly: list[dict] | None) -> str:
         caption = T("No rain expected.")
     else:
         wet = ps.index(max(ps))
-        caption = T("Over {n} h, heaviest around {when}. Rain washes NO₂ out.",
+        caption = T("Over {n} h, heaviest around {when}. Rain cleans the air.",
                     n=w["rain_hours"], when=f"{hourly[wet]['h']:02d}:00")
     return tile(T("Rain"), value, _svg(body, T("Rain hour by hour")), caption)
 

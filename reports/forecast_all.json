@@ -1,0 +1,316 @@
+{
+ "test_years": [
+  2023,
+  2024,
+  2025
+ ],
+ "ozone": "highest 8-hour mean of the day",
+ "pollutants": {
+  "O3": {
+   "1": {
+    "mae": 7.72,
+    "persistence_mae": 11.52,
+    "skill_pct": 33.0,
+    "n": 13349,
+    "ranges": [
+     {
+      "upto": 56.2,
+      "low": -7.78,
+      "high": 15.12
+     },
+     {
+      "upto": 79.9,
+      "low": -5.82,
+      "high": 12.94
+     },
+     {
+      "upto": 101.4,
+      "low": -9.09,
+      "high": 12.78
+     },
+     {
+      "upto": null,
+      "low": -12.91,
+      "high": 17.75
+     }
+    ],
+    "city_ranges": [
+     {
+      "upto": 57.2,
+      "low": -5.72,
+      "high": 13.46
+     },
+     {
+      "upto": 80.1,
+      "low": -5.1,
+      "high": 11.8
+     },
+     {
+      "upto": 100.1,
+      "low": -8.25,
+      "high": 11.82
+     },
+     {
+      "upto": null,
+      "low": -11.49,
+      "high": 16.83
+     }
+    ]
+   },
+   "2": {
+    "mae": 8.82,
+    "persistence_mae": 15.28,
+    "skill_pct": 42.2,
+    "n": 13332,
+    "ranges": [
+     {
+      "upto": 55.5,
+      "low": -7.65,
+      "high": 16.86
+     },
+     {
+      "upto": 79.6,
+      "low": -6.51,
+      "high": 14.3
+     },
+     {
+      "upto": 100.6,
+      "low": -9.15,
+      "high": 14.58
+     },
+     {
+      "upto": null,
+      "low": -13.23,
+      "high": 21.66
+     }
+    ],
+    "city_ranges": [
+     {
+      "upto": 56.2,
+      "low": -6.14,
+      "high": 15.68
+     },
+     {
+      "upto": 79.3,
+      "low": -5.91,
+      "high": 13.27
+     },
+     {
+      "upto": 99.8,
+      "low": -8.53,
+      "high": 13.12
+     },
+     {
+      "upto": null,
+      "low": -11.6,
+      "high": 20.0
+     }
+    ]
+   }
+  },
+  "PM10": {
+   "1": {
+    "mae": 4.22,
+    "persistence_mae": 6.22,
+    "skill_pct": 32.3,
+    "n": 13928,
+    "ranges": [
+     {
+      "upto": 11.4,
+      "low": -3.23,
+      "high": 3.32
+     },
+     {
+      "upto": 16.5,
+      "low": -4.64,
+      "high": 5.02
+     },
+     {
+      "upto": 23.9,
+      "low": -6.15,
+      "high": 6.39
+     },
+     {
+      "upto": null,
+      "low": -9.99,
+      "high": 10.99
+     }
+    ],
+    "city_ranges": [
+     {
+      "upto": 12.0,
+      "low": -2.6,
+      "high": 2.64
+     },
+     {
+      "upto": 16.7,
+      "low": -3.75,
+      "high": 3.99
+     },
+     {
+      "upto": 23.9,
+      "low": -5.41,
+      "high": 5.2
+     },
+     {
+      "upto": null,
+      "low": -8.23,
+      "high": 9.81
+     }
+    ]
+   },
+   "2": {
+    "mae": 5.36,
+    "persistence_mae": 8.67,
+    "skill_pct": 38.2,
+    "n": 13868,
+    "ranges": [
+     {
+      "upto": 12.2,
+      "low": -3.87,
+      "high": 4.24
+     },
+     {
+      "upto": 17.4,
+      "low": -6.37,
+      "high": 6.63
+     },
+     {
+      "upto": 24.3,
+      "low": -8.61,
+      "high": 8.53
+     },
+     {
+      "upto": null,
+      "low": -12.83,
+      "high": 13.26
+     }
+    ],
+    "city_ranges": [
+     {
+      "upto": 12.7,
+      "low": -2.99,
+      "high": 3.72
+     },
+     {
+      "upto": 17.8,
+      "low": -5.68,
+      "high": 5.91
+     },
+     {
+      "upto": 24.0,
+      "low": -7.36,
+      "high": 8.64
+     },
+     {
+      "upto": null,
+      "low": -11.6,
+      "high": 10.8
+     }
+    ]
+   }
+  },
+  "PM2.5": {
+   "1": {
+    "mae": 2.14,
+    "persistence_mae": 3.04,
+    "skill_pct": 29.7,
+    "n": 9388,
+    "ranges": [
+     {
+      "upto": 5.7,
+      "low": -1.86,
+      "high": 1.47
+     },
+     {
+      "upto": 8.4,
+      "low": -2.87,
+      "high": 2.22
+     },
+     {
+      "upto": 12.0,
+      "low": -3.54,
+      "high": 3.25
+     },
+     {
+      "upto": null,
+      "low": -5.3,
+      "high": 5.45
+     }
+    ],
+    "city_ranges": [
+     {
+      "upto": 6.0,
+      "low": -1.5,
+      "high": 1.06
+     },
+     {
+      "upto": 8.6,
+      "low": -2.52,
+      "high": 1.53
+     },
+     {
+      "upto": 12.0,
+      "low": -2.98,
+      "high": 2.8
+     },
+     {
+      "upto": null,
+      "low": -4.54,
+      "high": 5.11
+     }
+    ]
+   },
+   "2": {
+    "mae": 2.56,
+    "persistence_mae": 4.14,
+    "skill_pct": 38.2,
+    "n": 9351,
+    "ranges": [
+     {
+      "upto": 6.2,
+      "low": -2.19,
+      "high": 1.62
+     },
+     {
+      "upto": 8.8,
+      "low": -3.55,
+      "high": 2.86
+     },
+     {
+      "upto": 12.1,
+      "low": -4.38,
+      "high": 3.72
+     },
+     {
+      "upto": null,
+      "low": -6.13,
+      "high": 5.22
+     }
+    ],
+    "city_ranges": [
+     {
+      "upto": 6.4,
+      "low": -1.84,
+      "high": 1.25
+     },
+     {
+      "upto": 9.0,
+      "low": -2.9,
+      "high": 1.97
+     },
+     {
+      "upto": 12.1,
+      "low": -4.02,
+      "high": 3.39
+     },
+     {
+      "upto": null,
+      "low": -5.38,
+      "high": 4.65
+     }
+    ]
+   }
+  }
+ }
+}

@@ -3,23 +3,25 @@
 Two dozen stations can't measure 128 neighbourhoods, so this module interpolates between
 them and says how sure it is. Which interpolation? The one that predicts stations it
 hasn't seen best. Several candidates are scored by leave-one-out validation (each station
-is predicted from all the others) and the winner draws the map:
+is predicted from all the others) on every complete year, and the one with the lowest
+error over all of them draws every year's map, so years can be compared:
 
 * network mean: every neighbourhood gets the network average (the baseline to beat);
 * gradient: a plane fitted across the city (NO2 changes steadily in one direction);
 * Gaussian process: kriging, which lets NO2 rise and fall locally around stations;
-* gradient + Gaussian process: a plane, with kriging on what the plane misses.
+* gradient + Gaussian process: a plane, with kriging on what the plane misses;
+* traffic: a plane plus the traffic counted within about 250 m (aire.traffic).
 
 Inverse-distance weighting is scored too, for reference. It gives no uncertainty, so it
 can't draw the map.
 
-Every method first removes the roadside increment. Roadside stations sit next to heavy
-traffic and read higher than the neighbourhood around them, so a regression estimates that
-increment and the map describes the level away from main roads.
+The first four can only tell roadside stations from the rest, so they estimate how much
+higher those read and describe the level away from main roads. The traffic method measures
+the traffic around every point instead, so its estimates include the busy streets.
 
 A neighbourhood's estimate is the average over points spread across its area. Its range is
-a 90% interval for a typical spot in it, away from main roads. The same intervals are
-checked on the left-out stations: about 9 in 10 should fall inside them.
+a 90% interval for a spot in it. The same intervals are checked on the left-out stations:
+about 9 in 10 should fall inside them.
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ from sklearn.gaussian_process.kernels import ConstantKernel, Matern, WhiteKernel
 
 from aire import config
 from aire.geo import to_km, to_lonlat
+from aire.traffic import intensity as traffic_intensity
 
 log = logging.getLogger(__name__)
 
@@ -48,10 +51,11 @@ POLLUTANT = "NO2"
 GRID_KM = 0.3  # spacing of the points averaged over each neighbourhood
 MIN_STATIONS = 8
 LEVEL = 0.90
-METHODS = ("network_mean", "gradient", "gp", "gradient_gp")
+METHODS = ("network_mean", "gradient", "traffic", "gp", "gradient_gp")
 METHOD_LABELS = {
     "network_mean": "Network average",
     "gradient": "City-wide gradient",
+    "traffic": "City-wide gradient plus nearby traffic",
     "gp": "Gaussian process (kriging)",
     "gradient_gp": "Gradient plus Gaussian process",
     "idw": "Inverse-distance weighting",
@@ -129,12 +133,14 @@ class Surface:
 
     @property
     def uses_gradient(self) -> bool:
-        return self.method in ("gradient", "gradient_gp")
+        return self.method in ("gradient", "gradient_gp", "traffic")
 
     def _design(self, xy: np.ndarray) -> np.ndarray:
         cols = [np.ones(len(xy)), np.zeros(len(xy))]  # background: no roadside term
         if self.uses_gradient:
             cols += [xy[:, 0], xy[:, 1]]
+        if self.method == "traffic":
+            cols.append(traffic_intensity(xy))
         return np.column_stack(cols)
 
     def predict(self, xy: np.ndarray, traffic: np.ndarray | None = None):
@@ -178,10 +184,14 @@ def fit(stations: pd.DataFrame, method: str) -> Surface:
         raise ValueError(f"unknown method {method!r}")
     xy = to_km(stations.longitude, stations.latitude)
     traffic = _is_traffic(stations)
+    if method == "traffic":  # the traffic itself replaces the roadside yes/no
+        traffic = np.zeros_like(traffic)
     y = stations.value.to_numpy(dtype=float)
     cols = [np.ones_like(y), traffic]
-    if method in ("gradient", "gradient_gp"):
+    if method in ("gradient", "gradient_gp", "traffic"):
         cols += [xy[:, 0], xy[:, 1]]
+    if method == "traffic":
+        cols.append(traffic_intensity(xy))
     x = np.column_stack(cols)
     if not 0 < traffic.sum() < len(y):  # no roadside contrast to estimate
         x = np.delete(x, 1, axis=1)
@@ -251,7 +261,9 @@ def score(loo: pd.DataFrame) -> pd.DataFrame:
 
 
 def choose(scores: pd.DataFrame) -> str:
-    """The method with the lowest leave-one-out error (ties to 0.05 go to the simpler)."""
+    """The method with the lowest leave-one-out error (ties to 0.05 go to the simpler).
+    Given several years' scores, each method's average over the years."""
+    scores = scores.groupby("method", as_index=False).mae.mean()
     eligible = scores[scores.method.isin(METHODS)].copy()
     best = eligible.mae.min()
     eligible = eligible[eligible.mae <= best + 0.05]
@@ -289,13 +301,14 @@ def estimate_barrios(surface: Surface, barrios: list[dict],
     return out
 
 
-def run_year(con, year: int, barrios: list[dict] | None = None) -> dict:
+def run_year(con, year: int, barrios: list[dict] | None = None, method: str | None = None,
+             loo: pd.DataFrame | None = None) -> dict:
     stations = load_stations(con, year)
     if len(stations) < MIN_STATIONS:
         raise ValueError(f"{year}: only {len(stations)} stations with a complete year")
-    loo = leave_one_out(stations)
+    loo = leave_one_out(stations) if loo is None else loo
     scores = score(loo)
-    method = choose(scores)
+    method = method or choose(scores)
     surface = fit(stations, method)
     est = estimate_barrios(surface, barrios or load_barrios(), stations)
     chosen = scores.set_index("method").loc[method]
@@ -323,7 +336,13 @@ def run(con, out_dir: Path | None = None) -> dict:
     if not years:
         raise ValueError(f"no year has {MIN_STATIONS}+ stations with a complete {POLLUTANT} record")
     barrios = load_barrios()
-    result = {"pollutant": POLLUTANT, "years": {str(y): run_year(con, y, barrios) for y in years}}
+    loo = {y: leave_one_out(load_stations(con, y)) for y in years}
+    all_scores = pd.concat([score(table) for table in loo.values()])
+    method = choose(all_scores)  # one method for every year, or their maps couldn't be compared
+    mean = all_scores.groupby("method").mae.mean().round(2)
+    result = {"pollutant": POLLUTANT, "method": method, "method_label": METHOD_LABELS[method],
+              "mean_error": mean.sort_values().to_dict(),
+              "years": {str(y): run_year(con, y, barrios, method, loo[y]) for y in years}}
     out_dir = Path(out_dir or config.REPORTS_DIR)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "neighbourhoods.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))

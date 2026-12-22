@@ -16,11 +16,15 @@ Runs every night just after midnight, Madrid time, on GitHub Actions:
    weather, and what drives the number. reports/forecast_log.csv keeps every forecast
    issued and scores it once the day has been measured: the live track record, with the
    real forecast's errors in it, which the backtest (perfect weather) can't show.
+5. Ozone, PM10 and PM2.5 get the same treatment from their own models (aire.forecast_all):
+   they go under each day's "pollutants", with their own drivers (the page explains whichever
+   pollutant sets the day's rating) and their own log, forecast_log_all.csv.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
 import logging
 import re
@@ -33,17 +37,17 @@ import numpy as np
 import pandas as pd
 import requests
 
-from aire import config, forecast, gapfill, weather
+from aire import config, forecast, forecast_all, gapfill, ozone, weather
+from aire import now as now_feed
 from aire.geo import ORIGIN
 
 log = logging.getLogger(__name__)
 
-FEED_URL = ("https://ciudadesabiertas.madrid.es/dynamicAPI/API/query/"
-            "calair_tiemporeal_ult.csv?pageSize=5000")
+FEED_URL = now_feed.FEED_URL
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 FORECAST_MODEL = "ecmwf_ifs"
 MADRID = ZoneInfo("Europe/Madrid")
-POLLUTANTS = {8: "NO2", 7: "NO", 14: "O3"}  # the city's magnitude codes
+POLLUTANTS = {8: "NO2", 7: "NO", 14: "O3", 10: "PM10", 9: "PM2.5"}  # the city's codes
 MIN_STATIONS = 15  # a day counts as measured when this many stations have a valid NO2 mean
 HISTORY_DAYS = 60  # recent days needed to build the model's inputs (it reads up to 28 back)
 EU_DAILY_LIMIT = forecast.EXCEEDANCE
@@ -65,6 +69,16 @@ DRIVER_GROUPS = {
     "Air pressure": ["w1_pressure_mean_hpa"],
     "Day of the week": ["target_dow", "target_is_weekend", "target_is_holiday",
                         "today_is_holiday"],
+    "Season": ["target_month", "target_doy_sin", "target_doy_cos"],
+    "Station": ["station_code"],
+}
+# The same for the other pollutants' models, which name their own history and calendar.
+_WEATHER_GROUPS = ("Wind", "Mixing height", "Temperature and sun", "Rain, cloud and humidity",
+                   "Air pressure")
+DRIVER_GROUPS_ALL = {
+    "Recent levels": forecast_all.HISTORY,
+    **{g: DRIVER_GROUPS[g] for g in _WEATHER_GROUPS},
+    "Day of the week": ["target_dow", "target_is_weekend", "target_is_holiday"],
     "Season": ["target_month", "target_doy_sin", "target_doy_cos"],
     "Station": ["station_code"],
 }
@@ -160,7 +174,7 @@ def official_daily(published: Path | None = None) -> pd.DataFrame:
     path = Path(published or config.PUBLISHED_DIR) / "fct_daily_measurement.parquet"
     d = duckdb.connect().execute(
         "select station_code, measured_on, pollutant, value from read_parquet(?) "
-        "where pollutant in ('NO2', 'NO', 'O3')", [str(path)]).df()
+        "where pollutant in ('NO2', 'NO', 'O3', 'PM10', 'PM2.5')", [str(path)]).df()
     return d.assign(measured_on=pd.to_datetime(d.measured_on),
                     station_code=d.station_code.astype(int))
 
@@ -196,12 +210,13 @@ def _rows_for(daily: pd.DataFrame, weather_daily: pd.DataFrame, based_on: pd.Tim
     return forecast.add_weather(rows, weather_daily)
 
 
-def drivers(model, rows: pd.DataFrame) -> tuple[float, list[dict]]:
+def drivers(model, rows: pd.DataFrame, features: list[str] = forecast.WEATHER_MODEL_FEATURES,
+            named: dict[str, list[str]] = DRIVER_GROUPS) -> tuple[float, list[dict]]:
     """(average-day baseline, contributions by group) for the mean of the stations."""
-    contrib = model.predict(rows[forecast.WEATHER_MODEL_FEATURES], pred_contrib=True)
-    contrib = pd.DataFrame(contrib, columns=[*forecast.WEATHER_MODEL_FEATURES, "_base"]).mean()
+    contrib = model.predict(rows[features], pred_contrib=True)
+    contrib = pd.DataFrame(contrib, columns=[*features, "_base"]).mean()
     groups = [{"group": g, "ugm3": round(float(contrib[cols].sum()), 1)}
-              for g, cols in DRIVER_GROUPS.items()]
+              for g, cols in named.items()]
     return round(float(contrib["_base"]), 1), sorted(groups, key=lambda g: -abs(g["ugm3"]))
 
 
@@ -240,6 +255,8 @@ def weather_summary(day: pd.Series, era5: pd.DataFrame) -> dict:
         # Share of same-month days (2014 on) that were calmer / had a lower lid than this.
         "wind_rank": share_below("wind_speed_mean_ms"),
         "mixing_rank": share_below("boundary_layer_mean_m"),
+        "radiation_rank": round(float((era5.radiation_mj_m2 < day.radiation_mj_m2).mean()), 2),
+        "pressure_rank": share_below("pressure_mean_hpa"),
     }
 
 
@@ -283,30 +300,97 @@ def hourly_block(hourly: pd.DataFrame, day: pd.Timestamp) -> list[dict]:
 
 
 # --- Neighbourhoods, for the map's Today and Tomorrow ---------------------------------------
-def barrio_forecast(per_station: list[dict], names: pd.DataFrame) -> list[dict]:
-    """Spread the day's station forecasts over the 128 neighbourhoods with the yearly map's
-    method (a city-wide gradient, roadside stations adjusted). Hiding each station in turn
-    over 120 days of 2025, it missed a measured day by about 4.1 µg/m³, against 4.7 for the
-    city average. The range adds the forecast's own uncertainty to the gradient's."""
-    from aire.analysis import neighbourhoods as nb
+def barrio_forecast(per_station: dict[str, list[dict]], names: pd.DataFrame) -> dict[str, list]:
+    """Spread the day's station forecasts over the 128 neighbourhoods with the methods of
+    aire.analysis.spread (NO2 by traffic, ozone from NO2). The particles aren't here: they
+    get one value for the city. Ranges add the forecast's own uncertainty to the method's."""
+    from aire.analysis import spread as sp
 
-    rows = pd.DataFrame([{"station_code": s["code"], "station_name": s["name"],
-                          "station_type": s["type"], "value": s["value"],
-                          "longitude": names.longitude.get(s["code"]),
-                          "latitude": names.latitude.get(s["code"])} for s in per_station]).dropna()
-    if len(rows) < 8:
-        return []
-    est = nb.estimate_barrios(nb.fit(rows, "gradient"), nb.load_barrios(), rows)
-    halves = [(s["high"] - s["low"]) / 2 for s in per_station if s["low"] is not None]
-    f_half = float(np.median(halves)) if halves else 0.0
-    out = []
-    for r in est.itertuples():
-        half = float(np.hypot(r.half_width, f_half))
-        out.append({"name": r.name, "lon": r.lon, "lat": r.lat, "estimate": r.estimate,
-                    "low": round(max(r.estimate - half, 0.0), 1), "high": round(r.estimate + half, 1),
-                    "rank": int(r.rank), "nearest_station": r.nearest_station,
-                    "nearest_km": r.nearest_km})
+    readings = {p: pd.Series({s["code"]: s["value"] for s in rows}, dtype=float)
+                for p, rows in per_station.items()}
+    out = {}
+    for p, r in sp.spread(readings, names).items():
+        if "estimate" not in r:
+            continue
+        halves = [(s["high"] - s["low"]) / 2 for s in per_station[p] if s["low"] is not None]
+        half = np.hypot(r["half"], float(np.median(halves)) if halves else 0.0)
+        here = names.loc[[c for c in readings[p].index if c in names.index]]
+        out[p] = sp.barrio_rows(r["estimate"], half, here)
     return out
+
+
+# --- Ozone and particles ---------------------------------------------------------------------
+def feed_all(feed: pd.DataFrame, feed_text: str) -> pd.DataFrame:
+    """The feed's daily values for every pollutant on the map, ozone as its 8-hour maximum."""
+    raw = pd.read_csv(io.StringIO(feed_text), sep=";", dtype=str)
+    return forecast_all.daily_table(feed, ozone.daily_max8h(raw))
+
+
+def official_all(official: pd.DataFrame, published: Path | None = None) -> pd.DataFrame | None:
+    """The same from the published tables; None until the ozone table has been built."""
+    if not ozone.table_path(published).exists():
+        return None
+    return forecast_all.daily_table(official, ozone.load(published))
+
+
+def forecast_others(official: pd.DataFrame, recent: pd.DataFrame, era5: pd.DataFrame,
+                    weather_fc: pd.DataFrame, based_on: pd.Timestamp, names: pd.DataFrame,
+                    backtest: dict) -> dict[int, dict[str, dict]]:
+    """horizon -> pollutant -> {city, stations, rows for the log}."""
+    # the feed only for the days after the official ones, separately for each pollutant:
+    # the ozone table and the daily files can end on different days
+    last = official.groupby("pollutant").measured_on.max()
+    recent = recent[recent.measured_on > recent.pollutant.map(last).fillna(pd.Timestamp.min)]
+    daily = pd.concat([official, recent], ignore_index=True)
+    window = daily[(daily.measured_on > based_on - pd.Timedelta(days=HISTORY_DAYS))
+                   & (daily.measured_on <= based_on)]
+    models = forecast_all.train(official, era5)
+    out: dict[int, dict[str, dict]] = {}
+    for p, by_h in models.items():
+        for h, model in by_h.items():
+            f = forecast_all.build_features(window, p, h)
+            rows = forecast.add_weather(f[(f.date == based_on) & f.t.notna()], weather_fc)
+            if rows.empty:
+                continue
+            pred = np.clip(model.predict(rows[forecast_all.FEATURES]), 0, None)
+            test = backtest.get("pollutants", {}).get(p, {}).get(str(h), {})
+            city = float(pred.mean())
+            base, contributions = drivers(model, rows, forecast_all.FEATURES, DRIVER_GROUPS_ALL)
+            out.setdefault(h, {})[p] = {
+                "city": _with_range(city, test.get("city_ranges")),
+                "baseline": base, "drivers": contributions,
+                "stations": sorted((
+                    {"code": int(c), "name": names.station_name.get(int(c), str(c)),
+                     "type": names.station_type.get(int(c), ""), **_with_range(float(v), test.get("ranges"))}
+                    for c, v in zip(rows.station_code, pred, strict=True)),
+                    key=lambda s: -s["value"]),
+                "log": pd.DataFrame({"pollutant": p, "horizon": h,
+                                     "target_date": based_on + pd.Timedelta(days=h),
+                                     "station_code": rows.station_code.astype(int).to_numpy(),
+                                     "forecast": pred.round(1), "persistence": rows.t.to_numpy()})}
+    return out
+
+
+def _with_range(v: float, table: list[dict] | None) -> dict:
+    low, high = forecast.interval_for(v, table) if table else (None, None)
+    return {"value": round(v, 1), "low": None if low is None else round(low, 1),
+            "high": None if high is None else round(high, 1)}
+
+
+LOG_ALL = ["pollutant", *LOG_COLUMNS]
+
+
+def update_log_all(path: Path, new: pd.DataFrame, daily: pd.DataFrame) -> pd.DataFrame:
+    """The other pollutants' log: add the night's forecasts, fill in what was measured."""
+    old = (pd.read_csv(path, parse_dates=["issued_on", "based_on", "target_date"])[LOG_ALL]
+           if path.exists() else pd.DataFrame(columns=LOG_ALL))
+    parts = []
+    for p in forecast_all.TARGETS:
+        mine = daily[daily.pollutant == p].assign(pollutant="NO2")  # update_log's own name
+        done = update_log(old[old.pollutant == p][LOG_COLUMNS],
+                          new[new.pollutant == p].reindex(columns=LOG_COLUMNS), mine)
+        parts.append(done.assign(pollutant=p)[LOG_ALL])
+    return pd.concat(parts, ignore_index=True)
 
 
 # --- Track record --------------------------------------------------------------------------
@@ -361,7 +445,8 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
     log alone, so the track record keeps scoring what was forecast at night."""
     now = now or dt.datetime.now(MADRID)
     out_dir = Path(out_dir or config.REPORTS_DIR)
-    feed = feed_daily(feed_text if feed_text is not None else fetch_feed())
+    feed_text = feed_text if feed_text is not None else fetch_feed()
+    feed = feed_daily(feed_text)
     weather_text = weather_text if weather_text is not None else fetch_weather_forecast()
     weather_fc = weather_forecast_daily(weather_text)
     weather_hourly = weather.parse_csv(weather_text)
@@ -377,8 +462,15 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
         [str(Path(published or config.PUBLISHED_DIR) / "dim_station.parquet")]).df()
     names = stations.set_index("station_code")
 
+    others: dict[int, dict[str, dict]] = {}
+    history, recent = official_all(official, published), feed_all(feed, feed_text)
+    if history is not None:
+        test = json.loads((out_dir / "forecast_all.json").read_text()) \
+            if (out_dir / "forecast_all.json").exists() else {}
+        others = forecast_others(history, recent, era5, weather_fc, based_on, names, test)
+
     models = train(official, era5)
-    days, log_rows = [], []
+    days, log_rows, log_others = [], [], []
     for h, model in models.items():
         target = based_on + pd.Timedelta(days=h)
         if target not in weather_fc.index:
@@ -398,6 +490,13 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
         city = float(pred.mean())
         c_low, c_high = forecast.interval_for(city, city_table) if city_table else (None, None)
         base, contributions = drivers(model, rows)
+        more = others.get(h, {})
+        log_others += [o.pop("log") for o in more.values()]
+        spread = barrio_forecast({"NO2": per_station, **{p: o["stations"] for p, o in more.items()}},
+                                 names)
+        for p, o in more.items():
+            if p in spread:
+                o["barrios"] = spread[p]
         days.append({
             "date": str(target.date()), "horizon": h,
             "city": {"value": round(city, 1),
@@ -408,7 +507,8 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
             "weather": weather_summary(weather_fc.loc[target], era5),
             "hourly": hourly_block(weather_hourly, target),
             "sun": sun_times(target),
-            "barrios": barrio_forecast(per_station, names),
+            "barrios": spread.get("NO2", []),
+            "pollutants": more,
             "baseline": base, "drivers": contributions,
         })
         log_rows.append(pd.DataFrame({
@@ -433,11 +533,23 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
         "days": days,
         "track_record": track_record(log_df),
     }
+    log_all = None
+    if log_others:
+        new = pd.concat(log_others, ignore_index=True).assign(
+            issued_on=pd.Timestamp(now.date()), based_on=based_on, observed=np.nan)
+        measured = pd.concat([history, recent], ignore_index=True).drop_duplicates(
+            ["station_code", "measured_on", "pollutant"], keep="first")
+        log_all = update_log_all(out_dir / "forecast_log_all.csv", new.iloc[0:0] if refresh else new,
+                                 measured)
+        result["track_record_all"] = {p: track_record(g) for p, g in log_all.groupby("pollutant")}
     if write:
         (out_dir / "live_forecast.json").write_text(
             json.dumps(result, indent=2, ensure_ascii=False) + "\n")
         if not refresh:
             log_df.to_csv(log_path, index=False, float_format="%.1f", date_format="%Y-%m-%d")
+            if log_all is not None:
+                log_all.to_csv(out_dir / "forecast_log_all.csv", index=False, float_format="%.1f",
+                               date_format="%Y-%m-%d")
     return result
 
 
@@ -451,6 +563,9 @@ def summary(result: dict) -> str:
                      f"from the {w['wind_from']}, mixing {w['mixing_mean_m']} m, "
                      f"{w['temperature_min_c']} to {w['temperature_max_c']} °C; above 50: "
                      f"{', '.join(d['above_limit']) or 'none'}")
+        if d.get("pollutants"):
+            lines.append("    " + ", ".join(f"{p} {o['city']['value']}"
+                                            for p, o in d["pollutants"].items()) + " µg/m³")
     return "\n".join(lines)
 
 

@@ -29,19 +29,20 @@ EU 2030 limits and WHO guidelines are shown as benchmarks: they were not legally
 
 ## 2. Neighbourhood estimates (2025)
 
-23 stations, interpolated to Madrid's 128 neighbourhoods (level away from main roads; roadside stations read +4.1 µg/m³ above it on average). NO₂ rises by about 0.8 µg/m³ per km towards the south-east.
+23 stations, interpolated to Madrid's 128 neighbourhoods (position in the city plus the traffic within about 250 m, busy streets included). NO₂ rises by about 0.8 µg/m³ per km towards the south-east.
 
-Each method predicted every station from the others (leave-one-out). The most accurate draws the map:
+Each method predicted every station from the others (leave-one-out). The most accurate over all 12 years draws every year's map (average error 3.8 µg/m³). On 2025 alone:
 
 | Method | Typical error (µg/m³) | Inside the 90% interval |
 |---|---|---|
-| City-wide gradient **(map)** | 2.93 | 87% |
+| City-wide gradient plus nearby traffic **(map)** | 2.61 | 87% |
+| City-wide gradient | 2.93 | 87% |
 | Gradient plus Gaussian process | 3.08 | 74% |
 | Gaussian process (kriging) | 3.31 | 83% |
 | Inverse-distance weighting | 3.43 | no interval |
 | Network average | 3.69 | 87% |
 
-Estimates run from 9.5 (El Pardo) to 29.2 (Casco Histórico de Vallecas); 40 of 128 neighbourhoods are estimated at or below the 2030 limit of 20 µg/m³.
+Estimates run from 8.2 (El Pardo) to 29.5 (Adelfas); 16 of 128 neighbourhoods are estimated at or below the 2030 limit of 20 µg/m³.
 
 ## 3. Weather or progress? (deweathering)
 
@@ -104,3 +105,65 @@ Most important features (share of gain): no2_t (48%), no2_roll28 (8%), no2_roll7
 ![Forecast example](figures/forecast_example.png)
 
 No weather data is used, so this is a lower bound on what a forecast can do.
+
+## 6. Every pollutant together
+
+Each day since 2014 was rated in every neighbourhood on the European Air Quality Index: each pollutant against its own thresholds, and the worst one counts.
+
+| Year | Days fair or better, typical neighbourhood | Of the rest, set by NO₂ | set by ozone | Days ozone passed 120 µg/m³ (stations) |
+|---|---|---|---|---|
+| 2014 | 61 of 363 | 78% | 21% | 26 |
+| 2015 | 50 of 345 | 78% | 21% | 35 |
+| 2016 | 51 of 366 | 82% | 17% | 29 |
+| 2017 | 47 of 365 | 84% | 16% | 24 |
+| 2018 | 50 of 365 | 77% | 22% | 33 |
+| 2019 | 94 of 365 | 80% | 20% | 26 |
+| 2020 | 154 of 366 | 70% | 28% | 22 |
+| 2021 | 129 of 365 | 73% | 23% | 19 |
+| 2022 | 122 of 362 | 70% | 25% | 20 |
+| 2023 | 121 of 365 | 63% | 33% | 31 |
+| 2024 | 140 of 366 | 54% | 43% | 48 |
+| 2025 | 149 of 364 | 55% | 43% | 52 |
+
+How each pollutant is spread over the neighbourhoods, tested on 213 days since 2024 by hiding every station in turn:
+
+| Pollutant | Method | Off by, single days (µg/m³) | Beats the city average |
+|---|---|---|---|
+| NO2 | position and nearby traffic **(map)** | 4.20 | in 95% of resamples |
+| NO2 | position in the city | 4.38 | in 85% of resamples |
+| NO2 | city average | 4.81 |  |
+| O3 | worked out from NO₂ **(map)** | 3.96 | in 100% of resamples |
+| O3 | position in the city | 4.52 | in 71% of resamples |
+| O3 | city average | 4.65 |  |
+| PM10 | city average **(map)** | 3.90 |  |
+| PM10 | position in the city | 3.96 | in 23% of resamples |
+| PM2.5 | city average **(map)** | 1.79 |  |
+| PM2.5 | position in the city | 2.16 | in 2% of resamples |
+
+Forecasts, tested on 2023–2025 (average error in µg/m³, against "same as yesterday"):
+
+| Pollutant | Today | Same as yesterday | Tomorrow | Same as yesterday |
+|---|---|---|---|---|
+| O3 | 7.7 | 11.5 | 8.8 | 15.3 |
+| PM10 | 4.2 | 6.2 | 5.4 | 8.7 |
+| PM2.5 | 2.1 | 3.0 | 2.6 | 4.1 |
+
+## 7. What moves ozone
+
+The weather study of section 3, on city average of the day's highest 8-hour mean (R² 0.90 on months it never saw). On a typical day the biggest movers are sunshine (14 µg/m³), mixing height (7 µg/m³), temperature (4 µg/m³).
+
+On the 1,026 days that reached 30 °C it passed 120 µg/m³ 33% of the time; on the rest, 0.4%.
+
+| Year | As measured (µg/m³) | With the weather taken out |
+|---|---|---|
+| 2015 | 75.0 | 75.6 |
+| 2016 | 73.2 | 73.7 |
+| 2017 | 74.1 | 72.5 |
+| 2018 | 75.2 | 73.7 |
+| 2019 | 75.9 | 73.8 |
+| 2020 | 72.3 | 73.7 |
+| 2021 | 73.6 | 74.3 |
+| 2022 | 75.7 | 75.8 |
+| 2023 | 80.9 | 79.1 |
+| 2024 | 80.4 | 81.2 |
+| 2025 | 83.7 | 82.7 |

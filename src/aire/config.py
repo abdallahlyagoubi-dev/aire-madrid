@@ -35,11 +35,10 @@ MADRID_CENTRAL_FINES_START = "2019-03-16"
 COVID_LOCKDOWN_START = "2020-03-01"  # analysis windows stop before the lockdown month
 PLAZA_DEL_CARMEN = 35  # the only monitoring station inside the zone
 
-# Marts exported for the dashboard and exposed to the LLM. Nothing else is queryable.
-# Published next to the tables but kept out of PUBLISHED_TABLES, so the "ask the data"
-# model (and its scored prompt) doesn't change: the live forecast trains on it.
+# Published next to the tables but not queryable: the live forecast trains on it.
 PUBLISHED_WEATHER = "fct_weather_daily"
 
+# Marts exported from the warehouse for the dashboard.
 PUBLISHED_TABLES = (
     "dim_station",
     "dim_pollutant",
@@ -50,3 +49,8 @@ PUBLISHED_TABLES = (
     "mart_annual_station",
     "mart_annual_compliance",
 )
+# Written by Python rather than dbt: ozone's 8-hour figure needs the hourly archive
+# (aire.ozone), the city's daily rating the neighbourhood estimates (aire.analysis.pollutants).
+DERIVED_TABLES = ("fct_ozone_daily", "mart_rating_daily")
+# What the dashboard loads and "ask the data" may query. Nothing else is queryable.
+QUERY_TABLES = (*PUBLISHED_TABLES, *DERIVED_TABLES)
