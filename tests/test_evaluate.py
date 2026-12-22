@@ -174,4 +174,4 @@ def test_oracle_aces_the_real_question_set():
     report = run_eval(model=RealOracle(), con=open_published(), questions=questions, write=False)
     failures = [(r.id, r.why) for r in report.records if not r.passed]
     assert failures == []
-    assert report.counts("answer") == (41, 41) and report.counts("rejected") == (6, 6)
+    assert report.counts("answer") == (45, 45) and report.counts("rejected") == (6, 6)

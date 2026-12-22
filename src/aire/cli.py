@@ -53,7 +53,14 @@ def _build(_args) -> None:
 
 def _analyze(_args) -> None:
     from aire import forecast, forecast_all
-    from aire.analysis import deweather, madrid_central, neighbourhoods, pollutants, trends
+    from aire.analysis import (
+        deweather,
+        madrid_central,
+        neighbourhoods,
+        ozone_weather,
+        pollutants,
+        trends,
+    )
     from aire.config import FIGURES_DIR
     from aire.report import write_findings
     from aire.warehouse import connect
@@ -62,6 +69,7 @@ def _analyze(_args) -> None:
     # Deweathering runs before Madrid Central, which uses it as a robustness check.
     analyses = {"trends": trends.run, "neighbourhoods": neighbourhoods.run,
                 "pollutants": pollutants.run, "deweather": deweather.run,
+                "ozone_weather": ozone_weather.run,
                 "madrid_central": madrid_central.run, "forecast": forecast.run,
                 "forecast_all": forecast_all.run}
     with connect() as con:

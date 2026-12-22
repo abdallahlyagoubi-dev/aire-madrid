@@ -17,7 +17,8 @@ Runs every night just after midnight, Madrid time, on GitHub Actions:
    issued and scores it once the day has been measured: the live track record, with the
    real forecast's errors in it, which the backtest (perfect weather) can't show.
 5. Ozone, PM10 and PM2.5 get the same treatment from their own models (aire.forecast_all):
-   they go under each day's "pollutants", with their own log, forecast_log_all.csv.
+   they go under each day's "pollutants", with their own drivers (the page explains whichever
+   pollutant sets the day's rating) and their own log, forecast_log_all.csv.
 """
 
 from __future__ import annotations
@@ -68,6 +69,16 @@ DRIVER_GROUPS = {
     "Air pressure": ["w1_pressure_mean_hpa"],
     "Day of the week": ["target_dow", "target_is_weekend", "target_is_holiday",
                         "today_is_holiday"],
+    "Season": ["target_month", "target_doy_sin", "target_doy_cos"],
+    "Station": ["station_code"],
+}
+# The same for the other pollutants' models, which name their own history and calendar.
+_WEATHER_GROUPS = ("Wind", "Mixing height", "Temperature and sun", "Rain, cloud and humidity",
+                   "Air pressure")
+DRIVER_GROUPS_ALL = {
+    "Recent levels": forecast_all.HISTORY,
+    **{g: DRIVER_GROUPS[g] for g in _WEATHER_GROUPS},
+    "Day of the week": ["target_dow", "target_is_weekend", "target_is_holiday"],
     "Season": ["target_month", "target_doy_sin", "target_doy_cos"],
     "Station": ["station_code"],
 }
@@ -199,12 +210,13 @@ def _rows_for(daily: pd.DataFrame, weather_daily: pd.DataFrame, based_on: pd.Tim
     return forecast.add_weather(rows, weather_daily)
 
 
-def drivers(model, rows: pd.DataFrame) -> tuple[float, list[dict]]:
+def drivers(model, rows: pd.DataFrame, features: list[str] = forecast.WEATHER_MODEL_FEATURES,
+            named: dict[str, list[str]] = DRIVER_GROUPS) -> tuple[float, list[dict]]:
     """(average-day baseline, contributions by group) for the mean of the stations."""
-    contrib = model.predict(rows[forecast.WEATHER_MODEL_FEATURES], pred_contrib=True)
-    contrib = pd.DataFrame(contrib, columns=[*forecast.WEATHER_MODEL_FEATURES, "_base"]).mean()
+    contrib = model.predict(rows[features], pred_contrib=True)
+    contrib = pd.DataFrame(contrib, columns=[*features, "_base"]).mean()
     groups = [{"group": g, "ugm3": round(float(contrib[cols].sum()), 1)}
-              for g, cols in DRIVER_GROUPS.items()]
+              for g, cols in named.items()]
     return round(float(contrib["_base"]), 1), sorted(groups, key=lambda g: -abs(g["ugm3"]))
 
 
@@ -243,6 +255,8 @@ def weather_summary(day: pd.Series, era5: pd.DataFrame) -> dict:
         # Share of same-month days (2014 on) that were calmer / had a lower lid than this.
         "wind_rank": share_below("wind_speed_mean_ms"),
         "mixing_rank": share_below("boundary_layer_mean_m"),
+        "radiation_rank": round(float((era5.radiation_mj_m2 < day.radiation_mj_m2).mean()), 2),
+        "pressure_rank": share_below("pressure_mean_hpa"),
     }
 
 
@@ -341,8 +355,10 @@ def forecast_others(official: pd.DataFrame, recent: pd.DataFrame, era5: pd.DataF
             pred = np.clip(model.predict(rows[forecast_all.FEATURES]), 0, None)
             test = backtest.get("pollutants", {}).get(p, {}).get(str(h), {})
             city = float(pred.mean())
+            base, contributions = drivers(model, rows, forecast_all.FEATURES, DRIVER_GROUPS_ALL)
             out.setdefault(h, {})[p] = {
                 "city": _with_range(city, test.get("city_ranges")),
+                "baseline": base, "drivers": contributions,
                 "stations": sorted((
                     {"code": int(c), "name": names.station_name.get(int(c), str(c)),
                      "type": names.station_type.get(int(c), ""), **_with_range(float(v), test.get("ranges"))}

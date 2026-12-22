@@ -1,0 +1,284 @@
+{
+ "figure": "city average of the day's highest 8-hour mean",
+ "metrics": {
+  "n_days": 4350,
+  "r2": 0.902,
+  "mae": 7.27,
+  "r2_without_weather": 0.7,
+  "weather_share": 0.202
+ },
+ "drivers": [
+  {
+   "driver": "Sunshine",
+   "ugm3": 13.55,
+   "kind": "weather"
+  },
+  {
+   "driver": "Mixing height",
+   "ugm3": 6.86,
+   "kind": "weather"
+  },
+  {
+   "driver": "Temperature",
+   "ugm3": 3.89,
+   "kind": "weather"
+  },
+  {
+   "driver": "Long-term trend",
+   "ugm3": 3.8,
+   "kind": "trend"
+  },
+  {
+   "driver": "Humidity, rain and cloud",
+   "ugm3": 3.71,
+   "kind": "weather"
+  },
+  {
+   "driver": "Season",
+   "ugm3": 2.36,
+   "kind": "calendar"
+  },
+  {
+   "driver": "Wind direction",
+   "ugm3": 2.15,
+   "kind": "weather"
+  },
+  {
+   "driver": "Weekday and holidays",
+   "ugm3": 1.62,
+   "kind": "calendar"
+  },
+  {
+   "driver": "Wind speed",
+   "ugm3": 1.44,
+   "kind": "weather"
+  },
+  {
+   "driver": "Air pressure",
+   "ugm3": 0.38,
+   "kind": "weather"
+  }
+ ],
+ "sunshine_curve": [
+  {
+   "x": 3.84,
+   "effect": -17.63,
+   "lo": -20.01,
+   "hi": -15.16
+  },
+  {
+   "x": 6.98,
+   "effect": -16.48,
+   "lo": -19.37,
+   "hi": -13.51
+  },
+  {
+   "x": 8.85,
+   "effect": -17.15,
+   "lo": -21.14,
+   "hi": -13.43
+  },
+  {
+   "x": 10.42,
+   "effect": -15.25,
+   "lo": -19.02,
+   "hi": -12.07
+  },
+  {
+   "x": 12.9,
+   "effect": -11.59,
+   "lo": -13.31,
+   "hi": -9.59
+  },
+  {
+   "x": 15.99,
+   "effect": -4.57,
+   "lo": -5.81,
+   "hi": -2.3
+  },
+  {
+   "x": 18.84,
+   "effect": 5.36,
+   "lo": 3.52,
+   "hi": 6.73
+  },
+  {
+   "x": 21.47,
+   "effect": 9.06,
+   "lo": 7.42,
+   "hi": 10.57
+  },
+  {
+   "x": 24.05,
+   "effect": 12.81,
+   "lo": 11.08,
+   "hi": 14.35
+  },
+  {
+   "x": 26.43,
+   "effect": 16.62,
+   "lo": 15.1,
+   "hi": 18.28
+  },
+  {
+   "x": 28.5,
+   "effect": 17.55,
+   "lo": 16.03,
+   "hi": 19.09
+  },
+  {
+   "x": 30.15,
+   "effect": 18.38,
+   "lo": 16.65,
+   "hi": 19.76
+  }
+ ],
+ "temperature_curve": [
+  {
+   "x": 3.8,
+   "effect": -3.39,
+   "lo": -4.09,
+   "hi": -2.53
+  },
+  {
+   "x": 6.54,
+   "effect": -2.9,
+   "lo": -3.74,
+   "hi": -1.76
+  },
+  {
+   "x": 8.22,
+   "effect": -2.49,
+   "lo": -3.34,
+   "hi": -1.34
+  },
+  {
+   "x": 9.75,
+   "effect": -2.48,
+   "lo": -3.25,
+   "hi": -1.14
+  },
+  {
+   "x": 11.45,
+   "effect": -3.63,
+   "lo": -4.91,
+   "hi": -1.7
+  },
+  {
+   "x": 13.37,
+   "effect": -4.33,
+   "lo": -6.0,
+   "hi": -2.52
+  },
+  {
+   "x": 15.9,
+   "effect": -4.56,
+   "lo": -5.77,
+   "hi": -2.9
+  },
+  {
+   "x": 18.38,
+   "effect": -4.01,
+   "lo": -5.06,
+   "hi": -2.86
+  },
+  {
+   "x": 20.88,
+   "effect": -3.21,
+   "lo": -3.97,
+   "hi": -2.29
+  },
+  {
+   "x": 23.9,
+   "effect": 2.13,
+   "lo": 0.86,
+   "hi": 3.86
+  },
+  {
+   "x": 26.44,
+   "effect": 4.61,
+   "lo": 3.59,
+   "hi": 5.64
+  },
+  {
+   "x": 29.01,
+   "effect": 7.99,
+   "lo": 5.71,
+   "hi": 10.02
+  }
+ ],
+ "hot": {
+  "from_c": 30.0,
+  "days": 1026,
+  "above_target": 0.33,
+  "other_above_target": 0.004
+ },
+ "yearly": [
+  {
+   "year": 2015,
+   "observed": 75.0,
+   "normalised": 75.6,
+   "days": 364
+  },
+  {
+   "year": 2016,
+   "observed": 73.2,
+   "normalised": 73.7,
+   "days": 366
+  },
+  {
+   "year": 2017,
+   "observed": 74.1,
+   "normalised": 72.5,
+   "days": 365
+  },
+  {
+   "year": 2018,
+   "observed": 75.2,
+   "normalised": 73.7,
+   "days": 365
+  },
+  {
+   "year": 2019,
+   "observed": 75.9,
+   "normalised": 73.8,
+   "days": 365
+  },
+  {
+   "year": 2020,
+   "observed": 72.3,
+   "normalised": 73.7,
+   "days": 366
+  },
+  {
+   "year": 2021,
+   "observed": 73.6,
+   "normalised": 74.3,
+   "days": 365
+  },
+  {
+   "year": 2022,
+   "observed": 75.7,
+   "normalised": 75.8,
+   "days": 365
+  },
+  {
+   "year": 2023,
+   "observed": 80.9,
+   "normalised": 79.1,
+   "days": 365
+  },
+  {
+   "year": 2024,
+   "observed": 80.4,
+   "normalised": 81.2,
+   "days": 366
+  },
+  {
+   "year": 2025,
+   "observed": 83.7,
+   "normalised": 82.7,
+   "days": 364
+  }
+ ]
+}

@@ -69,6 +69,18 @@ def publish(out_dir: Path | None = None) -> list[Path]:
     return written
 
 
+# How the tables that aren't marts are loaded. Ozone's value gets a name that says what it is,
+# so it can't be mistaken for the 24-hour means in the other tables.
+DERIVED_SQL = {
+    "fct_ozone_daily": """
+        SELECT o.station_code, s.station_name, s.station_type, o.measured_on::date AS measured_on,
+               year(o.measured_on)::int AS year, month(o.measured_on)::int AS month,
+               o.value AS max_8h_mean
+        FROM read_parquet('{path}') o JOIN dim_station s USING (station_code)""",
+    "mart_rating_daily": "SELECT * FROM read_parquet('{path}')",
+}
+
+
 def open_published(published_dir: Path | None = None, *, lock: bool = True):
     """An in-memory DuckDB holding the published marts.
 
@@ -83,6 +95,10 @@ def open_published(published_dir: Path | None = None, *, lock: bool = True):
         if not path.exists():
             raise FileNotFoundError(f"{path} missing. Run `aire publish`.")
         con.execute(f"CREATE TABLE {table} AS SELECT * FROM read_parquet('{path}')")
+    for table, sql in DERIVED_SQL.items():
+        path = published_dir / f"{table}.parquet"
+        if path.exists():  # both need more than a warehouse to build
+            con.execute(f"CREATE TABLE {table} AS {sql.format(path=path)}")
     if lock:
         con.execute("SET enable_external_access = false")
         con.execute("SET lock_configuration = true")

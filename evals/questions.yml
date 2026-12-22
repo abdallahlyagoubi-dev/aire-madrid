@@ -182,9 +182,8 @@ questions:
     category: ambiguity
     question: Which month of 2025 had the cleanest air?
     gold_sql: |
-      select month(measured_on) as month from mart_city_daily
-      where pollutant = 'NO2' and year(measured_on) = 2025
-      group by 1 order by avg(mean_value) limit 1
+      select month from mart_rating_daily where year = 2025
+      group by 1 order by avg((rating_level <= 2)::int) desc limit 1
 
   - id: q23
     category: lookup
@@ -347,6 +346,33 @@ questions:
       - |
         select round(avg(value), 1) from fct_daily_measurement
         where pollutant = 'NO2' and year = 2025 group by is_weekend
+
+  - id: q43
+    category: compliance
+    question: On how many days in 2025 did ozone go above the EU target at Casa de Campo?
+    gold_sql: |
+      select count(*) from fct_ozone_daily
+      where station_name = 'Casa de Campo' and year = 2025 and max_8h_mean > 120
+
+  - id: q44
+    category: ranking
+    question: Which station had the most days with ozone above 120 µg/m³ in 2025?
+    gold_sql: |
+      select station_name from fct_ozone_daily where year = 2025 and max_8h_mean > 120
+      group by 1 order by count(*) desc limit 1
+
+  - id: q45
+    category: ambiguity
+    question: How many days of 2025 had good or fair air?
+    gold_sql: |
+      select count(*) from mart_rating_daily where year = 2025 and rating_level <= 2
+
+  - id: q46
+    category: ranking
+    question: What was the main pollutant most often in July 2025?
+    gold_sql: |
+      select main_pollutant from mart_rating_daily where year = 2025 and month = 7
+      group by 1 order by count(*) desc limit 1
 
   - id: d01
     category: unanswerable

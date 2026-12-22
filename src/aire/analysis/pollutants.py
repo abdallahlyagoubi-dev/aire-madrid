@@ -10,6 +10,11 @@ Writes reports/pollutants.json:
 
 The index is made for single days, not for a yearly average, so a year is rated by counting
 its days. Every day since 2014 is estimated in every neighbourhood to do it.
+
+The same estimates give data/published/mart_rating_daily.parquet: one row a day with the
+rating most neighbourhoods had, what set it and the four city averages. It is the city's
+rating everywhere (the map's headline and the Today page count neighbourhoods the same way),
+and what "ask the data" uses for "clean air".
 """
 
 from __future__ import annotations
@@ -29,6 +34,9 @@ log = logging.getLogger(__name__)
 MIN_DAYS_OZONE = 300  # days with a valid 8-hour maximum for a station's year to count
 MIN_DAYS_RATED = 330  # rated days for a year to be shown
 TEST_FROM, TEST_EVERY = "2024-01-01", 5  # the daily test: one day in five of recent years
+RATING_TABLE = "mart_rating_daily"
+# the city averages in that table; ozone is the highest 8-hour mean of the day
+RATING_COLUMNS = {"NO2": "no2", "O3": "ozone_8h", "PM10": "pm10", "PM2.5": "pm25"}
 
 
 def load_stations(con) -> pd.DataFrame:
@@ -67,11 +75,22 @@ def levels_of(estimates: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray]
     return np.floor(pos.max(axis=0)).astype(int), pos.argmax(axis=0)
 
 
-def rate_days(daily: dict[str, pd.DataFrame], stations: pd.DataFrame) -> dict[int, dict]:
-    """year -> {days rated, counts (neighbourhoods × 6 levels), causes (days above Fair set
-    by each pollutant)}. A day counts when all four pollutants could be estimated."""
+def city_rating(level: np.ndarray, cause: np.ndarray) -> tuple[int, int]:
+    """The rating most neighbourhoods have, and the pollutant that sets it in most of those.
+    A tie goes to the worse rating."""
+    n = np.bincount(level, minlength=len(airindex.LEVELS))
+    top = len(n) - 1 - int(np.argmax(n[::-1]))
+    return top, int(np.bincount(cause[level == top]).argmax())
+
+
+def rate_days(daily: dict[str, pd.DataFrame],
+              stations: pd.DataFrame) -> tuple[dict[int, dict], pd.DataFrame]:
+    """(year -> {days rated, counts (neighbourhoods × 6 levels), causes (days above Fair set
+    by each pollutant)}, one row per day for the whole city). A day counts when all four
+    pollutants could be estimated."""
     n_areas, n_pol = len(sp.areas().names), len(airindex.POLLUTANTS)
     years: dict[int, dict] = {}
+    rows = []
     for day in daily["NO2"].index:
         s = sp.spread(readings_on(daily, day), stations)
         if len(s) < n_pol:
@@ -84,7 +103,14 @@ def rate_days(daily: dict[str, pd.DataFrame], stations: pd.DataFrame) -> dict[in
         y["counts"][np.arange(n_areas), level] += 1
         bad = level >= 2
         y["causes"][np.flatnonzero(bad), cause[bad]] += 1
-    return years
+        top, by = city_rating(level, cause)
+        rows.append({"measured_on": day.date(), "year": day.year, "month": day.month,
+                     "rating": airindex.LEVELS[top], "rating_level": top + 1,
+                     "main_pollutant": airindex.POLLUTANTS[by],
+                     "neighbourhoods_fair_or_better": int((level <= 1).sum()),
+                     **{RATING_COLUMNS[p]: round(float(daily[p].loc[day].mean()), 1)
+                        for p in airindex.POLLUTANTS}})
+    return years, pd.DataFrame(rows)
 
 
 def ozone_days(daily: pd.DataFrame, year: int) -> pd.Series:
@@ -106,7 +132,7 @@ def station_rows(values: pd.Series, stations: pd.DataFrame, digits: int = 1) -> 
              "value": round(float(values[c]), digits)} for c, r in s.iterrows()]
 
 
-def run(con, out_dir: Path | None = None) -> dict:
+def run(con, out_dir: Path | None = None, published: Path | None = None) -> dict:
     stations, daily = load_stations(con), load_daily(con)
     names = list(sp.areas().names)
 
@@ -126,7 +152,10 @@ def run(con, out_dir: Path | None = None) -> dict:
     tests = {"day": {"days": len(test_days), "since": TEST_FROM, "scores": sp.summarise(by_day)},
              "year": {"years": complete, "scores": sp.summarise(by_year)}}
 
-    rated = rate_days(daily, stations)
+    rated, by_date = rate_days(daily, stations)
+    published = Path(published or config.PUBLISHED_DIR)
+    published.mkdir(parents=True, exist_ok=True)
+    by_date.to_parquet(published / f"{RATING_TABLE}.parquet", index=False)
     years = {}
     for y in complete:
         no2, days_over = annual_means(con, "NO2", y), ozone_days(daily["O3"], y)

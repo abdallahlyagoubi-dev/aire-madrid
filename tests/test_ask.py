@@ -5,6 +5,7 @@ import pandas as pd
 
 from aire.llm.ask import ask, extract_sql, grounding_check
 from aire.llm.evaluate import results_match
+from aire.warehouse import open_published
 
 
 class ScriptedModel:
@@ -111,6 +112,36 @@ def test_compliance_query_without_metric_filter_gets_a_hint_and_a_retry():
     assert answer.ok and answer.attempts == 2
     assert answer.result.iloc[0]["n"] == 1
     assert "metric" in model.calls[1][-1]["content"]
+
+
+def test_ozone_days_must_use_the_8_hour_figure():
+    """The daily tables hold ozone's 24-hour mean, which never reaches 120: "days above 120"
+    came back as zero while an average station had 52 of them in 2025."""
+    con = duckdb.connect()
+    con.execute("create table fct_daily_measurement as select * from (values "
+                "('Casa de Campo', 'O3', 2025, 95.0)) t(station_name, pollutant, year, value)")
+    con.execute("create table fct_ozone_daily as select * from (values "
+                "('Casa de Campo', 2025, 131.0)) t(station_name, year, max_8h_mean)")
+    model = ScriptedModel(
+        "```sql\nselect count(*) as n from fct_daily_measurement where pollutant = 'O3' "
+        "and year = 2025 and value > 120\n```",
+        "```sql\nselect count(*) as n from fct_ozone_daily where year = 2025 "
+        "and max_8h_mean > 120\n```", "1 day.")
+    answer = ask("How many days was ozone above 120 in 2025?", con=con, model=model)
+    assert answer.ok and answer.attempts == 2
+    assert answer.result.iloc[0]["n"] == 1
+    assert "max_8h_mean" in model.calls[1][-1]["content"]
+
+
+def test_clean_air_goes_by_every_pollutant():
+    """July has the least NO2 and the most ozone, so the cleanest month can't be NO2's."""
+    con = open_published()
+    best = con.execute("select month from mart_rating_daily where year = 2025 group by 1 "
+                       "order by avg((rating_level <= 2)::int) desc limit 1").fetchone()[0]
+    least_no2 = con.execute("select month(measured_on) from mart_city_daily where pollutant = 'NO2' "
+                            "and year(measured_on) = 2025 group by 1 order by avg(mean_value) "
+                            "limit 1").fetchone()[0]
+    assert least_no2 == 7 and best != 7
 
 
 def test_query_mixing_pollutants_is_rejected_with_a_hint():

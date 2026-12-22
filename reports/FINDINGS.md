@@ -147,3 +147,23 @@ Forecasts, tested on 2023–2025 (average error in µg/m³, against "same as yes
 | O3 | 7.7 | 11.5 | 8.8 | 15.3 |
 | PM10 | 4.2 | 6.2 | 5.4 | 8.7 |
 | PM2.5 | 2.1 | 3.0 | 2.6 | 4.1 |
+
+## 7. What moves ozone
+
+The weather study of section 3, on city average of the day's highest 8-hour mean (R² 0.90 on months it never saw). On a typical day the biggest movers are sunshine (14 µg/m³), mixing height (7 µg/m³), temperature (4 µg/m³).
+
+On the 1,026 days that reached 30 °C it passed 120 µg/m³ 33% of the time; on the rest, 0.4%.
+
+| Year | As measured (µg/m³) | With the weather taken out |
+|---|---|---|
+| 2015 | 75.0 | 75.6 |
+| 2016 | 73.2 | 73.7 |
+| 2017 | 74.1 | 72.5 |
+| 2018 | 75.2 | 73.7 |
+| 2019 | 75.9 | 73.8 |
+| 2020 | 72.3 | 73.7 |
+| 2021 | 73.6 | 74.3 |
+| 2022 | 75.7 | 75.8 |
+| 2023 | 80.9 | 79.1 |
+| 2024 | 80.4 | 81.2 |
+| 2025 | 83.7 | 82.7 |
