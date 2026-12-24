@@ -8,10 +8,14 @@ Two design choices worth defending:
   check the work instead of trusting it.
 * If the SQL fails, the model gets exactly one retry with the error message. Bounded
   retries: an agent that loops until it "succeeds" is how you get confident nonsense.
+
+The history ends with the last month the city has checked. Questions about now, today and
+tomorrow are answered from `live_air`, a table built for each question (live_table.py).
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from dataclasses import dataclass, field
 
@@ -20,15 +24,17 @@ import numpy as np
 import pandas as pd
 
 from aire import config
+from aire.llm import live_table
 from aire.llm.client import ChatModel, OpenAICompatibleChat
 from aire.llm.guardrails import UnsafeSQL, check_sql, lint_sql, run_checked
+from aire.llm.live_table import LiveAir
 from aire.warehouse import open_published
 
 SCHEMA_NOTES = """\
 Domain notes:
-- Source: Madrid city council air-quality network, 24 stations, DAILY values only (no
-  hourly data). Units are µg/m³ except CO (mg/m³). Every value is the day's 24-hour mean,
-  except fct_ozone_daily.max_8h_mean.
+- Source: Madrid city council air-quality network, 24 stations. The history tables hold DAILY
+  values only (no hourly data). Units are µg/m³ except CO (mg/m³). Every value is the day's
+  24-hour mean, except fct_ozone_daily.max_8h_mean.
 - pollutant values: 'NO2','NO','NOx','O3','PM10','PM2.5','SO2','CO','BEN','TOL','EBE', ...
 - station_type values: 'urban traffic', 'urban background', 'suburban'.
 - Station names include accents, e.g. 'Plaza Elíptica', 'Ramón y Cajal', 'Méndez Álvaro',
@@ -54,14 +60,17 @@ Domain notes:
   the European Air Quality Index in most of its 128 neighbourhoods; rating_level is 1 Good,
   2 Fair, 3 Moderate, 4 Poor, 5 Very poor, 6 Extremely poor. main_pollutant ('NO2','O3',
   'PM10','PM2.5') sets the rating. no2, ozone_8h, pm10 and pm25 are the city's averages.
-- "Clean air", "cleanest", "dirtiest", "good air", "air quality" or "pollution" with no
-  pollutant named: use mart_rating_daily. A clean or good day is rating_level <= 2. The
+- "Clean air", "cleanest", "dirtiest", "good air", "air quality" or "pollution" in the past,
+  with no pollutant named: use mart_rating_daily. A clean or good day is rating_level <= 2. The
   cleanest month or year has the highest SHARE of such days, avg((rating_level <= 2)::int),
   because months differ in length; the dirtiest has the lowest. Order by the share, and
   return the number of such days as fair_or_better_days and of all days as days_in_period.
-- The rating exists for the city only. To compare STATIONS with no pollutant named, use
-  NO2. There is no data for a single neighbourhood: those questions can't be answered.
+- In the history the rating exists for the city only. To compare STATIONS over a past period
+  with no pollutant named, use NO2. The history has nothing for a single neighbourhood: those
+  questions can't be answered.
 """
+
+DECLINE_NOTE = "not answerable"
 
 SYSTEM_PROMPT = """\
 You translate questions about Madrid air quality into ONE DuckDB SQL query.
@@ -77,7 +86,7 @@ Rules:
 Return only the SQL inside a ```sql code block.
 
 {schema}
-{notes}"""
+{notes}{live}"""
 
 ANSWER_PROMPT = """\
 Question: {question}
@@ -90,7 +99,8 @@ Answer the question in one or two sentences of plain text (no markdown, no aster
 the language of the question, using ONLY numbers that appear in the result. Write µg/m³
 only after a concentration: a number of days, stations or a rank has no unit. Write months
 as names (July, or julio in Spanish; not 7). {note} If the result is empty, say that no data
-matched."""
+matched. In Spanish the ratings are buena, razonablemente buena, regular, desfavorable, muy
+desfavorable and extremadamente desfavorable."""
 
 # What the answer must say about its basis, by the table the query used.
 _RATING_NOTE = """\
@@ -119,6 +129,8 @@ class Answer:
     attempts: int = 0
     error: str | None = None
     unverified_numbers: list[str] = field(default_factory=list)
+    declined: bool = False  # the model said that the data can't answer it
+    live: bool = False  # answered from the live reading or the forecast, so it goes stale
 
     @property
     def ok(self) -> bool:
@@ -135,12 +147,13 @@ class Answer:
         return "\n".join(lines)
 
 
-def describe_schema(con: duckdb.DuckDBPyConnection) -> str:
+def describe_schema(con: duckdb.DuckDBPyConnection,
+                    tables: tuple[str, ...] = config.QUERY_TABLES) -> str:
     cols = con.execute(
         "select table_name, column_name, data_type from information_schema.columns "
         "order by table_name, ordinal_position"
     ).df()
-    cols = cols[cols.table_name.isin(config.QUERY_TABLES)]
+    cols = cols[cols.table_name.isin(tables)]
     parts = []
     for table, group in cols.groupby("table_name", sort=False):
         columns = ", ".join(f"{c} {t.lower()}" for c, t in zip(group.column_name, group.data_type,
@@ -150,6 +163,8 @@ def describe_schema(con: duckdb.DuckDBPyConnection) -> str:
 
 
 def answer_note(tables: tuple[str, ...]) -> str:
+    if config.LIVE_TABLE in tables:
+        return live_table.ANSWER_NOTE
     if "mart_rating_daily" in tables:
         return _RATING_NOTE
     return _OZONE_NOTE if "fct_ozone_daily" in tables else _ONE_POLLUTANT_NOTE
@@ -158,6 +173,18 @@ def answer_note(tables: tuple[str, ...]) -> str:
 def extract_sql(text: str) -> str:
     match = _SQL_BLOCK.search(text)
     return (match.group(1) if match else text).strip()
+
+
+def says_not_answerable(result: pd.DataFrame) -> bool:
+    return DECLINE_NOTE in " ".join(result.astype(str).to_numpy().ravel()).lower()
+
+
+def history_end(con: duckdb.DuckDBPyConnection) -> dt.date | None:
+    """The last day in the history, or None on a database without the daily table."""
+    try:
+        return con.execute("select max(measured_on)::date from fct_daily_measurement").fetchone()[0]
+    except duckdb.Error:
+        return None
 
 
 def grounding_check(answer: str, result: pd.DataFrame, question: str = "") -> list[str]:
@@ -171,6 +198,7 @@ def grounding_check(answer: str, result: pd.DataFrame, question: str = "") -> li
 
     known_text = " ".join(result.astype(str).to_numpy().ravel().tolist()) + " " + question
     known_tokens = set(numbers(known_text))
+    known_tokens |= {t.lstrip("0") or "0" for t in known_tokens}  # "9:00" for an hour of 09:00
     numeric = result.select_dtypes(include="number").to_numpy(dtype=float).ravel()
     numeric = numeric[~np.isnan(numeric)]
 
@@ -188,12 +216,22 @@ def grounding_check(answer: str, result: pd.DataFrame, question: str = "") -> li
 
 def ask(question: str, con: duckdb.DuckDBPyConnection | None = None,
         model: ChatModel | None = None, max_attempts: int = 2,
-        write_answer: bool = True) -> Answer:
-    """`write_answer=False` stops after the query has run: the evaluation scores the
+        write_answer: bool = True, live: LiveAir | None = None) -> Answer:
+    """`live` adds the air now, today and tomorrow; without it the model only knows the
+    history. `write_answer=False` stops after the query has run: the evaluation scores the
     query's result, and skipping the second call halves its use of the free quota."""
     con = con or open_published()
     model = model or OpenAICompatibleChat.from_env()
-    system = SYSTEM_PROMPT.format(schema=describe_schema(con), notes=SCHEMA_NOTES)
+    tables, live_notes, days = config.QUERY_TABLES, "", ""
+    if live is not None:
+        live.load(con)
+        if live.moments:
+            tables = (*tables, config.LIVE_TABLE)
+        end = history_end(con)
+        live_notes = live_table.schema_notes(live, end)
+        days = f" {live.today} {live.today + dt.timedelta(days=1)} {end}"
+    system = SYSTEM_PROMPT.format(schema=describe_schema(con, tables), notes=SCHEMA_NOTES,
+                                  live=live_notes)
     messages = [{"role": "system", "content": system}, {"role": "user", "content": question}]
 
     sql, result, error = None, None, None
@@ -203,7 +241,7 @@ def ask(question: str, con: duckdb.DuckDBPyConnection | None = None,
         reply = model.complete(messages)
         sql = extract_sql(reply)
         try:
-            checked = check_sql(sql)
+            checked = check_sql(sql, tables)
             lint_sql(checked)
             result = run_checked(con, checked)
             error = None
@@ -220,11 +258,15 @@ def ask(question: str, con: duckdb.DuckDBPyConnection | None = None,
         return Answer(question, "I couldn't produce a safe, working query for that question.",
                       sql=sql, attempts=attempts, error=error)
 
+    uses_live = config.LIVE_TABLE in checked.tables
+    if says_not_answerable(result):  # nothing to write a sentence about: saves a call
+        return Answer(question, "The data can't answer that.", sql=sql, result=result,
+                      attempts=attempts, declined=True)
     if not write_answer:
-        return Answer(question, "", sql=sql, result=result, attempts=attempts)
+        return Answer(question, "", sql=sql, result=result, attempts=attempts, live=uses_live)
     table = result.head(30).to_csv(index=False)
     text = model.complete([{"role": "user", "content": ANSWER_PROMPT.format(
         question=question, sql=sql, n=min(30, len(result)), table=table,
         note=answer_note(checked.tables))}]).strip().replace("**", "")
-    return Answer(question, text, sql=sql, result=result, attempts=attempts,
-                  unverified_numbers=grounding_check(text, result.head(30), question))
+    return Answer(question, text, sql=sql, result=result, attempts=attempts, live=uses_live,
+                  unverified_numbers=grounding_check(text, result.head(30), question + days))

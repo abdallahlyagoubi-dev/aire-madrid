@@ -93,8 +93,9 @@ def _publish(_args) -> None:
 
 def _ask(args) -> None:
     from aire.llm.ask import ask
+    from aire.llm.live_table import current
 
-    answer = ask(" ".join(args.question))
+    answer = ask(" ".join(args.question), live=current())
     print(answer.render())
 
 

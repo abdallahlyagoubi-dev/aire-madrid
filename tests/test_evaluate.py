@@ -11,8 +11,10 @@ import duckdb
 import pandas as pd
 
 from aire.llm.evaluate import (
+    GOLD_TABLES,
     gold_queries,
     is_decline,
+    live_sample,
     load_questions,
     results_match,
     run_eval,
@@ -85,7 +87,7 @@ def test_every_gold_query_passes_guardrails_and_lint():
 
     for q in load_questions():
         for sql in gold_queries(q):
-            lint_sql(check_sql(sql))
+            lint_sql(check_sql(sql, GOLD_TABLES))
 
 
 # --- The harness's own fairness: tolerant on presentation, strict on content ------------
@@ -143,6 +145,7 @@ def test_every_gold_query_answers_on_the_published_data():
     from aire.warehouse import open_published
 
     con = open_published()
+    live_sample(con).load(con)
     for q in load_questions():
         for sql in gold_queries(q):
             assert len(con.execute(sql).df()), f"{q['id']} returns nothing"
@@ -174,4 +177,4 @@ def test_oracle_aces_the_real_question_set():
     report = run_eval(model=RealOracle(), con=open_published(), questions=questions, write=False)
     failures = [(r.id, r.why) for r in report.records if not r.passed]
     assert failures == []
-    assert report.counts("answer") == (45, 45) and report.counts("rejected") == (6, 6)
+    assert report.counts("answer") == (50, 50) and report.counts("rejected") == (6, 6)

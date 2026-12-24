@@ -54,3 +54,5 @@ PUBLISHED_TABLES = (
 DERIVED_TABLES = ("fct_ozone_daily", "mart_rating_daily")
 # What the dashboard loads and "ask the data" may query. Nothing else is queryable.
 QUERY_TABLES = (*PUBLISHED_TABLES, *DERIVED_TABLES)
+# Built for each question from the live reading and the forecast (aire.llm.live_table).
+LIVE_TABLE = "live_air"

@@ -16,6 +16,7 @@ import plotly.graph_objects as go
 from i18n import T, es, num, ordinal, pct, value
 
 from aire import airindex
+from aire.moments import city_level
 from aire.theme import INDEX, MUTED, NIGHT, TEXT, haze, index_color
 
 ALL = "all"
@@ -59,34 +60,6 @@ def dot(color: str) -> str:
 
 
 # --- One moment, rated -------------------------------------------------------------------
-def by_area(blocks: dict[str, dict]) -> dict[str, dict[str, dict]]:
-    """neighbourhood -> pollutant -> {value, low, high}; the city's value for the particles."""
-    names = next((  # NO2 is always spread; ozone too, except on a night its stations failed
-        [r["name"] for r in b["barrios"]] for b in blocks.values() if b.get("barrios")), [])
-    out: dict[str, dict[str, dict]] = {n: {} for n in names}
-    for p, b in blocks.items():
-        if b.get("barrios"):
-            for r in b["barrios"]:
-                out[r["name"]][p] = {"value": r["estimate"], "low": r["low"], "high": r["high"]}
-        else:
-            for n in names:
-                out[n][p] = b["city"]
-    return out
-
-
-def rated(areas: dict[str, dict[str, dict]]) -> dict[str, dict]:
-    return {n: airindex.overall({p: v["value"] for p, v in ps.items()}) for n, ps in areas.items()}
-
-
-def city_level(ratings: dict[str, dict]) -> tuple[int, str, int]:
-    """(the rating most neighbourhoods have, what sets it in most of them, how many have it).
-    A tie goes to the worse rating, as in aire.analysis.pollutants.city_rating."""
-    levels = Counter(r["level"] for r in ratings.values())
-    top = max(levels, key=lambda k: (levels[k], k))
-    causes = Counter(r["cause"] for r in ratings.values() if r["level"] == top)
-    return top, causes.most_common(1)[0][0], levels[top]
-
-
 def headline(ratings: dict[str, dict], when: str) -> str:
     """The city in one sentence: "Fair in 125 of 128 neighbourhoods right now, mainly because
     of ozone." """

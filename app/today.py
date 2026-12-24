@@ -14,20 +14,18 @@ import html
 import pandas as pd
 from airmap import (
     advice,
-    city_level,
     dot,
     good_days,
     in_text,
     level_name,
     level_word,
     name_of,
-    rated,
     the,
 )
-from airmap import by_area as areas_of
 from i18n import T, es, joined, num, ordinal, pct, value
 
 from aire import airindex
+from aire.moments import by_area, by_station, city_level, rated
 from aire.theme import HAIRLINE, INDEX, MUTED, RAISED, SKY, TEXT, dim, index_color
 
 EU_DAILY_NO2 = 50.0  # EU daily limit from 2030
@@ -37,7 +35,7 @@ EU_DAILY_NO2 = 50.0  # EU daily limit from 2030
 def rate(blocks: dict[str, dict]) -> dict:
     """The city's rating for a moment: {level, cause, n, total, position}. `position` places
     the main pollutant's city average on the index, within the rating, for colours."""
-    ratings = rated(areas_of(blocks))
+    ratings = rated(by_area(blocks))
     level, cause, n = city_level(ratings)
     where = airindex.position(cause, blocks[cause]["city"]["value"])
     return {"level": level, "cause": cause, "n": n, "total": len(ratings),
@@ -259,7 +257,7 @@ def street_stats(name: str, now: dict | None, today: dict | None, year: dict | N
 
     out = []
     for blocks, when in ((now, T("Now")), (today, T("Today"))):
-        ps = areas_of(blocks).get(name) if blocks else None
+        ps = by_area(blocks).get(name) if blocks else None
         r = airindex.overall({p: v["value"] for p, v in ps.items()}) if ps else None
         if r:
             cause = T("{when}, mainly {cause} ({v} µg/m³)", when=when,
@@ -276,16 +274,6 @@ def street_stats(name: str, now: dict | None, today: dict | None, year: dict | N
 
 
 # --- Every station --------------------------------------------------------------------------------
-def by_station(blocks: dict[str, dict]) -> dict[str, dict]:
-    """station -> {code, type, values: {pollutant: {value, low, high}}}."""
-    out: dict[str, dict] = {}
-    for p in airindex.POLLUTANTS:
-        for s in blocks.get(p, {}).get("stations", []):
-            out.setdefault(s["name"], {"code": str(s["code"]), "type": s["type"], "values": {}})
-            out[s["name"]]["values"][p] = s
-    return out
-
-
 def station_frame(blocks: dict[str, dict], label: str) -> dict:
     """Every station on the index's common scale, placed by its worst pollutant."""
     rows = []

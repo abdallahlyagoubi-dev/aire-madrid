@@ -11,6 +11,7 @@ import pytest
 
 from aire import airindex
 from aire.analysis.pollutants import city_rating
+from aire.moments import by_area, rated
 
 APP = Path(__file__).resolve().parents[1] / "app"
 sys.path.insert(0, str(APP))
@@ -55,7 +56,7 @@ def test_today_and_the_map_give_the_same_rating():
     live = json.loads((APP.parent / "reports" / "live_forecast.json").read_text())
     for d in live["days"]:
         blocks = {"NO2": d, **d["pollutants"]}
-        ratings = airmap.rated(airmap.by_area(blocks))
+        ratings = rated(by_area(blocks))
         r = today.rate(blocks)
         assert airmap.level_name(r["level"]) in airmap.headline(ratings, "today")
         pol = list(airindex.POLLUTANTS)

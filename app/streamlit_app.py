@@ -82,6 +82,7 @@ from i18n import (
     day_name,
     es,
     init_language,
+    joined,
     lang,
     month_name,
     month_year,
@@ -109,6 +110,7 @@ from yearrail import year_rail
 
 from aire import airindex, config
 from aire.geo import area_of, to_km
+from aire.moments import by_area, forecast_days, rated
 from aire.skyline import haze_strength
 from aire.skyline import svg as skyline_svg
 from aire.streets import fold
@@ -505,13 +507,31 @@ def llm_key() -> str | None:
 
 
 # The free model allows about 100 requests a day for every visitor together (two per
-# question), so a question already answered on this data, by this code, is served from the cache.
-@st.cache_data(show_spinner=False, max_entries=500)
-def cached_answer(question: str, stamp: tuple):
+# question), so a question already answered on this data, by this code, is served from memory.
+@st.cache_resource(max_entries=2)
+def _answers(stamp: tuple) -> dict:
+    return {}
+
+
+def answer_to(question: str):
+    """The answer, from memory when it still holds: one about the past until the data is
+    refreshed, one about now, today or tomorrow until the next reading or forecast."""
     from aire.llm.ask import ask
     from aire.llm.client import OpenAICompatibleChat
+    from aire.llm.live_table import build
 
-    return ask(question, con=open_published(), model=OpenAICompatibleChat.from_env())
+    live = build(live_hour(), report("live_forecast"), madrid_today())
+    known = _answers((published_stamp(), _fingerprint, live.today.strftime("%Y-%m")))
+    stamp, answer = known.get(question, (None, None))
+    if answer is None or stamp not in (None, live.stamp):
+        with st.spinner(T("Writing and checking the query")):
+            answer = ask(question, con=open_published(), model=OpenAICompatibleChat.from_env(),
+                         live=live)
+        # A question it had to turn down may have an answer once the live data is back.
+        known[question] = (live.stamp if answer.live or answer.declined else None, answer)
+        if len(known) > 500:
+            known.pop(next(iter(known)))
+    return answer, live
 
 
 def madrid_today() -> dt.date:
@@ -557,19 +577,9 @@ def chart(fig: go.Figure) -> None:
 
 
 # --- Top bar --------------------------------------------------------------------------
-def map_moments(live: dict | None) -> dict[str, dict]:
-    """The forecast days, each as pollutant -> {city, stations, barrios}."""
-    out = {}
-    for d in (live or {}).get("days", []):
-        if d.get("barrios"):
-            out[d["date"]] = {"NO2": {"city": d["city"], "stations": d["stations"],
-                                      "barrios": d["barrios"]}, **d.get("pollutants", {})}
-    return out
-
-
 def todays_air() -> tuple[float | None, str]:
     """(today's place on the index, the skyline's note)."""
-    blocks = map_moments(report("live_forecast")).get(str(madrid_today()))
+    blocks = forecast_days(report("live_forecast")).get(str(madrid_today()))
     if not blocks:
         return None, T("Madrid's skyline. The haze behind it follows each day's air.")
     r = today_page.rate(blocks)
@@ -1023,7 +1033,7 @@ def headline() -> str:
 def show_today() -> None:
     live = report("live_forecast")
     today = madrid_today()
-    moments = map_moments(live)
+    moments = forecast_days(live)
     if not moments:
         page(headline(), T("Tonight's forecast hasn't been made yet."))
         return
@@ -1265,7 +1275,7 @@ def show_map() -> None:
          T("The air in each of Madrid's 128 neighbourhoods: now, today, tomorrow and since 2014. "
            "Tap one, or search a street."))
     today = madrid_today()
-    days = {d: b for d, b in map_moments(report("live_forecast")).items() if d >= str(today)}
+    days = {d: b for d, b in forecast_days(report("live_forecast")).items() if d >= str(today)}
     left, right = st.columns([3, 2], gap="large")
     with left:
         search_box("map_search", names, T("Search a street or neighbourhood"))
@@ -1318,8 +1328,8 @@ def show_map_moment(pollutant: str, blocks: dict[str, dict], when: str, *, measu
                     name: str | None, place: dict | None, pin: tuple[float, float] | None,
                     latest: dict, left, right, dots: bool) -> None:
     """The map now, today or tomorrow, for one pollutant or for all of them together."""
-    areas = airmap.by_area(blocks)
-    ratings = airmap.rated(areas)
+    areas = by_area(blocks)
+    ratings = rated(areas)
     where = {r.station_name: {"longitude": r.longitude, "latitude": r.latitude,
                               "station_type": r.station_type}
              for r in q("select station_name, station_type, longitude, latitude from dim_station")
@@ -1963,6 +1973,10 @@ def show_insights() -> None:
 
 
 # --- Ask ------------------------------------------------------------------------------
+def day_and_year(d: dt.date) -> str:
+    return f"{day_month(d)} {d.year}" if not es() else f"{day_month(d)} de {d.year}"
+
+
 def scorecard(ev: dict) -> None:
     a, d, r = ev["answer"], ev["declined"], ev["rejected"]
     run = pd.Timestamp(ev["run_at"]).tz_convert("Europe/Madrid")
@@ -1981,8 +1995,7 @@ def scorecard(ev: dict) -> None:
         f'<span class="v">{of(r)}</span><span class="s">{T("blocked")}</span></div></div>'
         '<p class="note">' + T("The same questions are asked every month and each answer checked "
                                "against a known one. Last run {date}, model {model}.",
-                               date=f"{day_month(run.date())} {run.year}" if not es()
-                               else f"{day_month(run.date())} de {run.year}",
+                               date=day_and_year(run.date()),
                                model=html.escape(ev["model"].split("/")[-1])) + "</p>",
         unsafe_allow_html=True)
     misses = [rec for rec in ev["records"] if not rec["passed"]]
@@ -1994,9 +2007,31 @@ def scorecard(ev: dict) -> None:
                     st.code(rec["sql"], language="sql")
 
 
+def coverage(live) -> str:
+    """The reply to a question the data can't answer: what it does cover at this moment."""
+    first, last = q("select min(measured_on) as f, max(measured_on) as l "
+                    "from fct_daily_measurement").iloc[0]
+    has = [T("every day from {first} to {last}", first=first.year, last=day_and_year(last))]
+    if "now" in live.moments:
+        has.append(T("the air right now"))
+    ahead = [m for m in live.moments if m != "now"]
+    if ahead:
+        has.append(T("the forecast for today and tomorrow") if len(ahead) == 2 else
+                   T("the forecast for today") if ahead == ["today"] else
+                   T("the forecast for tomorrow"))
+    said = T("The data can't answer that. It covers {what}.", what=joined(has))
+    if ahead == ["today"]:
+        said += " " + T("Tomorrow's forecast comes out during the night.")
+    if "now" not in live.moments:
+        said += " " + T("The city's live readings aren't available at the moment: try again in a "
+                        "few minutes.")
+    return said
+
+
 def show_ask() -> None:
     page(T("Ask the data"),
-         T("Ask in plain English, or Spanish. A language model writes the database query, the "
+         T("Ask in plain English, or Spanish, about any day since 2014, the air right now, or "
+           "the forecast for today and tomorrow. A language model writes the database query, the "
            "query is checked before it runs, and every number in the answer is checked against "
            "the result."))
     enabled = bool(llm_key()) or "localhost" in os.environ.get("AIRE_LLM_BASE_URL", "")
@@ -2010,10 +2045,14 @@ def show_ask() -> None:
     question = st.text_input("Question", key="question", label_visibility="collapsed",
                              placeholder=T("Which station had the highest NO2 in 2025?"),
                              disabled=not enabled)
-    st.pills("Try", [T("Which month of 2025 had the cleanest air?"),
+    # There is no forecast for tomorrow between midnight and the nightly run.
+    tomorrow = str(madrid_today() + dt.timedelta(days=1))
+    st.pills("Try", [T("What is the most polluted station today?"),
+                     *([T("What will the air be like tomorrow?")]
+                       if tomorrow in forecast_days(report("live_forecast")) else []),
+                     T("Which month of 2025 had the cleanest air?"),
                      T("Which station had the most days with too much ozone in 2025?"),
-                     T("How many stations met the 2030 NO2 limit in 2025?"),
-                     T("NO2 on weekdays vs weekends in 2025")],
+                     T("How many stations met the 2030 NO2 limit in 2025?")],
              key="example", on_change=use_example, disabled=not enabled,
              label_visibility="collapsed")
     if not enabled:
@@ -2021,7 +2060,7 @@ def show_ask() -> None:
             "Switched off on this copy: add a free Groq or Gemini key as "
             "<code>AIRE_LLM_API_KEY</code> to turn it on.") + "</p>", unsafe_allow_html=True)
     asked = st.session_state.setdefault("questions_asked", 0)
-    answer = None
+    answer = live = None
     if question and asked >= MAX_QUESTIONS_PER_SESSION:
         st.warning(T("This public demo answers {n} questions per visit, to stay within the free "
                      "language-model quota.", n=MAX_QUESTIONS_PER_SESSION))
@@ -2030,16 +2069,17 @@ def show_ask() -> None:
 
         st.session_state.questions_asked = asked + 1
         try:
-            with st.spinner(T("Writing and checking the query")):
-                answer = cached_answer(" ".join(question.split()),
-                                       (published_stamp(), _fingerprint))
+            answer, live = answer_to(" ".join(question.split()))
         except QuotaExhausted:
             st.error(T("Today's free language-model quota is used up; it refills within 24 hours."))
         except Exception as exc:  # noqa: BLE001 - provider down, bad key...
             st.error(T("The language model didn't respond. Try again in a minute.")
                      + f" ({type(exc).__name__})")
     if answer is not None:
-        if answer.ok:
+        if answer.declined:
+            st.markdown(f'<p class="answer">{html.escape(coverage(live))}</p>',
+                        unsafe_allow_html=True)
+        elif answer.ok:
             text = answer.text.replace(" ", " ").replace(" ", " ")
             st.markdown(f'<p class="answer">{html.escape(text)}</p>', unsafe_allow_html=True)
             if answer.unverified_numbers:

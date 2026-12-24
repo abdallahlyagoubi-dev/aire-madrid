@@ -6,7 +6,7 @@ name: Score the AI
 # When: monthly, the night after the data refresh (the gold answers are queries, so they
 # follow the new data), and by hand from the Actions tab after changing the prompt.
 # Not on every push: Groq's free plan allows about 100 requests a day, the run needs
-# about 60, and the public demo shares the same quota. 04:23 in Madrid is when the demo
+# about 65, and the public demo shares the same quota. 04:23 in Madrid is when the demo
 # is least used.
 #
 # Needs a GROQ_API_KEY repository secret (Settings > Secrets and variables > Actions).

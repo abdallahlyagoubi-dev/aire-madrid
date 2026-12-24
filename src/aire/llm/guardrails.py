@@ -158,6 +158,17 @@ def lint_sql(checked: CheckedSQL) -> None:
             "Ozone's limits (120 and 100 µg/m³) are for the day's highest 8-hour mean. Use "
             "fct_ozone_daily.max_8h_mean; the ozone in the other tables is a 24-hour mean."
         )
+    if config.LIVE_TABLE in checked.tables:
+        if "pollutant" not in columns:
+            raise LintError(
+                "live_air has one row per place AND pollutant. Filter on pollutant: 'overall' "
+                "when the question names none, otherwise 'NO2', 'O3', 'PM10' or 'PM2.5'."
+            )
+        if not columns & {"place_type", "place"}:
+            raise LintError(
+                "live_air mixes stations, neighbourhoods and the whole city. Filter on "
+                "place_type ('station', 'neighbourhood' or 'city') or on place."
+            )
     if "mart_annual_compliance" in checked.tables:
         # Found in the live app: "met the EU 2030 annual limit" was answered without a
         # metric filter, mixing annual-mean and daily-mean checks (18 instead of 6).

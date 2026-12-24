@@ -444,18 +444,33 @@ ES: dict[str, str] = {
 
     # --- Ask ------------------------------------------------------------------------------
     "Ask the data": "Pregunta a los datos",
-    "Ask in plain English, or Spanish. A language model writes the database query, the query is "
+    "Ask in plain English, or Spanish, about any day since 2014, the air right now, or the "
+    "forecast for today and tomorrow. A language model writes the database query, the query is "
     "checked before it runs, and every number in the answer is checked against the result.":
-        "Pregunta con tus palabras, en español o en inglés. Un modelo de lenguaje escribe la "
+        "Pregunta con tus palabras, en español o en inglés, por cualquier día desde 2014, por el "
+        "aire de ahora mismo o por la previsión de hoy y mañana. Un modelo de lenguaje escribe la "
         "consulta a la base de datos, la consulta se revisa antes de ejecutarse y cada número de "
         "la respuesta se coteja con el resultado.",
+    "What is the most polluted station today?": "¿Cuál es la estación más contaminada hoy?",
+    "What will the air be like tomorrow?": "¿Cómo será el aire mañana?",
+    "every day from {first} to {last}": "todos los días desde {first} hasta el {last}",
+    "the air right now": "el aire de ahora mismo",
+    "the forecast for today and tomorrow": "la previsión de hoy y mañana",
+    "the forecast for today": "la previsión de hoy",
+    "the forecast for tomorrow": "la previsión de mañana",
+    "The data can't answer that. It covers {what}.":
+        "Los datos no pueden responder a eso. Incluyen {what}.",
+    "Tomorrow's forecast comes out during the night.":
+        "La previsión de mañana sale durante la noche.",
+    "The city's live readings aren't available at the moment: try again in a few minutes.":
+        "Ahora mismo no se puede acceder a las lecturas en directo de la ciudad: vuelve a "
+        "intentarlo en unos minutos.",
     "Which station had the most days with too much ozone in 2025?":
         "¿Qué estación tuvo más días con demasiado ozono en 2025?",
     "Which month of 2025 had the cleanest air?": "¿Qué mes de 2025 tuvo el aire más limpio?",
     "Which station had the highest NO2 in 2025?": "¿Qué estación tuvo el NO2 más alto en 2025?",
     "How many stations met the 2030 NO2 limit in 2025?":
         "¿Cuántas estaciones cumplieron en 2025 el límite de NO2 de 2030?",
-    "NO2 on weekdays vs weekends in 2025": "NO2 entre semana frente al fin de semana en 2025",
     "Switched off on this copy: add a free Groq or Gemini key as <code>AIRE_LLM_API_KEY</code> to "
     "turn it on.":
         "Desactivado en esta copia: añade una clave gratuita de Groq o Gemini como "

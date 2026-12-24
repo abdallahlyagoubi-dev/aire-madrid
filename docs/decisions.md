@@ -371,3 +371,22 @@ the NO₂. A plane plus that term cuts the average error over 12 yearly averages
   four pollutants, so the page says a station without ozone can look better than its streets.
 * **Trends no longer answers "yes".** NO₂ is down by a third and days with too much ozone have
   doubled, so the answer is "mostly", with both numbers.
+
+## 26. "Ask the data" knows about today
+
+* **What was wrong.** "What is the most polluted station today?" had no answer: the published
+  history ends with the last month the city has checked, 24 days earlier.
+* **A table, not a second assistant.** The latest hour and the forecast become one more table
+  (`live_air`), built for each question. The query rules, the retry, the number check and the
+  query shown under the answer all apply to it unchanged.
+* **The same functions as the pages.** The rating of a place is computed in one module
+  (`aire.moments`) used by Today, Map and Ask, and a test compares them on the published
+  forecast. An assistant that disagreed with the map beside it would be worse than none.
+* **"Today" means the forecast for the whole day**, as on the first page, and the last reading
+  comes with it. The sentence must say which is which.
+* **What is missing is left out of the table.** After midnight there is no forecast for
+  tomorrow until the nightly run, and the city's feed can be down. The columns then don't
+  exist, the model is told so, and the page says what the data covers. Days between the end
+  of the history and today are turned down too: nothing here holds them.
+* **Remembered for as long as it is true.** Answers about the past are kept until the monthly
+  refresh. Answers about now are kept until the next reading, to spare the free quota.

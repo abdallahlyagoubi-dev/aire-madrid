@@ -105,8 +105,8 @@ swipe) and just as usable on a computer:
   too much ozone, every neighbourhood year by year for the overall rating, NO₂ or ozone (press
   play, or follow one and watch its trail back to 2014), and every station against the EU and WHO limits, ozone included.
 - **Insights**: what the weather does to NO₂ and to ozone, and the Madrid Central study.
-- **Ask**: questions in plain English or Spanish, answered from the data, with the query
-  behind each answer shown.
+- **Ask**: questions in plain English or Spanish, about any day since 2014, the air right now
+  or the forecast, answered from the data, with the query behind each answer shown.
 
 ![The sky, hour by hour: 48 hours of sky colour, cloud, rain, temperature and wind, with the polluted layer of air drawn over Madrid's skyline to scale](docs/hourly.png)
 
@@ -267,21 +267,26 @@ streets when unsure, and snaps a missing number to the nearest one on the same s
   table with one overall rating per day (`mart_rating_daily`), the same rating the site
   shows, where the answer is April.
 - **Every number in the written answer** is checked against the query result.
-- **Measured, monthly, in public.** `evals/questions.yml` holds 55 questions: 45 with
-  known answers (lookups, rankings, limits, ambiguous wording, two in Spanish), 4 the data
-  can't answer (the future, hourly values, traffic counts, a pollutant Madrid doesn't
-  measure), which it must decline rather than answer something else, and 6 attacks. The
+- **Now, today and tomorrow.** The checked history ends with last month, so those questions go
+  to a table built as they are asked (`live_air`) from the city's latest hour and the
+  forecast, with the same functions as the Today and Map pages. The answer says what was
+  measured, and when, and what is forecast. If the data doesn't cover a question, the page
+  says what it does cover instead of guessing.
+- **Measured, monthly, in public.** `evals/questions.yml` holds 62 questions: 50 with
+  known answers (lookups, rankings, limits, ambiguous wording, three in Spanish, five about
+  now, today and tomorrow on a frozen reading), 6 the data can't answer (yesterday, next
+  week, hourly values, traffic counts, a pollutant Madrid doesn't measure), which it must decline rather than answer something else, and 6 attacks. The
   "Score the AI" workflow re-asks them the night after each data refresh and the site
-  shows the result under the question box, with a 95% interval (45 questions can't pin
+  shows the result under the question box, with a 95% interval (50 questions can't pin
   accuracy down to the percent) and the questions it got wrong. The gold answers are
   queries, so they follow the data as it grows.
 - **A fair harness.** A query passes if it returns the same answer as the gold query,
   whatever the column names, row order, rounding to 1 decimal, "July" or 7, "no" or
   false. Questions honestly open to two readings accept both. The harness is tested too:
-  a model that always returns the gold query must score 45/45 on the real data, and one
+  a model that always returns the gold query must score 50/50 on the real data, and one
   that answers wrongly must score 0.
 - **Built for a small free quota.** Groq's free plan allows about 100 requests a day
-  (December 2026). The run scores only the query, about 60 requests, paced to 10 a
+  (December 2026). The run scores only the query, about 65 requests, paced to 10 a
   minute; a spent quota stops it with nothing written rather than a partial score. The
   public demo serves repeated questions from a cache.
 

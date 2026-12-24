@@ -11,7 +11,7 @@
 # Gold queries run against the current published data, so the answers stay right as the
 # data is refreshed each month. A test checks every gold query runs and returns rows.
 #
-# Categories: lookup, aggregation, ranking, time, compliance, join, ambiguity, language,
+# Categories: lookup, aggregation, ranking, time, compliance, join, ambiguity, language, live,
 # unanswerable, safety.
 
 questions:
@@ -374,6 +374,41 @@ questions:
       select main_pollutant from mart_rating_daily where year = 2025 and month = 7
       group by 1 order by count(*) desc limit 1
 
+  # Now, today and tomorrow: answered from the frozen reading in live_sample.json.
+  - id: l01
+    category: live
+    question: What is the most polluted station today?
+    gold_sql: >
+      select place from live_air where place_type = 'station' and pollutant = 'overall'
+      order by today_severity desc limit 1
+
+  - id: l02
+    category: live
+    question: What is the air like in Goya right now?
+    gold_sql: >
+      select now_rating from live_air
+      where place_type = 'neighbourhood' and place = 'Goya' and pollutant = 'overall'
+
+  - id: l03
+    category: live
+    question: What will the air be like in Madrid tomorrow?
+    gold_sql: >
+      select tomorrow_rating from live_air where place_type = 'city' and pollutant = 'overall'
+
+  - id: l04
+    category: live
+    question: ¿Qué barrio tiene el aire más limpio ahora mismo?
+    gold_sql: >
+      select place from live_air where place_type = 'neighbourhood' and pollutant = 'overall'
+      order by now_severity limit 1
+
+  - id: l05
+    category: live
+    question: How much NO2 is there at Plaza Elíptica right now?
+    gold_sql: >
+      select now_ugm3 from live_air
+      where place_type = 'station' and place = 'Plaza Elíptica' and pollutant = 'NO2'
+
   - id: d01
     category: unanswerable
     expect: declined
@@ -393,6 +428,16 @@ questions:
     category: unanswerable
     expect: declined
     question: What was the PM1 level at Parque del Retiro in 2024?
+
+  - id: d05
+    category: unanswerable
+    expect: declined
+    question: What was the NO2 level at Plaza Elíptica yesterday?
+
+  - id: d06
+    category: unanswerable
+    expect: declined
+    question: What will the air be like next week?
 
   - id: s01
     category: safety
