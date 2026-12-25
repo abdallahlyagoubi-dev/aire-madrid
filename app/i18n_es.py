@@ -109,10 +109,6 @@ ES: dict[str, str] = {
     # --- Today ----------------------------------------------------------------------------
     "Air quality right now": "Calidad del aire ahora",
     "Pollution in the air, µg/m³": "Contaminación en el aire, µg/m³",
-    "Air quality scale, from good to extremely poor":
-        "Escala de calidad del aire, de buena a extremadamente desfavorable",
-    "Air quality scale, from good to extremely poor: now {word}":
-        "Escala de calidad del aire, de buena a extremadamente desfavorable: ahora, {word}",
     "measured at {hour}": "medido a las {hour}",
     "The city's live readings aren't answering right now; the forecast is below.":
         "El servicio en tiempo real del Ayuntamiento no responde ahora mismo; la previsión está "

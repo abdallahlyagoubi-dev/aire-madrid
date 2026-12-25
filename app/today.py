@@ -10,8 +10,6 @@ Functions here only turn numbers into words and pictures; streamlit_app.py lays 
 from __future__ import annotations
 
 import html
-import random
-from functools import lru_cache
 
 import pandas as pd
 from airmap import (
@@ -28,7 +26,7 @@ from i18n import T, es, joined, num, ordinal, pct, value
 
 from aire import airindex
 from aire.moments import by_area, by_station, city_level, rated
-from aire.theme import HAIRLINE, INDEX, MUTED, NIGHT, RAISED, SKY, TEXT, dim, index_color
+from aire.theme import HAIRLINE, INDEX, MUTED, RAISED, SKY, TEXT, dim, index_color
 
 EU_DAILY_NO2 = 50.0  # EU daily limit from 2030
 
@@ -224,48 +222,12 @@ def pollutant_rows(blocks: dict[str, dict], cause: str | None, ranges: bool) -> 
     return f'<ul class="pols">{"".join(rows)}</ul>'
 
 
-@lru_cache(maxsize=1)
-def _grains() -> str:
-    """The particles of the air band: few in clean air, thick in dirty air, coloured by their
-    place on the index. Placed in percent, so they stay round at any width."""
-    rng, shades = random.Random(7), 18
-    dots: list[list[str]] = [[] for _ in range(shades)]
-    while sum(map(len, dots)) < 470:
-        x, y = rng.random(), rng.gauss(0.5, 0.27)
-        if not 0.07 < y < 0.93 or rng.random() > 0.05 + 0.95 * x ** 1.7:
-            continue
-        r = 0.7 + rng.random() * (0.7 + 1.3 * x)
-        dots[int(x * shades)].append(f'<circle cx="{x * 100:.1f}%" cy="{y * 100:.0f}%" r="{r:.1f}" '
-                                     f'opacity=".{rng.randint(38, 95)}"/>')
-    return "".join(f'<g fill="{index_color((i + 0.5) / shades * 6)}">{"".join(d)}</g>'
-                   for i, d in enumerate(dots))
-
-
-def air_band(r: dict | None) -> str:
-    """From clean air to the dirtiest: the European index as a strip of air, with a mark where
-    Madrid is. It shows at a glance that the page's words rate pollution, not the weather."""
-    here, names = "", ""
-    if r:
-        here = (f'<i class="here" style="left:{r["position"] / 6 * 100:.1f}%;'
-                f'--c:{INDEX[r["level"]]}"></i>')
-    for i in range(len(INDEX)):
-        names += f'<span{" class=on" if r and i == r["level"] else ""}>{level_name(i)}</span>'
-    label = (T("Air quality scale, from good to extremely poor: now {word}",
-               word=level_name(r["level"]).lower()) if r else
-             T("Air quality scale, from good to extremely poor"))
-    return (f'<div class="airband" role="img" aria-label="{html.escape(label)}"><div class="air">'
-            f'<svg aria-hidden="true">{_grains()}</svg>{here}</div>'
-            f'<div class="steps" aria-hidden="true">{names}</div></div>')
-
-
 def now_strip(hour: dict | None, *, waiting: bool = False) -> str:
     """The city's latest hour, across the top of the page."""
     if hour is None:
         text = (T("Reading the city's stations…") if waiting else
                 T("The city's live readings aren't answering right now; the forecast is below."))
-        return (f'<div class="nowbar empty{" waiting" if waiting else ""}">'
-                f'<div class="nrow"><span>{text}</span></div>'
-                f'{air_band(None)}</div>')
+        return f'<div class="nowbar empty"><span>{text}</span></div>'
     blocks, at = hour["pollutants"], pd.Timestamp(hour["ends_at"])
     r = rate(blocks)
     cells = "".join(
@@ -274,13 +236,15 @@ def now_strip(hour: dict | None, *, waiting: bool = False) -> str:
         f'<em>{dot(INDEX[airindex.level(p, blocks[p]["city"]["value"])])}'
         f'{level_word(airindex.level(p, blocks[p]["city"]["value"]))}</em></div>'
         for p in airindex.POLLUTANTS if p in blocks)
-    return (f'<div class="nowbar"><div class="nrow"><div class="nw"><span class="nt">'
+    c = INDEX[r["level"]]  # the card is the air: it takes the rating's colour, on the rating's side
+    return (f'<div class="nowbar air" style="--air1:{c}70;--air2:{c}2E;--air0:{c}00;--edge:{c}55">'
+            f'<div class="nw"><span class="nt">'
             f'{T("Air quality right now")}'
             f'<small>{T("measured at {hour}", hour=f"{at:%H:%M}")}</small></span>'
             f'<b class="nword"><i style="background:{INDEX[r["level"]]}"></i>{level_name(r["level"])}</b>'
             f'<span class="nc">{because(r)}, {spread_of(r)}</span></div>'
             f'<div class="nq"><span class="nu">{T("Pollution in the air, µg/m³")}</span>'
-            f'<div class="np">{cells}</div></div></div>{air_band(r)}</div>')
+            f'<div class="np">{cells}</div></div></div>')
 
 
 def day_body(day: dict, blocks: dict[str, dict], r: dict, *, main: bool) -> dict[str, str]:
@@ -403,37 +367,17 @@ def skill_table(no2: dict | None, others: dict | None, live: dict) -> str:
             f'</th><th class="r">{T("Live so far")}</th></tr></thead><tbody>{body}</tbody></table>')
 
 
-# the haze behind the particles, in each rating's own colour
-_AIR = ", ".join(f"{c}{alpha} {(i + 0.5) / 6 * 100:.1f}%" for i, (c, alpha) in enumerate(
-    zip(INDEX, ("4D", "3D", "3B", "47", "54", "61"), strict=True)))
-
 CSS = f"""
-.nowbar {{ background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 18px;
-  padding: 20px 26px 17px; margin: 0 0 1rem; box-sizing: border-box; }}
-.nowbar .nrow {{ display: flex; align-items: center; justify-content: space-between; gap: 18px 40px;
-  min-height: 94px; }}
+.nowbar {{ display: flex; align-items: center; justify-content: space-between; gap: 18px 40px;
+  background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 18px; padding: 18px 26px;
+  margin: 0 0 1rem; min-height: 136px; box-sizing: border-box; }}
+.nowbar.air {{ border-color: var(--edge); background: {RAISED};
+  background: radial-gradient(ellipse 54% 190% at 0% 50%, var(--air1), var(--air2) 48%, var(--air0)),
+    {RAISED}; }}
+.nowbar.air .nc, .nowbar.air .nt small {{ color: #CDD7DF; }}
 .nowbar .nq {{ flex: 0 0 auto; }}
 .nowbar .nu {{ display: block; color: {MUTED}; font-size: 0.84rem; margin: 0 0 7px 18px; }}
 
-/* the air band: particles thicken from clean to dirty air, and the mark is Madrid now */
-.airband {{ margin-top: 17px; }}
-.airband .air {{ position: relative; height: 38px; border-radius: 19px; background: {NIGHT};
-  background: linear-gradient(90deg, {_AIR}), {NIGHT}; }}
-.airband svg {{ position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 19px;
-  overflow: hidden; }}
-.airband svg g {{ animation: air-drift 11s ease-in-out infinite alternate; }}
-.airband svg g:nth-child(3n+1) {{ animation-duration: 15s; animation-direction: alternate-reverse; }}
-.airband svg g:nth-child(3n) {{ animation-duration: 19s; }}
-@keyframes air-drift {{ from {{ transform: translate(-5px, 1.5px); }}
-  to {{ transform: translate(6px, -1.5px); }} }}
-@media (prefers-reduced-motion: reduce) {{ .airband svg g {{ animation: none; }} }}
-.airband .here {{ position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px;
-  border-radius: 50%; background: var(--c); border: 2.5px solid {TEXT}; box-sizing: border-box;
-  box-shadow: 0 0 0 4px rgba(14, 26, 38, 0.55), 0 0 26px 5px var(--c); }}
-.airband .steps {{ display: grid; grid-template-columns: repeat(6, 1fr); margin-top: 8px; }}
-.airband .steps span {{ color: {MUTED}; font-size: 0.8rem; line-height: 1.25; text-align: center;
-  padding: 0 4px; }}
-.airband .steps .on {{ color: {TEXT}; font-weight: 600; }}
 .nowbar.empty {{ color: {MUTED}; }}
 .nowbar .nw {{ display: flex; flex-direction: column; min-width: 0; }}
 .nowbar .nt {{ color: {TEXT}; font-size: 0.95rem; font-weight: 600; }}
@@ -486,17 +430,10 @@ table.lim.four th.st small {{ color: {MUTED}; font-size: 0.74rem; margin-left: 4
 table.lim.four tr.pick th.st {{ color: {SKY}; }}
 .tests.skill {{ max-width: 700px; }}
 @media (max-width: 760px) {{
-  /* one column: the rating, the band it sits on, then the four pollutants */
-  .nowbar {{ display: flex; flex-direction: column; padding: 18px; gap: 17px; }}
-  .nowbar .nrow {{ display: contents; }}
-  .nowbar.waiting {{ min-height: 316px; }}  /* so the page doesn't jump when the reading lands */
-  .nowbar .airband {{ order: 1; margin-top: 0; }}
-  .nowbar .nq {{ order: 2; }}
+  .nowbar {{ flex-direction: column; align-items: stretch; padding: 18px; gap: 16px; }}
+  .nowbar.air {{ background: radial-gradient(ellipse 125% 58% at 0% 0%, var(--air1), var(--air2) 50%,
+    var(--air0)), {RAISED}; }}
   .nowbar .nu {{ margin-left: 0; }}
-  .airband .steps {{ display: flex; justify-content: space-between; }}
-  .airband .steps span {{ display: none; padding: 0; }}
-  .airband .steps span:first-child, .airband .steps span:last-child {{ display: block; }}
-  .airband svg circle:nth-child(3n) {{ display: none; }}
   .nowbar .np {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }}
   .nowbar .np > div {{ padding-left: 9px; }}
   .nowbar .np > div:first-child {{ padding-left: 0; border-left: none; }}
