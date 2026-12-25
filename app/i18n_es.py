@@ -52,10 +52,14 @@ ES: dict[str, str] = {
     "in every neighbourhood": "en todos los barrios",
     "in {n} of {total} neighbourhoods": "en {n} de {total} barrios",
     "mainly {cause}": "sobre todo {cause}",
-    "{when}'s forecast is <strong>{word}</strong>": "{when}, calidad del aire <strong>{word}</strong>",
-    " and {then}'s is <strong>{word}</strong>": "; {then}, <strong>{word}</strong>",
+    "How clean is Madrid’s air today?": "¿Cómo está hoy el aire de Madrid?",
+    "Air quality is forecast to be {days}.": "Se espera una calidad del aire {days}.",
+    "Air quality forecast: {days}.": "Previsión de la calidad del aire: {days}.",
     ", mainly because of {cause}": ", sobre todo por {cause}",
-    ", both mainly because of {cause}": ". Los dos días, sobre todo por {cause}",
+    ", both mainly because of {cause}": ", los dos días sobre todo por {cause}",
+    "NO₂ from traffic": "el NO₂ del tráfico",
+    "PM10 particles": "las partículas PM10",
+    "fine particles (PM2.5)": "las partículas finas (PM2.5)",
     "Every pollutant is within the WHO's daily guidelines.":
         "Todos los contaminantes están dentro de las guías diarias de la OMS.",
     "Above the WHO's daily guideline: {list}.": "Por encima de la guía diaria de la OMS: {list}.",
@@ -103,7 +107,12 @@ ES: dict[str, str] = {
         "Previsión para hoy: <b>{word}</b>, {cause}. La bruma tras el perfil de la ciudad la sigue.",
 
     # --- Today ----------------------------------------------------------------------------
-    "Right now": "Ahora mismo",
+    "Air quality right now": "Calidad del aire ahora",
+    "Pollution in the air, µg/m³": "Contaminación en el aire, µg/m³",
+    "Air quality scale, from good to extremely poor":
+        "Escala de calidad del aire, de buena a extremadamente desfavorable",
+    "Air quality scale, from good to extremely poor: now {word}":
+        "Escala de calidad del aire, de buena a extremadamente desfavorable: ahora, {word}",
     "measured at {hour}": "medido a las {hour}",
     "The city's live readings aren't answering right now; the forecast is below.":
         "El servicio en tiempo real del Ayuntamiento no responde ahora mismo; la previsión está "

@@ -123,3 +123,45 @@ def test_the_trends_dots_tell_the_two_stories():
     assert mean["NO2"][1] < mean["NO2"][0]      # cleaner
     assert mean["O3"][1] > 2 * mean["O3"][0]    # worse
     assert mean["all"][1] > 2 * mean["all"][0]  # more fair days
+
+
+# --- The first sentence and the band of air: they have to say what the page is about ------------
+def _r(level: int, cause: str = "NO2", position: float | None = None) -> dict:
+    return {"level": level, "cause": cause, "n": 100, "total": 128,
+            "position": level + 0.5 if position is None else position}
+
+
+@pytest.mark.parametrize("ratings, said", [
+    ((_r(2), _r(2)), "moderate today and tomorrow, mainly because of NO₂ from traffic."),
+    ((_r(1), _r(3)), "fair today and poor tomorrow, both mainly because of NO₂ from traffic."),
+    ((_r(1, "O3"), _r(3)),
+     "fair today, mainly because of ozone, and poor tomorrow, mainly because of NO₂ from traffic."),
+    ((_r(2, "PM10"), _r(2, "PM2.5")), "moderate today, mainly because of PM10 particles, and moderate "
+                                      "tomorrow, mainly because of fine particles (PM2.5)."),
+    ((_r(0), _r(0, "O3")), "good today and tomorrow."),  # nothing to blame in clean air
+    ((_r(0), _r(2)), "good today and moderate tomorrow, mainly because of NO₂ from traffic."),
+    ((_r(2),), "moderate today, mainly because of NO₂ from traffic."),  # no forecast for tomorrow
+])
+def test_the_first_sentence_says_air_quality(ratings, said):
+    text = today.lede(list(zip(("today", "tomorrow"), ratings, strict=False)))
+    assert text.replace("<strong>", "").replace("</strong>", "") == \
+        f"Air quality is forecast to be {said}"
+
+
+def test_an_old_forecast_isnt_called_a_forecast_of_today():
+    assert today.lede([("yesterday", _r(3))], stale=True).startswith("Air quality forecast: ")
+
+
+def test_the_mark_on_the_band_sits_on_the_rating():
+    for level, name in enumerate(("Good", "Fair", "Moderate", "Poor", "Very poor", "Extremely poor")):
+        band = today.air_band(_r(level, position=level + 0.25))
+        assert f"left:{(level + 0.25) / 6 * 100:.1f}%" in band
+        assert f'<span class=on>{name}</span>' in band and band.count("class=on") == 1
+    assert 'class="here"' not in today.air_band(None)  # no reading, no mark
+
+
+def test_dirtier_air_has_more_particles():
+    xs = [float(c.split('"')[1].rstrip("%")) for c in today._grains().split("<circle ")[1:]
+          for c in [c[c.index("cx="):]]]
+    sixths = np.histogram(xs, bins=6, range=(0, 100))[0]
+    assert list(sixths) == sorted(sixths) and sixths[-1] > 10 * max(sixths[0], 1)
