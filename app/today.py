@@ -54,21 +54,35 @@ def because(r: dict) -> str:
     return T("mainly {cause}", cause=in_text(r["cause"])) if r["level"] else T("every pollutant is low")
 
 
-def lede(when: str, r: dict, after: tuple[str, dict] | None) -> str:
-    """Today's rating and tomorrow's, in a sentence."""
-    def cause(x: dict) -> str:
-        return T(", mainly because of {cause}", cause=the(x["cause"])) if x["level"] else ""
+def source(pollutant: str) -> str:
+    """The pollutant after "because of", with what it is or where it comes from: the first
+    sentence of the site can't count on anyone knowing what NO₂ or PM2.5 mean."""
+    return {"NO2": T("NO₂ from traffic"), "PM10": T("PM10 particles"),
+            "PM2.5": T("fine particles (PM2.5)")}.get(pollutant) or the(pollutant)
 
-    text = T("{when}'s forecast is <strong>{word}</strong>", when=when,
-             word=level_name(r["level"]).lower())
-    if after is None:
-        return f"{text}{cause(r)}."
-    then, x = after
-    follows = T(" and {then}'s is <strong>{word}</strong>", then=then.lower(),
-                word=level_name(x["level"]).lower())
-    if r["level"] and x["level"] and r["cause"] == x["cause"]:
-        return f'{text}{follows}{T(", both mainly because of {cause}", cause=the(r["cause"]))}.'
-    return f"{text}{cause(r)}{',' if r['level'] and not es() else ''}{follows}{cause(x)}."
+
+def lede(days: list[tuple[str, dict]], stale: bool = False) -> str:
+    """Today's air quality and tomorrow's, in a sentence. `days`: ("today", rating), ..."""
+    def word(r: dict) -> str:
+        return f'<strong>{level_name(r["level"]).lower()}</strong>'
+
+    def cause(r: dict) -> str:
+        return T(", mainly because of {cause}", cause=source(r["cause"])) if r["level"] else ""
+
+    ratings = [r for _, r in days]
+    one_level = len({r["level"] for r in ratings}) == 1
+    one_cause = len({r["cause"] for r in ratings}) == 1 or not any(r["level"] for r in ratings)
+    if one_level and one_cause:
+        said = f"{word(ratings[0])} {joined([when for when, _ in days])}{cause(ratings[0])}"
+    elif one_cause and all(r["level"] for r in ratings):
+        said = (joined([f"{word(r)} {when}" for when, r in days])
+                + T(", both mainly because of {cause}", cause=source(ratings[0]["cause"])))
+    else:
+        parts = [f"{word(r)} {when}{cause(r)}" for when, r in days]
+        comma = "," if cause(ratings[0]) and not es() else ""
+        said = f"{parts[0]}{comma}{T(' and ')}{parts[1]}"
+    return (T("Air quality forecast: {days}.", days=said) if stale else
+            T("Air quality is forecast to be {days}.", days=said))
 
 
 # --- Why the main pollutant is high or low --------------------------------------------------
@@ -224,11 +238,15 @@ def now_strip(hour: dict | None, *, waiting: bool = False) -> str:
         f'<em>{dot(INDEX[airindex.level(p, blocks[p]["city"]["value"])])}'
         f'{level_word(airindex.level(p, blocks[p]["city"]["value"]))}</em></div>'
         for p in airindex.POLLUTANTS if p in blocks)
-    return (f'<div class="nowbar"><div class="nw"><span class="nt">'
-            f'{T("Right now")}<small>{T("measured at {hour}", hour=f"{at:%H:%M}")}</small></span>'
+    c = INDEX[r["level"]]  # the card is the air: it takes the rating's colour, on the rating's side
+    return (f'<div class="nowbar air" style="--air1:{c}70;--air2:{c}2E;--air0:{c}00;--edge:{c}55">'
+            f'<div class="nw"><span class="nt">'
+            f'{T("Air quality right now")}'
+            f'<small>{T("measured at {hour}", hour=f"{at:%H:%M}")}</small></span>'
             f'<b class="nword"><i style="background:{INDEX[r["level"]]}"></i>{level_name(r["level"])}</b>'
             f'<span class="nc">{because(r)}, {spread_of(r)}</span></div>'
-            f'<div class="np">{cells}</div></div>')
+            f'<div class="nq"><span class="nu">{T("Pollution in the air, µg/m³")}</span>'
+            f'<div class="np">{cells}</div></div></div>')
 
 
 def day_body(day: dict, blocks: dict[str, dict], r: dict, *, main: bool) -> dict[str, str]:
@@ -364,7 +382,14 @@ def skill_table(no2: dict | None, others: dict | None, live: dict) -> str:
 CSS = f"""
 .nowbar {{ display: flex; align-items: center; justify-content: space-between; gap: 18px 40px;
   background: {RAISED}; border: 1px solid {HAIRLINE}; border-radius: 18px; padding: 18px 26px;
-  margin: 0 0 1rem; min-height: 116px; box-sizing: border-box; }}
+  margin: 0 0 1rem; min-height: 136px; box-sizing: border-box; }}
+.nowbar.air {{ border-color: var(--edge); background: {RAISED};
+  background: radial-gradient(ellipse 54% 190% at 0% 50%, var(--air1), var(--air2) 48%, var(--air0)),
+    {RAISED}; }}
+.nowbar.air .nc, .nowbar.air .nt small {{ color: #CDD7DF; }}
+.nowbar .nq {{ flex: 0 0 auto; }}
+.nowbar .nu {{ display: block; color: {MUTED}; font-size: 0.84rem; margin: 0 0 7px 18px; }}
+
 .nowbar.empty {{ color: {MUTED}; }}
 .nowbar .nw {{ display: flex; flex-direction: column; min-width: 0; }}
 .nowbar .nt {{ color: {TEXT}; font-size: 0.95rem; font-weight: 600; }}
@@ -418,11 +443,16 @@ table.lim.four tr.pick th.st {{ color: {SKY}; }}
 .tests.skill {{ max-width: 700px; }}
 @media (max-width: 760px) {{
   .nowbar {{ flex-direction: column; align-items: stretch; padding: 18px; gap: 16px; }}
-  .nowbar .np {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }}
+  .nowbar.air {{ background: radial-gradient(ellipse 125% 58% at 0% 0%, var(--air1), var(--air2) 50%,
+    var(--air0)), {RAISED}; }}
+  .nowbar .nu {{ margin-left: 0; }}
+  /* columns as wide as their words, so the colour squares fit beside "desfavorable" */
+  .nowbar .np {{ grid-template-columns: repeat(4, minmax(0, auto)); justify-content: space-between; }}
   .nowbar .np > div {{ padding-left: 9px; }}
   .nowbar .np > div:first-child {{ padding-left: 0; border-left: none; }}
-  .nowbar .np em {{ padding-right: 4px; font-size: 0.74rem; overflow-wrap: anywhere; }}
-  .nowbar .np .ix {{ display: none; }}
+  .nowbar .np em {{ display: flex; align-items: baseline; gap: 5px; padding-right: 3px;
+    font-size: 0.74rem; }}
+  .nowbar .np .ix {{ flex: 0 0 auto; width: 8px; height: 8px; margin: 0; border-radius: 2px; }}
   .pols li, .card.quiet .pols li {{ column-gap: 10px; font-size: 0.86rem; }}
   .pols li {{ grid-template-columns: 3.2rem minmax(34px, 1fr) 5.7rem 5.5rem; }}
   .card.quiet .pols li {{ grid-template-columns: 3.2rem minmax(34px, 1fr) 2.1rem 5.5rem; }}
@@ -437,5 +467,9 @@ table.lim.four tr.pick th.st {{ color: {SKY}; }}
 @media (min-width: 641px) and (max-width: 960px) {{
   .card.quiet .scene {{ display: none; }}
   .rword .n.long, .card.quiet .rword .n, .card.quiet .rword .n.long {{ font-size: 1.5rem; }}
+}}
+@media (max-width: 400px) {{
+  .nowbar .np > div {{ padding-left: 7px; }}
+  .nowbar .np em {{ gap: 4px; padding-right: 0; font-size: 0.68rem; }}
 }}
 """

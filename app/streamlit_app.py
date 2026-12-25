@@ -78,6 +78,7 @@ from i18n import (
     compass,
     date_long,
     date_short,
+    day_in_text,
     day_month,
     day_name,
     es,
@@ -1032,8 +1033,8 @@ def show_today() -> None:
     others = [d for d in days if d["date"] > current["date"]]
     names = {d["date"]: day_name(pd.Timestamp(d["date"]), today) for d in days}
     page(headline(), today_page.lede(
-        names[current["date"]], today_page.rate(moments[current["date"]]),
-        (names[others[0]["date"]], today_page.rate(moments[others[0]["date"]])) if others else None))
+        [(day_in_text(pd.Timestamp(d["date"]), today), today_page.rate(moments[d["date"]]))
+         for d in (current, *others[:1])], stale=current["date"] != str(today)))
     if (today - pd.Timestamp(live["based_on"]).date()).days > 2:
         st.caption(T("This forecast is from {date}; the nightly update hasn't run since.",
                      date=day_month(live["issued_at"][:10])))

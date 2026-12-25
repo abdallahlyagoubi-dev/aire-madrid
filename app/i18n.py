@@ -170,6 +170,13 @@ def month_year(d) -> str:
     return f"{MONTHS_ES[d.month - 1]} de {d.year}" if es() else f"{MONTHS_EN[d.month - 1]} {d.year}"
 
 
+def day_in_text(d, today: dt.date) -> str:
+    """The same inside a sentence: today, tomorrow, on Monday / el lunes."""
+    if -1 <= (_ts(d).date() - today).days <= 1:
+        return day_name(d, today).lower()
+    return f"el {weekday(d)}" if es() else f"on {weekday(d)}"
+
+
 def day_name(d, today: dt.date) -> str:
     """Today, Tomorrow, Yesterday, or the weekday."""
     offset = (_ts(d).date() - today).days

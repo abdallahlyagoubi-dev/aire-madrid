@@ -122,3 +122,49 @@ def test_the_trends_dots_tell_the_two_stories():
     assert mean["NO2"][1] < mean["NO2"][0]      # cleaner
     assert mean["O3"][1] > 2 * mean["O3"][0]    # worse
     assert mean["all"][1] > 2 * mean["all"][0]  # more fair days
+
+
+# --- The first sentence: it has to say what the page is about ----------------------------------
+def _r(level: int, cause: str = "NO2", position: float | None = None) -> dict:
+    return {"level": level, "cause": cause, "n": 100, "total": 128,
+            "position": level + 0.5 if position is None else position}
+
+
+@pytest.mark.parametrize("ratings, said", [
+    ((_r(2), _r(2)), "moderate today and tomorrow, mainly because of NO₂ from traffic."),
+    ((_r(1), _r(3)), "fair today and poor tomorrow, both mainly because of NO₂ from traffic."),
+    ((_r(1, "O3"), _r(3)),
+     "fair today, mainly because of ozone, and poor tomorrow, mainly because of NO₂ from traffic."),
+    ((_r(2, "PM10"), _r(2, "PM2.5")), "moderate today, mainly because of PM10 particles, and moderate "
+                                      "tomorrow, mainly because of fine particles (PM2.5)."),
+    ((_r(0), _r(0, "O3")), "good today and tomorrow."),  # nothing to blame in clean air
+    ((_r(0), _r(2)), "good today and moderate tomorrow, mainly because of NO₂ from traffic."),
+    ((_r(2),), "moderate today, mainly because of NO₂ from traffic."),  # no forecast for tomorrow
+])
+def test_the_first_sentence_says_air_quality(ratings, said):
+    text = today.lede(list(zip(("today", "tomorrow"), ratings, strict=False)))
+    assert text.replace("<strong>", "").replace("</strong>", "") == \
+        f"Air quality is forecast to be {said}"
+
+
+def test_an_old_forecast_isnt_called_a_forecast_of_today():
+    assert today.lede([("yesterday", _r(3))], stale=True).startswith("Air quality forecast: ")
+
+
+def test_the_live_card_takes_the_ratings_colour_and_the_pollutants_keep_theirs():
+    blocks = _blocks([75.0, 70.0, 72.0], [20.0, 20.0, 20.0], pm25=17.0)
+    card = today.now_strip({"pollutants": blocks, "ends_at": "2026-12-25T20:00:00"})
+    poor, good, moderate = (airindex_colour(i) for i in (3, 0, 2))
+    assert f"--air1:{poor}70" in card and "Air quality right now" in card
+    dots = [d.split('"')[0] for d in card.split('class="ix" style="background:')[1:]]
+    assert dots == [poor, good, good, moderate]  # NO₂, ozone, PM10, PM2.5: each its own rating
+    assert "--air1" not in today.now_strip(None) and "--air1" not in today.now_strip(None, waiting=True)
+
+
+def airindex_colour(level: int) -> str:
+    return today.INDEX[level]
+
+
+def test_the_colour_squares_show_on_phones_too():
+    phone = today.CSS.split("@media (max-width: 760px)")[1]
+    assert ".np .ix { display: none" not in phone and ".np .ix {" in phone
