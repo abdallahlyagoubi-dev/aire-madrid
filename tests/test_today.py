@@ -164,3 +164,8 @@ def test_the_live_card_takes_the_ratings_colour_and_the_pollutants_keep_theirs()
 
 def airindex_colour(level: int) -> str:
     return today.INDEX[level]
+
+
+def test_the_colour_squares_show_on_phones_too():
+    phone = today.CSS.split("@media (max-width: 760px)")[1]
+    assert ".np .ix { display: none" not in phone and ".np .ix {" in phone

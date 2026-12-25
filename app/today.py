@@ -434,11 +434,13 @@ table.lim.four tr.pick th.st {{ color: {SKY}; }}
   .nowbar.air {{ background: radial-gradient(ellipse 125% 58% at 0% 0%, var(--air1), var(--air2) 50%,
     var(--air0)), {RAISED}; }}
   .nowbar .nu {{ margin-left: 0; }}
-  .nowbar .np {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }}
+  /* columns as wide as their words, so the colour squares fit beside "desfavorable" */
+  .nowbar .np {{ grid-template-columns: repeat(4, minmax(0, auto)); justify-content: space-between; }}
   .nowbar .np > div {{ padding-left: 9px; }}
   .nowbar .np > div:first-child {{ padding-left: 0; border-left: none; }}
-  .nowbar .np em {{ padding-right: 4px; font-size: 0.74rem; overflow-wrap: anywhere; }}
-  .nowbar .np .ix {{ display: none; }}
+  .nowbar .np em {{ display: flex; align-items: baseline; gap: 5px; padding-right: 3px;
+    font-size: 0.74rem; }}
+  .nowbar .np .ix {{ flex: 0 0 auto; width: 8px; height: 8px; margin: 0; border-radius: 2px; }}
   .pols li, .card.quiet .pols li {{ column-gap: 10px; font-size: 0.86rem; }}
   .pols li {{ grid-template-columns: 3.2rem minmax(34px, 1fr) 5.7rem 5.5rem; }}
   .card.quiet .pols li {{ grid-template-columns: 3.2rem minmax(34px, 1fr) 2.1rem 5.5rem; }}
@@ -453,5 +455,9 @@ table.lim.four tr.pick th.st {{ color: {SKY}; }}
 @media (min-width: 641px) and (max-width: 960px) {{
   .card.quiet .scene {{ display: none; }}
   .rword .n.long, .card.quiet .rword .n, .card.quiet .rword .n.long {{ font-size: 1.5rem; }}
+}}
+@media (max-width: 400px) {{
+  .nowbar .np > div {{ padding-left: 7px; }}
+  .nowbar .np em {{ gap: 4px; padding-right: 0; font-size: 0.68rem; }}
 }}
 """
