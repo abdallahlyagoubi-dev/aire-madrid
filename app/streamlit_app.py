@@ -260,8 +260,7 @@ header[data-testid="stHeader"], .stAppHeader, [data-testid="stDecoration"],
 
 /* Type */
 h1.page {{ color: {TEXT}; font-size: clamp(1.95rem, 4.4vw, 2.9rem); font-weight: 650;
-  letter-spacing: -0.028em; word-spacing: 0.06em; line-height: 1.08; margin: 1.6rem 0 0.6rem;
-  padding: 0;
+  letter-spacing: -0.028em; line-height: 1.08; margin: 1.6rem 0 0.6rem; padding: 0;
   text-wrap: balance; }}
 p.lede {{ color: {MUTED}; font-size: clamp(1.02rem, 1.6vw, 1.16rem); line-height: 1.55;
   max-width: 62ch; margin: 0 0 1.8rem; text-wrap: pretty; }}
@@ -1028,18 +1027,22 @@ def open_on_map() -> None:
     st.session_state["nav"] = "Map"
 
 
+def headline() -> str:
+    return "El cielo de Madrid, hoy" if es() else '<span lang="es">El cielo de Madrid, hoy</span>'
+
+
 def show_today() -> None:
     live = report("live_forecast")
     today = madrid_today()
     moments = forecast_days(live)
     if not moments:
-        page(T("How clean is Madrid’s air today?"), T("Tonight's forecast hasn't been made yet."))
+        page(headline(), T("Tonight's forecast hasn't been made yet."))
         return
     days = [d for d in live["days"] if d["date"] in moments]
     current = next((d for d in days if d["date"] == str(today)), days[0])
     others = [d for d in days if d["date"] > current["date"]]
     names = {d["date"]: day_name(pd.Timestamp(d["date"]), today) for d in days}
-    page(T("How clean is Madrid’s air today?"), today_page.lede(
+    page(headline(), today_page.lede(
         [(day_in_text(pd.Timestamp(d["date"]), today), today_page.rate(moments[d["date"]]))
          for d in (current, *others[:1])], stale=current["date"] != str(today)))
     if (today - pd.Timestamp(live["based_on"]).date()).days > 2:

@@ -52,7 +52,6 @@ ES: dict[str, str] = {
     "in every neighbourhood": "en todos los barrios",
     "in {n} of {total} neighbourhoods": "en {n} de {total} barrios",
     "mainly {cause}": "sobre todo {cause}",
-    "How clean is Madrid’s air today?": "¿Cómo está hoy el aire de Madrid?",
     "Air quality is forecast to be {days}.": "Se espera una calidad del aire {days}.",
     "Air quality forecast: {days}.": "Previsión de la calidad del aire: {days}.",
     ", mainly because of {cause}": ", sobre todo por {cause}",
