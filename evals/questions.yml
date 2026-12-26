@@ -374,6 +374,28 @@ questions:
       select main_pollutant from mart_rating_daily where year = 2025 and month = 7
       group by 1 order by count(*) desc limit 1
 
+  - id: q47
+    category: aggregation
+    question: What was the average SO2 in the city in 2025?
+    gold_sql:
+      - |
+        select round(avg(value), 1) from fct_daily_measurement
+        where pollutant = 'SO2' and year = 2025
+      - |
+        select round(avg(mean_value), 1) from mart_city_daily
+        where pollutant = 'SO2' and year(measured_on) = 2025
+      - |
+        select round(avg(mean_value), 1) from mart_annual_station
+        where pollutant = 'SO2' and year = 2025
+
+  - id: q48
+    category: compliance
+    question: On how many days in 2018 did SO2 at Moratalaz go above the WHO's daily guideline?
+    gold_sql: |
+      select exceedance_days from mart_annual_compliance
+      where pollutant = 'SO2' and standard = 'who_2021' and metric = 'daily_mean'
+        and year = 2018 and station_name = 'Moratalaz'
+
   - id: d01
     category: unanswerable
     expect: declined

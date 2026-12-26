@@ -57,6 +57,9 @@ jobs:
       - name: Update ozone's 8-hour figures from the hourly archive
         run: aire ozone
 
+      - name: Update SO2's daily figures from the same archive
+        run: aire so2
+
       - name: Fetch hourly weather (ERA5 via Open-Meteo)
         continue-on-error: true
         run: aire weather

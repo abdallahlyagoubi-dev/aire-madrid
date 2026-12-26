@@ -45,8 +45,9 @@ gap_fills:
     check_month: "2024-11"
     check_member: Anio24/nov_mo24.csv
 
-# Hourly archive, read only for ozone: its limits are set on 8-hour averages, which the
-# daily files don't have (src/aire/ozone.py). Closed years are downloaded once.
+# Hourly archive, read only for ozone, whose limits are set on 8-hour averages
+# (src/aire/ozone.py), and SO2, whose daily values are rounded too much to forecast from
+# (src/aire/so2.py). The daily files have neither. Closed years are downloaded once.
 hourly:
   package: 201200-0-calidad-aire-horario
   api_url: "https://datos.madrid.es/api/3/action/package_show?id={package}"

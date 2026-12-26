@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from aire import forecast, live
+from aire import forecast, live, so2
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FEED = (FIXTURES / "realtime_feed_sample.csv").read_text(encoding="utf-8-sig")
@@ -22,11 +22,11 @@ WEATHER = (FIXTURES / "open_meteo_forecast_sample.csv").read_text()
 NOW = dt.datetime(2026, 12, 16, 0, 40, tzinfo=live.MADRID)
 
 
-def _feed_line(station: int, day: int, values: list[float | None]) -> str:
+def _feed_line(station: int, day: int, values: list[float | None], code: int = 8) -> str:
     cells = []
     for v in values:
         cells += ["0", "N"] if v is None else [str(v), "V"]
-    return f"28;079;{station};8;28079{station:03d}_8_8;2026;12;{day};" + ";".join(cells)
+    return f"28;079;{station};{code};28079{station:03d}_{code}_8;2026;12;{day};" + ";".join(cells)
 
 
 def test_feed_daily_follows_the_18_valid_hours_rule():
@@ -80,6 +80,9 @@ def test_full_run_on_fixtures(tmp_path, monkeypatch):
     """Published data from the repo, plus a synthetic weather history: the job runs end to
     end and writes a forecast for today and tomorrow and a log."""
     monkeypatch.setitem(forecast.LGBM_PARAMS, "n_estimators", 40)
+    monkeypatch.setitem(so2.PARAMS, "n_estimators", 40)
+    hours = [_feed_line(s, d, [3.0] * 24, code=1) for s in (8, 36) for d in range(7, 16)]
+    feed = "\n".join([FEED.rstrip("\n"), *hours])
     published = tmp_path / "published"
     published.mkdir()
     for f in (live.config.PUBLISHED_DIR).glob("*.parquet"):
@@ -102,7 +105,7 @@ def test_full_run_on_fixtures(tmp_path, monkeypatch):
 
     out = tmp_path / "reports"
     out.mkdir()
-    result = live.issue(FEED, WEATHER, now=NOW, published=published, out_dir=out)
+    result = live.issue(feed, WEATHER, now=NOW, published=published, out_dir=out)
     assert result["based_on"] == "2026-12-15"
     assert [d["date"] for d in result["days"]] == ["2026-12-16", "2026-12-17"]
     for d in result["days"]:
@@ -113,16 +116,23 @@ def test_full_run_on_fixtures(tmp_path, monkeypatch):
         assert d["sun"]["rise"] < "09:00" < "17:00" < d["sun"]["set"]
         assert len(d["barrios"]) == 128
         assert all(b["low"] <= b["estimate"] <= b["high"] for b in d["barrios"])
+        few = d["pollutants"]["SO2"]  # two stations, so one value and no map of its own
+        assert {s["code"] for s in few["stations"]} == {8, 36} and "barrios" not in few
+        assert 1 < few["city"]["value"] < 6 and few["drivers"]
     saved = json.loads((out / "live_forecast.json").read_text())
     assert saved["days"][0]["date"] == "2026-12-16"
     log_df = pd.read_csv(out / "forecast_log.csv")
     assert set(log_df.horizon) == {1, 2} and log_df.observed.isna().all()
+    others = pd.read_csv(out / "forecast_log_all.csv")
+    assert (others.pollutant == "SO2").sum() == 4 and result["track_record_all"]["SO2"]["1"]["days"] == 0
 
     # a daytime refresh redoes the forecast but leaves the track record's log as it was
     logged = (out / "forecast_log.csv").read_text()
+    # and a feed with no SO2 only loses SO2
     noon = live.issue(FEED, WEATHER, now=NOW.replace(hour=13, minute=10), published=published,
                       out_dir=out, refresh=True)
     assert noon["run"] == "refresh" and "T13:10" in noon["issued_at"]
+    assert all("SO2" not in d["pollutants"] and "O3" in d["pollutants"] for d in noon["days"])
     assert [d["date"] for d in noon["days"]] == ["2026-12-16", "2026-12-17"]
     assert (out / "forecast_log.csv").read_text() == logged
     assert json.loads((out / "live_forecast.json").read_text())["run"] == "refresh"

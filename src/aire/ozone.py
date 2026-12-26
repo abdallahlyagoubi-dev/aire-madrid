@@ -17,7 +17,9 @@ from __future__ import annotations
 import io
 import logging
 import re
+import time
 import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -94,27 +96,37 @@ def load(published: Path | None = None) -> pd.DataFrame:
     return d.assign(measured_on=pd.to_datetime(d.measured_on))
 
 
-def update(*, force: bool = False) -> pd.DataFrame:
-    """Download what's missing and write the published table."""
+FRESH_HOURS = 12  # a file this recent is read again rather than downloaded again (aire.so2)
+
+
+def archive(have: set[int]) -> Iterator[tuple[int | None, pd.DataFrame | None]]:
+    """The hourly archive, a file at a time: (year, its rows), or (year, None) for a closed
+    year the caller already has. The year is None for the file republished every month."""
     from aire.extract import download, load_sources, package_urls
 
     src = load_sources()["hourly"]
     urls = package_urls(src["api_url"], src["package"])
-    path = table_path()
-    old = load() if path.exists() and not force else None
-    have = set(old.measured_on.dt.year) if old is not None else set()
-    frames = []
     for res in src["resources"]:
         year = res.get("year")
         if year in have:
-            frames.append(old[old.measured_on.dt.year == year])
+            yield year, None
             continue
         url = urls.get(res["id"]) or src["url_template"].format(
             package=src["package"], resource=res["id"], ext="csv" if year is None else "zip")
         dest = config.DATA_DIR / "raw" / "air_quality_hourly" / f"{res['id']}.bin"
-        log.info("Downloading hourly data: %s", year or "2025 onwards")
-        download(url, dest, timeout=300)
-        frames.append(daily_max8h(_read(dest.read_bytes(), year)))
+        if not dest.exists() or time.time() - dest.stat().st_mtime > FRESH_HOURS * 3600:
+            log.info("Downloading hourly data: %s", year or "2025 onwards")
+            download(url, dest, timeout=300)
+        yield year, _read(dest.read_bytes(), year)
+
+
+def update(*, force: bool = False) -> pd.DataFrame:
+    """Download what's missing and write the published table."""
+    path = table_path()
+    old = load() if path.exists() and not force else None
+    have = set(old.measured_on.dt.year) if old is not None else set()
+    frames = [old[old.measured_on.dt.year == year] if raw is None else daily_max8h(raw)
+              for year, raw in archive(have)]
     out = (pd.concat(frames, ignore_index=True)
            .drop_duplicates(["station_code", "measured_on"], keep="last")
            .sort_values(["station_code", "measured_on"]).reset_index(drop=True))

@@ -91,8 +91,8 @@ def num(v: float, digits: int = 0) -> str:
 
 
 def value(v: float) -> str:
-    """One decimal below 10 (9.5 isn't 10 when the WHO guideline is 10), none above."""
-    return num(v, 1) if v < 10 else num(v, 0)
+    """One decimal below 10 (9.5 isn't 10 when the WHO guideline is 10), none above or at 0."""
+    return num(v, 1) if 0 < v < 10 else num(v, 0)
 
 
 def signed(v: float, digits: int = 1) -> str:

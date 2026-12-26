@@ -7,3 +7,4 @@ from {{ ref('fct_daily_measurement') }}
 where (pollutant in ('NO2', 'O3') and value > 300)
    or (pollutant = 'PM2.5' and value > 300)
    or (pollutant = 'PM10' and value > 600)
+   or (pollutant = 'SO2' and value > 125)

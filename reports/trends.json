@@ -1760,6 +1760,474 @@
       "standard_label": "WHO 2021 guideline",
       "n_assessable": 0,
       "n_passing": 0
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2014,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2014,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2014,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2014,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2015,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2015,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2015,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2015,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2016,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2016,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2016,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2016,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2017,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2017,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2017,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2017,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2018,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2018,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2018,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2018,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2019,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2019,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2019,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2019,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 10,
+      "n_passing": 10
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2020,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 9,
+      "n_passing": 9
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2020,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 9,
+      "n_passing": 9
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2020,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 9,
+      "n_passing": 9
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2020,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 9,
+      "n_passing": 9
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2021,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 4,
+      "n_passing": 4
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2021,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 4,
+      "n_passing": 4
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2021,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 4,
+      "n_passing": 4
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2021,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 4,
+      "n_passing": 4
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2022,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2022,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2022,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2022,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2023,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2023,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2023,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2023,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2024,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2024,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2024,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2024,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2025,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2025,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2025,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2025,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 3,
+      "n_passing": 3
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2026,
+      "standard": "eu_2008",
+      "metric": "daily_mean",
+      "standard_label": "EU limit in force (Directive 2008/50/EC)",
+      "n_assessable": 0,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2026,
+      "standard": "eu_2030",
+      "metric": "annual_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 0,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2026,
+      "standard": "eu_2030",
+      "metric": "daily_mean",
+      "standard_label": "EU 2030 limit (Directive 2024/2881)",
+      "n_assessable": 0,
+      "n_passing": 0
+    },
+    {
+      "pollutant": "SO2",
+      "year": 2026,
+      "standard": "who_2021",
+      "metric": "daily_mean",
+      "standard_label": "WHO 2021 guideline",
+      "n_assessable": 0,
+      "n_passing": 0
     }
   ]
 }

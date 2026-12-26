@@ -59,6 +59,7 @@ ES: dict[str, str] = {
     "NO₂ from traffic": "el NO₂ del tráfico",
     "PM10 particles": "las partículas PM10",
     "fine particles (PM2.5)": "las partículas finas (PM2.5)",
+    "sulphur dioxide (SO₂)": "el dióxido de azufre (SO₂)",
     "Every pollutant is within the WHO's daily guidelines.":
         "Todos los contaminantes están dentro de las guías diarias de la OMS.",
     "Above the WHO's daily guideline: {list}.": "Por encima de la guía diaria de la OMS: {list}.",
@@ -414,10 +415,17 @@ ES: dict[str, str] = {
     "Under a quarter of the year": "Menos de un cuarto del año",
     "Up to half of it": "Hasta la mitad",
     "More than half": "Más de la mitad",
-    "Each station against the limits, newest year first: yearly averages, and for ozone the days above "
-    "its limit. On a phone, swipe the table sideways.":
-        "Cada estación frente a los límites, del año más reciente al más antiguo: medias anuales y, "
-        "en el ozono, los días por encima de su límite. En el móvil, desliza la tabla hacia los lados.",
+    "Each station against the limits, newest year first: yearly averages, or the days above the limit "
+    "for ozone and for SO₂'s daily ones. On a phone, swipe the table sideways.":
+        "Cada estación frente a los límites, del año más reciente al más antiguo: medias anuales o, en "
+        "el ozono y en los límites diarios del SO₂, los días por encima del límite. En el móvil, "
+        "desliza la tabla hacia los lados.",
+    "Each number is the days in the year when {pollutant} averaged more than {over} µg/m³. In {year}, "
+    "<strong>{n} of {total}</strong> stations stayed within the {allowed} days of {standard}, which "
+    "has no yearly figure for it.":
+        "Cada número son los días del año en que el {pollutant} pasó de {over} µg/m³ de media. En "
+        "{year}, <strong>{n} de {total}</strong> estaciones se quedaron dentro de los {allowed} días "
+        "que marca {standard}, que no fija una cifra anual para él.",
     "Each number is the days in the year when ozone went above {over} µg/m³ for 8 hours. In {year}, "
     "<strong>{n} of {total}</strong> stations stayed within the {allowed} days of {standard}.":
         "Cada número son los días del año en que el ozono superó los {over} µg/m³ durante 8 horas. "
@@ -509,6 +517,7 @@ ES: dict[str, str] = {
     "Ozone": "Ozono",
     "PM10": "PM10",
     "PM2.5": "PM2.5",
+    "SO₂": "SO₂",
     # the ratings, in the words of Spain's official index
     "Good": "Buena",
     "good": "buena",
@@ -603,12 +612,24 @@ ES: dict[str, str] = {
     "From {lo} to {hi} µg/m³ at the {n} stations that measure it.":
         "Entre {lo} y {hi} µg/m³ en las {n} estaciones que las miden.",
     "the whole city's average": "la media de toda la ciudad",
-    "Over the years PM2.5 is the most harmful of the four: in 2022 it was linked to about "
+    "Over the years PM2.5 does the most harm: in 2022 it was linked to about "
     "239,000 deaths in the EU, against 70,000 for ozone and 48,000 for NO₂ (European Environment "
     "Agency).":
-        "Con los años, las PM2.5 son las más dañinas de los cuatro contaminantes: en 2022 se "
+        "Con los años, las PM2.5 son las que más daño hacen: en 2022 se "
         "relacionaron con unas 239.000 muertes en la UE, frente a 70.000 del ozono y 48.000 del "
         "NO₂ (Agencia Europea de Medio Ambiente).",
+    "SO₂ comes mostly from burning fuel with sulphur in it, such as coal or heavy oil. Madrid has "
+    "little of it and few stations still measure it, so the city gets one value. Turn on the "
+    "stations to see each reading.":
+        "El SO₂ viene sobre todo de quemar combustibles con azufre, como el carbón o el fueloil. En "
+        "Madrid hay poco y ya lo miden pocas estaciones, así que la ciudad lleva un solo valor. "
+        "Activa las estaciones para ver cada lectura.",
+    "within the 2030 limit ({eu})": "dentro del límite de 2030 ({eu})",
+    "above the 2030 limit ({eu})": "por encima del límite de 2030 ({eu})",
+    "There is no yearly health limit today, and the WHO only sets a daily guideline, {who}.":
+        "Hoy no hay límite anual para la salud, y la OMS solo fija una guía diaria, de {who}.",
+    "Its {n} stations averaged from {lo} to {hi} µg/m³.":
+        "Las medias de sus {n} estaciones van de {lo} a {hi} µg/m³.",
     "Every station, {when}": "Todas las estaciones, {when}",
     "Each dot is a station that measures {pollutant}.":
         "Cada punto es una estación que mide {pollutant}.",
@@ -672,13 +693,13 @@ ES: dict[str, str] = {
     "Position and nearby traffic": "Posición y tráfico cercano",
     "Position in the city": "Posición en la ciudad",
     "Worked out from NO₂": "Calculado a partir del NO₂",
-    "There are far fewer stations than neighbourhoods: {no2} measure NO₂, {pm10} PM10, {o3} ozone "
-    "and {pm25} PM2.5. To choose how to fill the gaps, each station was hidden in turn and "
+    "There are far fewer stations than neighbourhoods: {no2} measure NO₂, {pm10} PM10, {o3} ozone, "
+    "{pm25} PM2.5 and {so2} SO₂. To choose how to fill the gaps, each station was hidden in turn and "
     "predicted from the others. A method is used only if it beats giving every neighbourhood the "
     "city's average.":
-        "Hay muchas menos estaciones que barrios: {no2} miden NO₂, {pm10} PM10, {o3} ozono y "
-        "{pm25} PM2.5. Para elegir cómo rellenar los huecos, se ocultó cada estación por turnos y "
-        "se predijo a partir de las demás. Un método solo se usa si acierta más que dar a todos "
+        "Hay muchas menos estaciones que barrios: {no2} miden NO₂, {pm10} PM10, {o3} ozono, "
+        "{pm25} PM2.5 y {so2} SO₂. Para elegir cómo rellenar los huecos, se ocultó cada estación "
+        "por turnos y se predijo a partir de las demás. Un método solo se usa si acierta más que dar a todos "
         "los barrios la media de la ciudad.",
     "<strong>NO₂</strong> follows its position in the city and the traffic counted within about "
     "250 metres, from the city's 4,600 traffic sensors.":
@@ -694,6 +715,12 @@ ES: dict[str, str] = {
     "them better than the average.":
         "<strong>Las PM10 y PM2.5</strong> llevan un solo valor para toda la ciudad, porque ningún "
         "método las situó mejor que la media.",
+    "<strong>SO₂</strong> gets one value too. The stations that measure it are now too few to test a "
+    "method; while ten did, until 2020, the average placed it best. Its range comes from those "
+    "years.":
+        "<strong>El SO₂</strong> también lleva un solo valor. Las estaciones que lo miden ya son muy "
+        "pocas para probar un método; mientras lo midieron diez, hasta 2020, la media fue lo que "
+        "mejor lo situó. Su margen sale de aquellos años.",
     "<strong>The rating</strong> is the European Air Quality Index: each pollutant has its own "
     "thresholds, set by its health risk, and the worst one counts. The index is made for hourly "
     "readings. For a whole day we apply it to the 24-hour average, and for ozone to the highest "
@@ -705,13 +732,13 @@ ES: dict[str, str] = {
         "de 24 horas y, en el ozono, a la media más alta de 8 horas. El índice nacional español "
         "usa umbrales más laxos, así que puede salir mejor que este.",
     "<strong>The forecasts</strong> come from a model per pollutant, tested on {first} to {last}. "
-    "For today they were off by {o3} µg/m³ for ozone, {pm10} for PM10 and {pm25} for PM2.5, "
-    "{skill} closer than \"same as yesterday\". Saharan dust is a blind spot: the model only sees "
-    "it once it has arrived.":
+    "For today they were off by {o3} µg/m³ for ozone, {pm10} for PM10, {pm25} for PM2.5 and {so2} "
+    "for SO₂: on average {skill} closer than \"same as yesterday\". Saharan dust is a blind spot: "
+    "the model only sees it once it has arrived.":
         "<strong>Las previsiones</strong> vienen de un modelo por contaminante, probado con los "
         "años {first} a {last}. Para el mismo día fallaron de media {o3} µg/m³ en ozono, {pm10} en "
-        "PM10 y {pm25} en PM2.5, un {skill} menos que «igual que ayer». El polvo del Sáhara es un "
-        "punto ciego: el modelo solo lo ve cuando ya ha llegado.",
+        "PM10, {pm25} en PM2.5 y {so2} en SO₂: de media, un {skill} menos que «igual que ayer». "
+        "El polvo del Sáhara es un punto ciego: el modelo solo lo ve cuando ya ha llegado.",
     "Average error on stations the method couldn't see, over {n} days since 2024.":
         "Error medio en estaciones que el método no veía, en {n} días desde 2024.",
 }

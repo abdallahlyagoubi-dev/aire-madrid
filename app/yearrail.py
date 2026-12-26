@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import streamlit as st
-from i18n import T, lang
+from i18n import T, lang, value
 from touchmap import _relay
 
 from aire.theme import HAIRLINE, MUTED, NIGHT, RAISED, SKY, TEXT
@@ -64,7 +64,9 @@ def year_rail(years: list[str], means: list[float], colors: list[str], selected:
               on_pick: Callable[[str], None] | None = None) -> None:
     """years oldest first; means and colors are each year's figure and its colour. `unit`
     follows the figure on the rail; `spoken` is the unit for screen readers."""
-    payload = {"years": [int(y) for y in years], "means": [f"{m:.0f}" for m in means],
+    payload = {"years": [int(y) for y in years], 
+               # days are whole; averages read as on the card beside the map
+               "means": [f"{m:.0f}" if spoken else value(m) for m in means],
                "colors": colors, "selected": int(selected),
                "text": {"year": T("Year"), "average": spoken or T("µg/m³ on average"),
                         "unit": unit},

@@ -348,7 +348,8 @@ the NO₂. A plane plus that term cuts the average error over 12 yearly averages
 * **Years are counted, not averaged.** The index means nothing on a yearly average, so a past
   year shows how many of its days were fair or better in each neighbourhood.
 * **No "pick any two pollutants".** It added buttons and no answer. One pollutant, or all.
-* **SO₂ is left out.** Since 2024 no hour has passed 14 µg/m³ and "good" ends at 20.
+* **SO₂ was left out at first.** Since 2024 no hour has passed 14 µg/m³ and "good" ends at 20,
+  so it can't change the rating. It was added later for completeness (section 26).
 * **"Now" is asked for by the page itself**, cached for ten minutes, because a committed file
   would be hours old. If the city's service doesn't answer, the map falls back to today's
   forecast and says so.
@@ -371,3 +372,35 @@ the NO₂. A plane plus that term cuts the average error over 12 yearly averages
   four pollutants, so the page says a station without ozone can look better than its streets.
 * **Trends no longer answers "yes".** NO₂ is down by a third and days with too much ozone have
   doubled, so the answer is "mostly", with both numbers.
+
+## 26. SO₂: complete, not important
+
+* **Why it's here.** SO₂ is the index's fifth pollutant, and the city still measures it. It is
+  shown everywhere the others are, and nothing pretends it matters more than it does: its city
+  average has been "good" every day since 2014, so it has never set the rating.
+* **It can't block anything.** Only two stations are left in the live feed, and either can stop.
+  A day, an hour or a neighbourhood is rated with SO₂ when it's there and without it when it
+  isn't. Adding it changed none of the 4,691 days already rated: the old and new code were run
+  side by side and every other number came out the same.
+* **One value for the city.** Too few stations are left to test a method. On the yearly averages
+  of 2014 to 2020, when nine or ten measured it, the plain average placed a hidden station better
+  than a slope did (1.9 against 2.0 µg/m³).
+* **Its range isn't a statistic of two readings.** With two stations a 90% range would be
+  meaningless (one degree of freedom). It is instead how far a third station was from the average
+  of two others, nine times out of ten: about 4 µg/m³ up to an average of 6, and 0.65 of the
+  average above that. The same width is added to the forecast's own error.
+* **The shared recipe lost.** It was off by 0.37 µg/m³ where "same as yesterday" was off by 0.30.
+  SO₂'s day-to-day correlation is so high, and its stations agree so little, that the recipe's
+  other inputs were noise.
+* **The rounding was a third of the signal.** The daily files hold whole numbers, for a pollutant
+  that averages 3. The hourly archive, already downloaded for ozone, gives the exact mean and how
+  the day ended. Without the hours the model loses more than half of its
+  gain for today.
+* **What it predicts is the change from yesterday**, with the absolute error as its target, on the
+  last five years. The window, the inputs and the size of the trees were picked on 2021 to 2024.
+  On 2025 to November 2026, which it never saw, it beat "same as yesterday" by 16% for today and
+  13% for tomorrow. All of this is scored in `reports/forecast_all.json` (`so2_models`).
+* **The yearly rating keeps the daily files**, because the hourly archive only has four of the ten
+  stations for 2018 to 2020.
+* **Its limits are mostly daily.** The EU has no yearly health limit for SO₂ until 2030 (20 µg/m³)
+  and the WHO sets none, so Trends counts days above 125 (EU) and 40 (WHO) instead.

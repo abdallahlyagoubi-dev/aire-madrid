@@ -1,4 +1,4 @@
-"""Today's and tomorrow's ozone, PM10 and PM2.5 at every station that measures them.
+"""Today's and tomorrow's ozone, PM10, PM2.5 and SO2 at every station that measures them.
 
 The same recipe as the NO2 forecast (aire.forecast): a gradient-boosted model per horizon,
 fed the station's recent levels, the calendar and the target day's weather, tested on years
@@ -10,6 +10,9 @@ it never saw against "same as yesterday". Two differences:
 
 Particles have a blind spot: Saharan dust arrives from outside the city and its weather, so
 the model only sees it once the stations have.
+
+SO2 is scored here with the others, but the shared recipe loses to "same as yesterday" on it,
+so its model lives in aire.so2.
 """
 
 from __future__ import annotations
@@ -22,11 +25,12 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
-from aire import config, forecast, ozone
+from aire import config, forecast, ozone, so2
 
 log = logging.getLogger(__name__)
 
-TARGETS = ("O3", "PM10", "PM2.5")
+TARGETS = ("O3", "PM10", "PM2.5")  # forecast with the recipe below
+ISSUED = (*TARGETS, so2.NAME)  # every pollutant forecast beside NO2
 HORIZONS = (1, 2)
 CALENDAR = ["target_dow", "target_month", "target_doy_sin", "target_doy_cos",
             "target_is_weekend", "target_is_holiday"]
@@ -144,6 +148,10 @@ def run(con, out_dir: Path | None = None, years: list[int] | None = None) -> dic
         years = list(range(last_full - 2, last_full + 1))
     report = {"test_years": years, "ozone": "highest 8-hour mean of the day",
               "pollutants": backtest(daily, weather, years)}
+    if so2.table_path().exists():
+        hours = so2.load()
+        report["pollutants"][so2.NAME] = so2.backtest(hours, weather, years)
+        report["so2_models"] = so2.compare(hours, daily, weather)
     (Path(out_dir or config.REPORTS_DIR) / "forecast_all.json").write_text(
         json.dumps(report, indent=1) + "\n")
     return report
