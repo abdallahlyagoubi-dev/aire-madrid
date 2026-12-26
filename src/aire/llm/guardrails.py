@@ -162,7 +162,7 @@ def lint_sql(checked: CheckedSQL) -> None:
         if "pollutant" not in columns:
             raise LintError(
                 "live_air has one row per place AND pollutant. Filter on pollutant: 'overall' "
-                "when the question names none, otherwise 'NO2', 'O3', 'PM10' or 'PM2.5'."
+                "when the question names none, otherwise 'NO2', 'O3', 'PM10', 'PM2.5' or 'SO2'."
             )
         if not columns & {"place_type", "place"}:
             raise LintError(

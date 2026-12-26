@@ -67,7 +67,7 @@ def _rows(prefix: str, blocks: dict[str, dict]) -> list[dict]:
     ratings = rated(areas)
     for name, values in areas.items():
         add("neighbourhood", name, {p: values[p] for p in spread})
-        # The overall rating counts the particles too, as the map does.
+        # The overall rating counts the particles and SO2 too, as the map does.
         r = ratings[name]
         rows[-1] |= _cells(prefix, r["cause"], values[r["cause"]])
     add("city", "Madrid", {p: b["city"] for p, b in good.items()})
@@ -133,7 +133,7 @@ _NOTES = """\
   place_type: 'station' (24), 'neighbourhood' (128, estimates between the stations) or 'city'
   (place = 'Madrid'). ALWAYS filter on place_type or place, and ALWAYS on pollutant.
   pollutant: 'overall' (the worst of all pollutants: use it whenever none is named), 'NO2',
-  'O3', 'PM10', 'PM2.5'. Neighbourhoods have 'overall', 'NO2' and 'O3' only.
+  'O3', 'PM10', 'PM2.5', 'SO2'. Neighbourhoods have 'overall', 'NO2' and 'O3' only.
 {columns}
   For each: _rating (Good, Fair, Moderate, Poor, Very poor, Extremely poor), _rating_level (1
   to 6), _main_pollutant (what sets the rating), _ugm3 (its µg/m³; empty for the whole city's
@@ -192,9 +192,9 @@ ANSWER_NOTE = """\
 This is live data. now_ columns were measured: say "at the last reading" with the hour in now_at.
 today_ and tomorrow_ columns are a forecast for the whole day: say it is forecast, never that it
 was measured. If the result has both, give the forecast first, then the last reading. Put each
-µg/m³ beside its pollutant's name (NO2 is nitrogen dioxide, O3 is ozone; PM10 and PM2.5 are
-particles). An overall rating goes by the European Air Quality Index. A neighbourhood's figures
-are estimates."""
+µg/m³ beside its pollutant's name (NO2 is nitrogen dioxide, O3 is ozone, SO2 is sulphur
+dioxide; PM10 and PM2.5 are particles). An overall rating goes by the European Air Quality
+Index. A neighbourhood's figures are estimates."""
 
 
 def current(today: dt.date | None = None) -> LiveAir:

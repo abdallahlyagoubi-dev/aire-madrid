@@ -140,6 +140,8 @@ How each pollutant is spread over the neighbourhoods, tested on 213 days since 2
 | PM2.5 | city average **(map)** | 1.79 |  |
 | PM2.5 | position in the city | 2.16 | in 2% of resamples |
 
+SO₂ gets the city average too. Since 2021 at most five stations have measured it, too few for this test; on the yearly averages of 2014 to 2020, when nine or ten did, a hidden station was 1.9 µg/m³ from the average of the others.
+
 Forecasts, tested on 2023–2025 (average error in µg/m³, against "same as yesterday"):
 
 | Pollutant | Today | Same as yesterday | Tomorrow | Same as yesterday |
@@ -147,6 +149,18 @@ Forecasts, tested on 2023–2025 (average error in µg/m³, against "same as yes
 | O3 | 7.7 | 11.5 | 8.8 | 15.3 |
 | PM10 | 4.2 | 6.2 | 5.4 | 8.7 |
 | PM2.5 | 2.1 | 3.0 | 2.6 | 4.1 |
+| SO2 | 0.25 | 0.30 | 0.37 | 0.42 |
+
+SO₂ has a model of its own (`src/aire/so2.py`), chosen on 2021–2024 and then judged on 2025 to 2026-11 (average error in µg/m³):
+
+| Model | Today, 2021–2024 | Today, 2025 to 2026-11 | Tomorrow, 2021–2024 | Tomorrow, 2025 to 2026-11 |
+|---|---|---|---|---|
+| Its own model, from hourly readings **(used)** | 0.32 | 0.25 | 0.44 | 0.37 |
+| A straight-line model | 0.35 | 0.26 | 0.49 | 0.39 |
+| Its own model, without the hours | 0.35 | 0.28 | 0.47 | 0.39 |
+| Same as yesterday | 0.36 | 0.30 | 0.49 | 0.42 |
+| The other pollutants' recipe | 0.45 | 0.37 | 0.60 | 0.47 |
+| Average of the last week | 0.51 | 0.43 | 0.58 | 0.49 |
 
 ## 7. What moves ozone
 

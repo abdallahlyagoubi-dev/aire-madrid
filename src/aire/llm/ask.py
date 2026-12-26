@@ -46,7 +46,8 @@ Domain notes:
   'who_2021' = WHO guideline). metric in ('annual_mean','daily_mean'): ALWAYS filter on
   metric. "Annual limit" or "guideline" means metric = 'annual_mean'; "daily limit" or
   "days above" means metric = 'daily_mean'. passes is NULL when the year is not
-  assessable.
+  assessable. SO2 has an annual_mean row only for 'eu_2030'; for its 'eu_2008' limit or
+  its WHO guideline use metric = 'daily_mean', where exceedance_days counts the days above.
 - For "city-wide average per day" use mart_city_daily.mean_value.
 - Every value belongs to ONE pollutant, in its own unit: always filter on pollutant (or
   group by it). Never average across pollutants.
@@ -59,7 +60,8 @@ Domain notes:
 - mart_rating_daily: one row per day for the whole city, all pollutants together. rating is
   the European Air Quality Index in most of its 128 neighbourhoods; rating_level is 1 Good,
   2 Fair, 3 Moderate, 4 Poor, 5 Very poor, 6 Extremely poor. main_pollutant ('NO2','O3',
-  'PM10','PM2.5') sets the rating. no2, ozone_8h, pm10 and pm25 are the city's averages.
+  'PM10','PM2.5','SO2') sets the rating. no2, ozone_8h, pm10, pm25 and so2 are the city's
+  averages.
 - "Clean air", "cleanest", "dirtiest", "good air", "air quality" or "pollution" in the past,
   with no pollutant named: use mart_rating_daily. A clean or good day is rating_level <= 2. The
   cleanest month or year has the highest SHARE of such days, avg((rating_level <= 2)::int),
@@ -104,8 +106,8 @@ desfavorable and extremadamente desfavorable."""
 
 # What the answer must say about its basis, by the table the query used.
 _RATING_NOTE = """\
-This result is the European Air Quality Index, which rates NO2, ozone, PM10 and PM2.5
-together: say it goes by that index, never that it is for nitrogen dioxide, and give no
+This result is the European Air Quality Index, which rates NO2, ozone, PM10, PM2.5
+and SO2 together: say it goes by that index, never that it is for nitrogen dioxide, and give no
 µg/m³. rating_level <= 2 or fair_or_better_days means days when the air was fair or better."""
 _OZONE_NOTE = """\
 Days above 120 are days when ozone passed the EU's 120 µg/m³ over 8 hours. If the SQL

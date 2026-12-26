@@ -252,15 +252,32 @@ def _pollutants_section(p: dict, f: dict | None) -> list[str]:
            "each pollutant against its own thresholds, and the worst one counts.", "", *rows, "",
            f"How each pollutant is spread over the neighbourhoods, tested on {p['tests']['day']['days']} "
            f"days since {p['tests']['day']['since'][:4]} by hiding every station in turn:", "", *tests, ""]
+    so2 = next((r for r in p["tests"]["year"]["scores"].get("SO2", []) if r["chosen"]), None)
+    if so2:
+        out += [f"SO₂ gets the city average too. Since 2021 at most five stations have measured it, too "
+                f"few for this test; on the yearly averages of 2014 to 2020, when nine or ten did, a "
+                f"hidden station was {so2['mae']:.1f} µg/m³ from the average of the others.", ""]
     if f:
         out += [f"Forecasts, tested on {f['test_years'][0]}–{f['test_years'][-1]} (average error in "
                 "µg/m³, against \"same as yesterday\"):", "",
                 "| Pollutant | Today | Same as yesterday | Tomorrow | Same as yesterday |",
                 "|---|---|---|---|---|"]
         for name, t in f["pollutants"].items():
-            out.append(f"| {name} | {t['1']['mae']:.1f} | {t['1']['persistence_mae']:.1f} | "
-                       f"{t['2']['mae']:.1f} | {t['2']['persistence_mae']:.1f} |")
+            d = 1 if t["1"]["mae"] >= 1 else 2  # SO2's errors are a fraction of a microgram
+            out.append(f"| {name} | {t['1']['mae']:.{d}f} | {t['1']['persistence_mae']:.{d}f} | "
+                       f"{t['2']['mae']:.{d}f} | {t['2']['persistence_mae']:.{d}f} |")
         out.append("")
+        if s := f.get("so2_models"):
+            on = f"{s['chosen_on'][0]}–{s['chosen_on'][-1]}"
+            after = f"{s['judged_from']} to {s['judged_to'][:7]}"
+            out += [f"SO₂ has a model of its own (`src/aire/so2.py`), chosen on {on} and then judged "
+                    f"on {after} (average error in µg/m³):", "",
+                    f"| Model | Today, {on} | Today, {after} | Tomorrow, {on} | Tomorrow, {after} |",
+                    "|---|---|---|---|---|",
+                    *[f"| {m['model']}{' **(used)**' if m['chosen'] else ''} | "
+                      + " | ".join(f"{m[part][h]:.2f}" for h in "12"
+                                   for part in ("chosen_on", "judged_on")) + " |"
+                      for m in s["models"]], ""]
     return out
 
 

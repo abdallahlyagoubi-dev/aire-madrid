@@ -55,8 +55,9 @@ def because(r: dict) -> str:
 def source(pollutant: str) -> str:
     """The pollutant after "because of", with what it is or where it comes from: the first
     sentence of the site can't count on anyone knowing what NO₂ or PM2.5 mean."""
-    return {"NO2": T("NO₂ from traffic"), "PM10": T("PM10 particles"),
-            "PM2.5": T("fine particles (PM2.5)")}.get(pollutant) or the(pollutant)
+    named = {"NO2": T("NO₂ from traffic"), "PM10": T("PM10 particles"),
+             "PM2.5": T("fine particles (PM2.5)"), "SO2": T("sulphur dioxide (SO₂)")}
+    return named.get(pollutant) or the(pollutant)
 
 
 def lede(days: list[tuple[str, dict]], stale: bool = False) -> str:
@@ -113,7 +114,7 @@ def _fits(group: str, up: bool, day: dict) -> bool:
 
 
 # How much a cause must move the forecast to be worth a mention, µg/m³.
-WORTH_SAYING = {"NO2": 1.5, "O3": 3.0, "PM10": 1.0, "PM2.5": 0.5}
+WORTH_SAYING = {"NO2": 1.5, "O3": 3.0, "PM10": 1.0, "PM2.5": 0.5, "SO2": 0.5}
 
 
 def _weather_word(group: str, up: bool, pollutant: str, day: dict) -> str | None:
@@ -123,6 +124,8 @@ def _weather_word(group: str, up: bool, pollutant: str, day: dict) -> str | None
     if group == "Recent levels":
         if pollutant == "O3":
             return T("high ozone in recent days") if up else T("low ozone in recent days")
+        if pollutant == "SO2" and up:
+            return T("pollution already in the air")
         return T("particles already in the air") if up else T("cleaner air yesterday")
     if group == "Wind":
         return T("little wind") if w.get("wind_rank", 0.5) < 0.5 else T("wind")
@@ -197,7 +200,7 @@ def against_who(blocks: dict[str, dict]) -> str:
            v=value(blocks[p]["city"]["value"]), who=airindex.BANDS[p][1]) for p in over]))
 
 
-# --- The four pollutants ----------------------------------------------------------------------
+# --- Each pollutant ----------------------------------------------------------------------------
 _STEPS = ", ".join(f"{dim(c, 0.5)} {i / 6 * 100:.2f}% {(i + 1) / 6 * 100:.2f}%"
                    for i, c in enumerate(INDEX))
 
@@ -334,7 +337,7 @@ def station_table(blocks: dict[str, dict], first: str | None = None) -> str:
         road = f' <small>{T("roadside")}</small>' if s["type"] == "urban traffic" else ""
         body.append(f'<tr{" class=pick" if n == first else ""}><th class="st">{html.escape(n)}{road}'
                     f'</th>{"".join(cells)}</tr>')
-    return (f'<div class="tablewrap"><table class="lim four"><thead><tr><th class="st">{T("Station")}'
+    return (f'<div class="tablewrap"><table class="lim each"><thead><tr><th class="st">{T("Station")}'
             f'</th>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
 
 
@@ -357,9 +360,12 @@ def skill_table(no2: dict | None, others: dict | None, live: dict) -> str:
     def so_far(t: dict) -> str:
         if t.get("days", 0) < 3:
             return "–"
-        return T("{v} over {n} days", v=num(t["mae"], 1), n=t["days"])
+        return T("{v} over {n} days", v=num(t["mae"], 1 if t["mae"] >= 1 else 2), n=t["days"])
 
-    body = "".join(f'<tr><td>{name_of(p)}</td><td class="r">{num(a, 1)}</td><td class="r">{num(b, 1)}</td>'
+    def off(v: float, a: float) -> str:  # SO₂'s errors are a fraction of a microgram
+        return num(v, 1 if a >= 1 else 2)
+
+    body = "".join(f'<tr><td>{name_of(p)}</td><td class="r">{off(a, a)}</td><td class="r">{off(b, a)}</td>'
                    f'<td class="r">{pct(s / 100)}</td><td class="r">{so_far(t)}</td></tr>'
                    for p, a, b, s, t in rows)
     return (f'<table class="tests skill"><thead><tr><th></th><th class="r">{T("Today")}</th>'
@@ -386,7 +392,7 @@ CSS = f"""
   font-weight: 650; letter-spacing: -0.025em; line-height: 1.15; margin: 5px 0 3px; }}
 .nowbar .nword i {{ flex: 0 0 auto; width: 15px; height: 15px; border-radius: 4px; }}
 .nowbar .nc {{ color: {MUTED}; font-size: 0.9rem; line-height: 1.4; }}
-.nowbar .np {{ display: grid; grid-template-columns: repeat(4, minmax(86px, auto)); gap: 0;
+.nowbar .np {{ display: grid; grid-template-columns: repeat(5, minmax(80px, auto)); gap: 0;
   flex: 0 0 auto; }}
 .nowbar .np > div {{ display: flex; flex-direction: column; gap: 2px; padding: 2px 0 2px 18px;
   border-left: 1px solid {HAIRLINE}; }}
@@ -425,19 +431,20 @@ CSS = f"""
 .card.quiet .pols b {{ display: block; }}
 .card p.punit {{ font-size: 0.8rem; margin: 0.35rem 0 0; }}
 .pstats b.w {{ font-size: 1.45rem; letter-spacing: -0.02em; line-height: 1.2; }}
-table.lim.four td {{ min-width: 48px; }}
-table.lim.four th.st small {{ color: {MUTED}; font-size: 0.74rem; margin-left: 4px; }}
-table.lim.four tr.pick th.st {{ color: {SKY}; }}
+table.lim.each td {{ min-width: 48px; }}
+table.lim.each th.st small {{ color: {MUTED}; font-size: 0.74rem; margin-left: 4px; }}
+table.lim.each tr.pick th.st {{ color: {SKY}; }}
 .tests.skill {{ max-width: 700px; }}
 @media (max-width: 760px) {{
   .nowbar {{ flex-direction: column; align-items: stretch; padding: 18px; gap: 16px; }}
   .nowbar.air {{ background: radial-gradient(ellipse 125% 58% at 0% 0%, var(--air1), var(--air2) 50%,
     var(--air0)), {RAISED}; }}
   .nowbar .nu {{ margin-left: 0; }}
-  /* columns as wide as their words, so the colour squares fit beside "desfavorable" */
-  .nowbar .np {{ grid-template-columns: repeat(4, minmax(0, auto)); justify-content: space-between; }}
-  .nowbar .np > div {{ padding-left: 9px; }}
-  .nowbar .np > div:first-child {{ padding-left: 0; border-left: none; }}
+  /* columns as wide as their words; when five don't fit ("desfavorable" twice), the last ones
+     go to a second row, where the clipped edge hides the first one's divider */
+  .nowbar .np {{ display: flex; flex-wrap: wrap; justify-content: space-between; row-gap: 12px;
+    overflow: hidden; margin-left: -9px; }}
+  .nowbar .np > div {{ flex: 0 0 auto; margin-left: -1px; padding-left: 9px; }}
   .nowbar .np em {{ display: flex; align-items: baseline; gap: 5px; padding-right: 3px;
     font-size: 0.74rem; }}
   .nowbar .np .ix {{ flex: 0 0 auto; width: 8px; height: 8px; margin: 0; border-radius: 2px; }}
@@ -449,6 +456,13 @@ table.lim.four tr.pick th.st {{ color: {SKY}; }}
   .rword .n, .card.quiet .rword .n, .rword .n.long, .card.quiet .rword .n.long {{
     font-size: clamp(1.45rem, 7vw, 2rem); }}
   .tests.skill th, .tests.skill td {{ padding-right: 8px; font-size: 0.8rem; }}
+  /* all five pollutants without swiping: the station's name takes two lines instead */
+  table.lim.each {{ border-spacing: 2px; }}
+  table.lim.each td {{ min-width: 0; width: 13.5%; }}
+  table.lim.each th {{ font-size: 0.76rem; }}
+  table.lim.each th.st {{ white-space: normal; padding-right: 4px; line-height: 1.2;
+    font-size: 0.8rem; }}
+  table.lim.each th.st small {{ display: block; margin-left: 0; }}
 }}
 /* tablets: the two days still sit side by side, so the smaller card gives its picture's room
    to the word */
@@ -457,6 +471,7 @@ table.lim.four tr.pick th.st {{ color: {SKY}; }}
   .rword .n.long, .card.quiet .rword .n, .card.quiet .rword .n.long {{ font-size: 1.5rem; }}
 }}
 @media (max-width: 400px) {{
+  .nowbar .np {{ margin-left: -7px; }}
   .nowbar .np > div {{ padding-left: 7px; }}
   .nowbar .np em {{ gap: 4px; padding-right: 0; font-size: 0.68rem; }}
 }}

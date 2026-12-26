@@ -113,6 +113,13 @@ def _ozone(args) -> None:
     print(f"{len(d):,} station-days, {d.measured_on.min()} to {d.measured_on.max()}")
 
 
+def _so2(args) -> None:
+    from aire import so2
+
+    d = so2.update(force=args.force)
+    print(f"{len(d):,} station-days, {d.measured_on.min()} to {d.measured_on.max()}")
+
+
 def _traffic(_args) -> None:
     from aire import traffic
     from aire.analysis import spread
@@ -149,10 +156,11 @@ def _all(args) -> None:
         _weather(args)
     except (requests.RequestException, RateLimited) as exc:  # optional: the rest still runs
         print(f"weather: skipped ({exc})")
-    try:
-        _ozone(argparse.Namespace(force=False))
-    except (requests.RequestException, ValueError) as exc:  # the committed table still works
-        print(f"ozone: skipped ({exc})")
+    for name, step in (("ozone", _ozone), ("so2", _so2)):
+        try:
+            step(argparse.Namespace(force=False))
+        except (requests.RequestException, ValueError) as exc:  # the committed table still works
+            print(f"{name}: skipped ({exc})")
     _build(args)
     _analyze(args)
     _publish(args)
@@ -179,19 +187,21 @@ def main(argv: list[str] | None = None) -> None:
     p_ask = sub.add_parser("ask", help="Ask a question about the data in plain English")
     p_ask.add_argument("question", nargs="+")
     sub.add_parser("eval-llm", help="Score the LLM layer against evals/questions.yml")
-    tomorrow = sub.add_parser("tomorrow", help="Forecast today's and tomorrow's NO2 (live data + ECMWF)")
+    tomorrow = sub.add_parser("tomorrow", help="Forecast today's and tomorrow's air (live data + ECMWF)")
     tomorrow.add_argument("--refresh", action="store_true",
                           help="daytime refresh with ECMWF's newer run; leave the track record alone")
     sub.add_parser("streets", help="Rebuild the app's address list from the street directory")
     p_ozone = sub.add_parser("ozone", help="Ozone's highest 8-hour mean per day, from hourly data")
     p_ozone.add_argument("--force", action="store_true", help="Rebuild closed years too")
+    p_so2 = sub.add_parser("so2", help="SO2's daily figures, from the same hourly data")
+    p_so2.add_argument("--force", action="store_true", help="Rebuild closed years too")
     sub.add_parser("traffic", help="Rebuild the traffic data behind the neighbourhood map")
     add_ingest_args(sub.add_parser("all", help="ingest + build + analyze + publish"))
 
     args = parser.parse_args(argv)
     handlers = {"ingest": _ingest, "weather": _weather, "build": _build, "analyze": _analyze,
                 "publish": _publish, "ask": _ask, "eval-llm": _eval_llm, "tomorrow": _tomorrow,
-                "streets": _streets, "ozone": _ozone, "traffic": _traffic, "all": _all}
+                "streets": _streets, "ozone": _ozone, "so2": _so2, "traffic": _traffic, "all": _all}
     handlers[args.command](args)
 
 

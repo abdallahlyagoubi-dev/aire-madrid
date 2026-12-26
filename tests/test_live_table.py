@@ -83,6 +83,15 @@ def test_particles_have_no_neighbourhood_figures():
                        "order by 1").fetchall() == [("NO2",), ("O3",), ("overall",)]
 
 
+def test_so2_can_be_asked_about_where_it_is_measured():
+    now = {**_moment(60, 30), "SO2": _block({"Villaverde": 4.4})}
+    live = live_table.build({"pollutants": now, "ends_at": "2026-12-25T00:00:00"}, None, TODAY)
+    rows = _con(live).execute("select place, now_ugm3, now_rating from live_air "
+                              "where pollutant = 'SO2' order by place").fetchall()
+    assert rows == [("Madrid", 4, "Good"), ("Villaverde", 4, "Good")]
+    assert "'SO2'" in live_table.schema_notes(live, None)
+
+
 def test_the_table_agrees_with_the_map_on_the_published_forecast():
     forecast = json.loads((config.REPO_ROOT / "reports" / "live_forecast.json").read_text())
     for day, blocks in forecast_days(forecast).items():

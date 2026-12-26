@@ -21,8 +21,9 @@ FEED_URL = ("https://ciudadesabiertas.madrid.es/dynamicAPI/API/query/"
             "calair_tiemporeal_ult.csv?pageSize=5000")
 HOURS = [f"H{i:02d}" for i in range(1, 25)]
 FLAGS = [f"V{i:02d}" for i in range(1, 25)]
-CODES = {8: "NO2", 14: "O3", 10: "PM10", 9: "PM2.5"}
-ENOUGH = {"NO2": 15, "O3": 8, "PM10": 8, "PM2.5": 6}  # stations needed to call an hour complete
+CODES = {8: "NO2", 14: "O3", 10: "PM10", 9: "PM2.5", 1: "SO2"}
+# Stations needed to call an hour complete. SO2 isn't waited for: only two still measure it.
+ENOUGH = {"NO2": 15, "O3": 8, "PM10": 8, "PM2.5": 6}
 MAX_AGE_HOURS = 6  # older than this isn't "now"
 
 

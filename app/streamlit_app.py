@@ -393,6 +393,20 @@ table.lim td.na {{ color: {MUTED}; background: #152435; }}
 
 @media (max-width: 640px) {{
   .block-container {{ padding: 0.6rem 1rem 7.5rem; }}
+  /* a switch that wraps keeps one button's rounding, so its corners don't cut the second row */
+  .st-key-pol [data-testid="stButtonGroup"] > div, .st-key-std [data-testid="stButtonGroup"] > div,
+  .st-key-fday [data-testid="stButtonGroup"] > div,
+  .st-key-map_mode [data-testid="stButtonGroup"] > div,
+  .st-key-map_pollutant [data-testid="stButtonGroup"] > div,
+  .st-key-st_pollutant [data-testid="stButtonGroup"] > div,
+  .st-key-trend_pollutant [data-testid="stButtonGroup"] > div {{ border-radius: 22px; }}
+  /* the rating and five pollutants on one row */
+  .st-key-map_pollutant [data-testid="stButtonGroup"] > div,
+  .st-key-st_pollutant [data-testid="stButtonGroup"] > div {{ gap: 0; }}
+  .st-key-map_pollutant button, .st-key-st_pollutant button {{
+    padding: 6px clamp(5px, 2.5vw, 12px) !important; min-width: 0; }}
+  .st-key-map_pollutant button p, .st-key-st_pollutant button p {{
+    font-size: clamp(0.76rem, 3.6vw, 0.88rem) !important; }}
   .topbar {{ grid-template-columns: 1fr auto; grid-template-areas: "brand how" "sky sky"
     "ground ground"; row-gap: 0; margin-bottom: 0.4rem; }}
   .topbar .sky {{ height: auto; aspect-ratio: 1000 / 74; }}
@@ -592,7 +606,8 @@ def todays_air() -> tuple[float | None, str]:
 HOW_EN = """
 <div class="how-body">
 <p>Every number here comes from Madrid's own air-quality network: stations around the city
-that measure nitrogen dioxide (NO₂), particles and ozone every hour.</p>
+that measure nitrogen dioxide (NO₂), ozone, particles (PM10 and PM2.5) and sulphur dioxide (SO₂)
+every hour.</p>
 <h4>The measurements</h4>
 <p>Daily averages since 2014 come from the city's open data; the last few days come from its
 live feed. Gaps and faulty readings are flagged and left out rather than guessed.</p>
@@ -601,40 +616,43 @@ live feed. Gaps and faulty readings are flagged and left out rather than guessed
 today's and tomorrow's average at each station. It starts from yesterday's levels and adds
 ECMWF's weather forecast: wind, rain, temperature, sunshine and how high the air mixes. It is
 redone three more times through the day as newer weather forecasts come out. The night's
-forecast is kept and checked against what the stations then measure. NO₂, ozone, PM10 and PM2.5
-each have their own model.</p>
+forecast is kept and checked against what the stations then measure.</p>
+<p>Each pollutant has its own model. SO₂'s works differently: there is so little of it, and it
+changes so slowly, that the model reads how yesterday went hour by hour and learns only from the
+last five years.</p>
 <h4>The neighbourhood map</h4>
 <p>There are far fewer stations than neighbourhoods, so a model fills the gaps between them.
 Each pollutant's method was chosen by hiding each station in turn and predicting it from the
 others: NO₂ follows the traffic, ozone is worked out from NO₂, and particles get one value for
-the city.</p>
+the city. So does SO₂, which only two or three stations still measure.</p>
 <h4>The overall rating</h4>
 <p>It is the European Air Quality Index. Each pollutant is rated against its own thresholds,
 from good to extremely poor, and the worst one counts. The city gets the rating that most of its
 neighbourhoods have. The pollutant behind it changes with the season: usually NO₂ in winter and
-ozone in summer.</p>
+ozone in summer. SO₂ has never set it: the city's average has been "good" every day since 2014.</p>
 <h4>Taking the weather out</h4>
 <p>Windy, rainy years are cleaner whatever people do. A model learns how the weather moves NO₂
 and removes it, which leaves the change that came from traffic and policy, such as Madrid
 Central.</p>
 <h4>Ask the data</h4>
 <p>Questions are turned into a database query by an open language model and run on the same
-tables. The answer shows the query, and the model is scored on 55 questions with known
+tables. The answer shows the query, and the model is scored on 64 questions with known
 answers.</p>
 <h4>The limits</h4>
 <p>For a single day, "fair" ends where the WHO's guidelines do: 25 µg/m³ of NO₂, 45 of PM10, 15 of
-PM2.5 and, for ozone, 100 over 8 hours.</p>
+PM2.5, 40 of SO₂ and, for ozone, 100 over 8 hours.</p>
 <p>For a whole year, in the order WHO guideline, EU limit from 2030, EU limit today: NO₂ 10, 20 and
 40; PM10 15, 20 and 40; PM2.5 5, 10 and 25. Ozone is counted in days above 120 µg/m³: the EU allows
-25 a year today and 18 from 2030.</p>
+25 a year today and 18 from 2030. SO₂ has no yearly WHO guideline or EU health limit today; from
+2030 the EU's will be 20.</p>
 </div>
 """
 
 HOW_ES = """
 <div class="how-body">
 <p>Cada número de esta web sale de la red de calidad del aire del propio Ayuntamiento: estaciones
-repartidas por la ciudad que miden cada hora el dióxido de nitrógeno (NO₂), las partículas y el
-ozono.</p>
+repartidas por la ciudad que miden cada hora el dióxido de nitrógeno (NO₂), el ozono, las
+partículas (PM10 y PM2.5) y el dióxido de azufre (SO₂).</p>
 <h4>Las mediciones</h4>
 <p>Las medias diarias desde 2014 vienen de los datos abiertos del Ayuntamiento; los últimos días,
 de su servicio en tiempo real. Los huecos y las lecturas erróneas se marcan y se dejan fuera, no
@@ -645,31 +663,37 @@ predice la media de hoy y de mañana en cada estación. Parte de los niveles de 
 previsión meteorológica del ECMWF: viento, lluvia, temperatura, sol y hasta qué altura se mezcla
 el aire. Se rehace tres veces más a lo largo del día, cuando salen previsiones del tiempo más
 recientes. La previsión de la noche se guarda y se compara con lo que luego miden las
-estaciones. El NO₂, el ozono, las PM10 y las PM2.5 tienen cada uno su propio modelo.</p>
+estaciones.</p>
+<p>Cada contaminante tiene su propio modelo. El del SO₂ funciona de otra manera: hay tan poco, y
+cambia tan despacio, que el modelo lee cómo fue el día de ayer hora a hora y aprende solo de los
+últimos cinco años.</p>
 <h4>El mapa de barrios</h4>
 <p>Hay muchas menos estaciones que barrios, así que un modelo rellena los huecos entre ellas. El
 método de cada contaminante se eligió ocultando cada estación por turnos y prediciéndola a partir
 de las demás: el NO₂ sigue al tráfico, el ozono se calcula a partir del NO₂ y las partículas
-llevan un solo valor para toda la ciudad.</p>
+llevan un solo valor para toda la ciudad. También el SO₂, que ya solo miden dos o tres
+estaciones.</p>
 <h4>La calificación general</h4>
 <p>Es el Índice Europeo de Calidad del Aire. Cada contaminante se compara con sus propios
 umbrales, de buena a extremadamente desfavorable, y cuenta el peor. La ciudad lleva la calificación
 que tienen la mayoría de sus barrios. El contaminante que la marca cambia con la época del año:
-normalmente el NO₂ en invierno y el ozono en verano.</p>
+normalmente el NO₂ en invierno y el ozono en verano. El SO₂ no la ha marcado nunca: la media de la
+ciudad ha sido «buena» todos los días desde 2014.</p>
 <h4>Quitar el efecto del tiempo</h4>
 <p>Los años con viento y lluvia salen más limpios hagamos lo que hagamos. Un modelo aprende cómo
 mueve el tiempo el NO₂ y lo descuenta; lo que queda es el cambio que trajeron el tráfico y las
 políticas, como Madrid Central.</p>
 <h4>Pregunta a los datos</h4>
 <p>Un modelo de lenguaje abierto convierte cada pregunta en una consulta a la base de datos, que
-se ejecuta sobre las mismas tablas. La respuesta enseña la consulta, y el modelo se evalúa con 55
+se ejecuta sobre las mismas tablas. La respuesta enseña la consulta, y el modelo se evalúa con 64
 preguntas de respuesta conocida.</p>
 <h4>Los límites</h4>
 <p>Para un solo día, «razonablemente buena» termina donde acaban las guías de la OMS: 25 µg/m³ de
-NO₂, 45 de PM10, 15 de PM2.5 y, en el ozono, 100 durante 8 horas.</p>
+NO₂, 45 de PM10, 15 de PM2.5, 40 de SO₂ y, en el ozono, 100 durante 8 horas.</p>
 <p>Para un año entero, por este orden (guía de la OMS, límite de la UE desde 2030, límite de la UE
 hoy): NO₂ 10, 20 y 40; PM10 15, 20 y 40; PM2.5 5, 10 y 25. El ozono se cuenta en días por encima de
-120 µg/m³: la UE permite 25 al año hoy y 18 a partir de 2030.</p>
+120 µg/m³: la UE permite 25 al año hoy y 18 a partir de 2030. Hoy el SO₂ no tiene guía
+anual de la OMS ni límite anual de la UE para la salud; desde 2030 el de la UE será de 20.</p>
 </div>
 """
 
@@ -1365,8 +1389,8 @@ def show_map_moment(pollutant: str, blocks: dict[str, dict], when: str, *, measu
 
 
 def index_dots(pollutant: str, block: dict, when: str, name: str | None, measured: bool) -> None:
-    """Every neighbourhood on the index's bands, or every station for the particles, which
-    have one value for the city."""
+    """Every neighbourhood on the index's bands, or every station for the particles and SO₂,
+    which have one value for the city."""
     rows = block.get("barrios")
     if rows:
         values = [[r["name"], r["estimate"], r["low"], r["high"]] for r in rows]
@@ -1429,7 +1453,7 @@ def year_history(name: str | None) -> None:
 def show_map_year(pollutant: str, n: dict, more: dict | None, *, name: str | None,
                   place: dict | None, pin: tuple[float, float] | None, latest: dict, left, right,
                   dots: bool) -> None:
-    """The map in a past year: NO₂ and the particles as yearly averages, ozone as days above
+    """The map in a past year: NO₂, the particles and SO₂ as yearly averages, ozone as days above
     its target, Overall as days rated fair or better."""
     others = (more or {}).get("years", {})
     centres = {b["name"]: (b["lon"], b["lat"]) for b in latest["barrios"]}
@@ -1460,7 +1484,8 @@ def show_map_year(pollutant: str, n: dict, more: dict | None, *, name: str | Non
     unit = (T("days fair or better") if pollutant == airmap.ALL else
             T("days above target") if pollutant == "O3" else "µg/m³")
     lim = limits(pollutant) if not counted else {}
-    lo, hi = (lim["who_2021"], 2 * lim["eu_2030"] - lim["who_2021"]) if lim else (0.0, 70.0)
+    who = lim.get("who_2021")  # SO₂ has no yearly guideline: its colours start at zero
+    lo, hi = (who or 0.0, 2 * lim["eu_2030"] - (who or 0.0)) if lim else (0.0, 70.0)
 
     def station_dots(rows: list[dict], text, color) -> list[dict]:
         return [{"name": s_["station_name"], "lon": s_["longitude"], "lat": s_["latitude"],
@@ -1507,11 +1532,13 @@ def show_map_year(pollutant: str, n: dict, more: dict | None, *, name: str | Non
                      "small": T("the whole city's average")} for b in centres}
         stations = station_dots(y["stations"], lambda v: f"{num(v, 1)} µg/m³",
                                 lambda v: haze(v, lo, hi))
-        card = airmap.particles_card(others[year], year, pollutant, lim)
+        card = (airmap.so2_card(others[year], year, lim) if pollutant == "SO2" else
+                airmap.particles_card(others[year], year, pollutant, lim))
     if lim:
         legend = airmap.legend_year(
             T("{pollutant}, average for {year}, µg/m³", pollutant=airmap.name_of(pollutant), year=year),
-            lo, hi, [(lo, T("WHO guideline")), (lim["eu_2030"], T("2030 limit")), (hi, "")], dots)
+            lo, hi, [(lo, T("WHO guideline") if who else ""), (lim["eu_2030"], T("2030 limit")),
+                     (hi, "")], dots)
     with left:
         year_rail(years, figures, colors, year, unit=unit, on_pick=pick_year,
                   spoken=unit if counted else None)
@@ -1540,13 +1567,14 @@ def how_map_is_made(pollutant: str, tested: dict | None) -> None:
     with st.expander(T("How this map is made")):
         years = (report("pollutants") or {}).get("years", {})
         last = years[max(years)] if years else {}
-        counts = {p: len(last[p]["stations"]) for p in ("O3", "PM10", "PM2.5") if p in last}
+        counts = {p: len(last[p]["stations"]) for p in airindex.POLLUTANTS if p in last}
         parts = [T("There are far fewer stations than neighbourhoods: {no2} measure NO₂, {pm10} PM10, "
-                   "{o3} ozone and {pm25} PM2.5. To choose how to fill the gaps, each station was "
+                   "{o3} ozone, {pm25} PM2.5 and {so2} SO₂. To choose how to fill the gaps, each station was "
                    "hidden in turn and predicted from the others. A method is used only if it beats "
                    "giving every neighbourhood the city's average.",
                    no2=len(latest_year()["stations"]), pm10=counts.get("PM10", 0),
-                   o3=counts.get("O3", 0), pm25=counts.get("PM2.5", 0))]
+                   o3=counts.get("O3", 0), pm25=counts.get("PM2.5", 0),
+                   so2=counts.get("SO2", 0))]
         if pollutant in (airmap.ALL, "NO2"):
             parts.append(T("<strong>NO₂</strong> follows its position in the city and the traffic "
                            "counted within about 250 metres, from the city's 4,600 traffic sensors."))
@@ -1557,6 +1585,10 @@ def how_map_is_made(pollutant: str, tested: dict | None) -> None:
         if pollutant in (airmap.ALL, "PM10", "PM2.5"):
             parts.append(T("<strong>PM10 and PM2.5</strong> get one value for the whole city, because "
                            "no method placed them better than the average."))
+        if pollutant in (airmap.ALL, "SO2"):
+            parts.append(T("<strong>SO₂</strong> gets one value too. The stations that measure it are "
+                           "now too few to test a method; while ten did, until 2020, the average "
+                           "placed it best. Its range comes from those years."))
         if pollutant == airmap.ALL:
             parts.append(T("<strong>The rating</strong> is the European Air Quality Index: each "
                            "pollutant has its own thresholds, set by its health risk, and the worst "
@@ -1568,11 +1600,12 @@ def how_map_is_made(pollutant: str, tested: dict | None) -> None:
             t = tested["pollutants"]
             parts.append(T("<strong>The forecasts</strong> come from a model per pollutant, tested on "
                            "{first} to {last}. For today they were off by {o3} µg/m³ for ozone, {pm10} "
-                           "for PM10 and {pm25} for PM2.5, {skill} closer than \"same as yesterday\". "
-                           "Saharan dust is a blind spot: the model only sees it once it has arrived.",
+                           "for PM10, {pm25} for PM2.5 and {so2} for SO₂: on average {skill} closer than "
+                           "\"same as yesterday\". Saharan dust is a blind spot: the model only sees it "
+                           "once it has arrived.",
                            first=tested["test_years"][0], last=tested["test_years"][-1],
                            o3=num(t["O3"]["1"]["mae"], 1), pm10=num(t["PM10"]["1"]["mae"], 1),
-                           pm25=num(t["PM2.5"]["1"]["mae"], 1),
+                           pm25=num(t["PM2.5"]["1"]["mae"], 1), so2=num(t["SO2"]["1"]["mae"], 2),
                            skill=pct(np.mean([t[p]["1"]["skill_pct"] for p in t]) / 100)))
         st.markdown("".join(f'<p class="note">{x}</p>' for x in parts), unsafe_allow_html=True)
         if tests:
@@ -1582,9 +1615,24 @@ def how_map_is_made(pollutant: str, tested: dict | None) -> None:
 
 
 # --- Trends ---------------------------------------------------------------------------
+def daily_limit(pol: str, std: str) -> float | None:
+    """The daily limit to judge a year by, where the standard sets no yearly one: SO₂'s, except
+    in the EU's 2030 rules."""
+    if pol != "SO2" or std in limits(pol):
+        return None
+    return float(q("select threshold from limit_values where pollutant = ? and standard = ? "
+                   "and metric = 'daily_mean'", (pol, std)).threshold[0])
+
+
 def compliance(pol: str, std: str) -> pd.DataFrame:
     """station_name, year, passes, observed_value, threshold: the yearly average, or for ozone
-    the days above its limit against the days allowed."""
+    and SO₂'s daily limits the days above the limit against the days allowed."""
+    if daily_limit(pol, std):
+        return q("""select station_name, year, passes, exceedance_days::double as observed_value,
+                           max_exceedances as threshold
+                    from mart_annual_compliance
+                    where pollutant = ? and standard = ? and metric = 'daily_mean'
+                      and is_assessable""", (pol, std))
     if pol != "O3":
         return q("""select station_name, year, passes, observed_value, threshold
                     from mart_annual_compliance
@@ -1641,6 +1689,12 @@ def limits_table(pol: str, std: str, first: str | None = None) -> tuple[str, str
                     total=len(ok), allowed=allowed, standard=T(STANDARDS_IN_TEXT[std]))
         if std != "who_2021":
             summary += " " + T("The EU judges the average of three years.")
+    elif over := daily_limit(pol, std):
+        summary = T("Each number is the days in the year when {pollutant} averaged more than {over} "
+                    "µg/m³. In {year}, <strong>{n} of {total}</strong> stations stayed within the "
+                    "{allowed} days of {standard}, which has no yearly figure for it.",
+                    pollutant=airmap.name_of(pol), over=f"{over:g}", year=latest, n=int(ok.passes.sum()),
+                    total=len(ok), allowed=f"{limit:g}", standard=T(STANDARDS_IN_TEXT[std]))
     else:
         summary = T("In {year}, <strong>{n} of {total}</strong> stations were within {standard} "
                     "for {pollutant} ({limit} µg/m³).", year=latest, n=int(ok.passes.sum()),
@@ -1690,7 +1744,7 @@ def ozone_chart(d: pd.DataFrame) -> go.Figure:
 
 def neighbourhood_series(pollutant: str, n: dict, rated: dict) -> dict[str, dict[str, tuple]]:
     """year -> neighbourhood -> (value, low, high), for the Trends dots: NO₂'s yearly average,
-    the days ozone passed its limit, or the days rated fair or better. PM10 and PM2.5 have one
+    the days ozone passed its limit, or the days rated fair or better. PM10, PM2.5 and SO₂ have one
     value for the whole city, so they have no dots to show."""
     if pollutant == "NO2":
         return {y: {b["name"]: (b["estimate"], b["low"], b["high"]) for b in v["barrios"]}
@@ -1852,8 +1906,8 @@ def show_trends() -> None:
                          if b["name"] == follow), None)
 
     sub(T("Station by station"), T("Each station against the limits, newest year first: yearly "
-                                   "averages, and for ozone the days above its limit. On a phone, "
-                                   "swipe the table sideways."))
+                                   "averages, or the days above the limit for ozone and for SO₂'s "
+                                   "daily ones. On a phone, swipe the table sideways."))
     c1, c2 = st.columns([1, 1.4])
     with c1:
         pol = st.segmented_control("Pollutant", list(airindex.POLLUTANTS), default="NO2",

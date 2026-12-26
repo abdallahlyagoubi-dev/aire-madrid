@@ -35,7 +35,8 @@ MADRID_CENTRAL_FINES_START = "2019-03-16"
 COVID_LOCKDOWN_START = "2020-03-01"  # analysis windows stop before the lockdown month
 PLAZA_DEL_CARMEN = 35  # the only monitoring station inside the zone
 
-# Published next to the tables but not queryable: the live forecast trains on it.
+# Published next to the tables but not queryable: the live forecast trains on it (and on
+# fct_so2_daily, written by aire.so2).
 PUBLISHED_WEATHER = "fct_weather_daily"
 
 # Marts exported from the warehouse for the dashboard.

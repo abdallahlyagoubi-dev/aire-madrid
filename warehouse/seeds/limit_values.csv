@@ -12,3 +12,7 @@ PM2.5,annual_mean,25,µg/m³,,eu_2008,EU limit in force (Directive 2008/50/EC)
 PM2.5,annual_mean,10,µg/m³,,eu_2030,EU 2030 limit (Directive 2024/2881)
 PM2.5,annual_mean,5,µg/m³,,who_2021,WHO 2021 guideline
 PM2.5,daily_mean,25,µg/m³,18,eu_2030,EU 2030 limit (Directive 2024/2881)
+SO2,annual_mean,20,µg/m³,,eu_2030,EU 2030 limit (Directive 2024/2881)
+SO2,daily_mean,125,µg/m³,3,eu_2008,EU limit in force (Directive 2008/50/EC)
+SO2,daily_mean,50,µg/m³,18,eu_2030,EU 2030 limit (Directive 2024/2881)
+SO2,daily_mean,40,µg/m³,3,who_2021,WHO 2021 guideline

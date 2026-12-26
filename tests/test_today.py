@@ -19,7 +19,7 @@ today = pytest.importorskip("today")
 airmap = pytest.importorskip("airmap")
 
 
-def _blocks(no2, o3, pm10=(10.0, 10.0, 10.0), pm25=4.0) -> dict:
+def _blocks(no2, o3, pm10=(10.0, 10.0, 10.0), pm25=4.0, so2=3.0) -> dict:
     """Three neighbourhoods and one station."""
     def block(values, barrios=True):
         c = {"value": float(np.mean(values)), "low": 1.0, "high": 2.0}
@@ -30,7 +30,7 @@ def _blocks(no2, o3, pm10=(10.0, 10.0, 10.0), pm25=4.0) -> dict:
                               for i, v in enumerate(values)]
         return out
     return {"NO2": block(no2), "O3": block(o3), "PM10": block(pm10, False),
-            "PM2.5": block([pm25], False)}
+            "PM2.5": block([pm25], False), "SO2": block([so2], False)}
 
 
 def _day(**weather) -> dict:
@@ -98,6 +98,43 @@ def test_a_station_shows_only_what_it_measures():
     assert 2 <= row[1] < 3 and "PM10" not in row[5]
 
 
+def _from_the_app(*names: str, **scope):
+    """Functions of the app file, which can't be imported: it draws the page."""
+    from ast import FunctionDef, parse, unparse
+
+    for f in parse((APP / "streamlit_app.py").read_text()).body:
+        if isinstance(f, FunctionDef) and f.name in names:
+            exec(unparse(f), scope)
+    return [scope[n] for n in names]
+
+
+def test_so2_is_judged_by_days_where_it_has_no_yearly_limit():
+    import pandas as pd
+
+    from aire.warehouse import open_published
+    con = open_published()
+    _, daily_limit, compliance = _from_the_app(
+        "limits", "daily_limit", "compliance", pd=pd,
+        q=lambda sql, params=(): con.execute(sql, params).df())
+    assert [daily_limit("SO2", s) for s in ("eu_2008", "eu_2030", "who_2021")] == [125, None, 40]
+    assert daily_limit("NO2", "eu_2008") is None
+    who = compliance("SO2", "who_2021").set_index(["station_name", "year"])
+    assert who.observed_value["Moratalaz", 2018] == 1 and who.passes.all() and who.threshold.eq(3).all()
+    yearly = compliance("SO2", "eu_2030")
+    assert yearly.threshold.eq(20).all() and yearly.observed_value.between(1, 13).all()
+
+
+def test_every_pollutant_is_on_the_live_card_and_in_the_table():
+    b = _blocks([40, 40, 40], [90, 90, 90])
+    strip = today.now_strip({"pollutants": b, "ends_at": "2026-12-25T23:00:00"})
+    table = today.station_table(b)
+    for p in airindex.POLLUTANTS:
+        assert f"<span>{airmap.name_of(p)}</span>" in strip and f"<th>{airmap.name_of(p)}</th>" in table
+    del b["SO2"]  # its two stations can fail: the rest still shows
+    assert "SO₂" not in today.now_strip({"pollutants": b, "ends_at": "2026-12-25T23:00:00"})
+    assert today.station_table(b).count('class="na"') == 1
+
+
 def test_the_page_says_when_live_readings_are_missing():
     assert "aren't answering" in today.now_strip(None)
     assert "Reading" in today.now_strip(None, waiting=True)
@@ -158,7 +195,8 @@ def test_the_live_card_takes_the_ratings_colour_and_the_pollutants_keep_theirs()
     poor, good, moderate = (airindex_colour(i) for i in (3, 0, 2))
     assert f"--air1:{poor}70" in card and "Air quality right now" in card
     dots = [d.split('"')[0] for d in card.split('class="ix" style="background:')[1:]]
-    assert dots == [poor, good, good, moderate]  # NO₂, ozone, PM10, PM2.5: each its own rating
+    # NO₂, ozone, PM10, PM2.5, SO₂: each its own rating
+    assert dots == [poor, good, good, moderate, good]
     assert "--air1" not in today.now_strip(None) and "--air1" not in today.now_strip(None, waiting=True)
 
 

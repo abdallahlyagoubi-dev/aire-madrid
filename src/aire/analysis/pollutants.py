@@ -5,14 +5,14 @@ Writes reports/pollutants.json:
 * `tests`: the hidden-station test behind each pollutant's method, on single days and on
   whole years, with the methods that lost;
 * `years`: per complete year, ozone as days above the EU's 120 µg/m³ target in each
-  neighbourhood, PM10 and PM2.5 as the city's average, and `overall`: how many days of the
+  neighbourhood, PM10, PM2.5 and SO2 as the city's average, and `overall`: how many days of the
   year each neighbourhood spent at each level of the European index (aire.airindex).
 
 The index is made for single days, not for a yearly average, so a year is rated by counting
 its days. Every day since 2014 is estimated in every neighbourhood to do it.
 
 The same estimates give data/published/mart_rating_daily.parquet: one row a day with the
-rating most neighbourhoods had, what set it and the four city averages. It is the city's
+rating most neighbourhoods had, what set it and the city averages. It is the city's
 rating everywhere (the map's headline and the Today page count neighbourhoods the same way),
 and what "ask the data" uses for "clean air".
 """
@@ -36,7 +36,8 @@ MIN_DAYS_RATED = 330  # rated days for a year to be shown
 TEST_FROM, TEST_EVERY = "2024-01-01", 5  # the daily test: one day in five of recent years
 RATING_TABLE = "mart_rating_daily"
 # the city averages in that table; ozone is the highest 8-hour mean of the day
-RATING_COLUMNS = {"NO2": "no2", "O3": "ozone_8h", "PM10": "pm10", "PM2.5": "pm25"}
+RATING_COLUMNS = {"NO2": "no2", "O3": "ozone_8h", "PM10": "pm10", "PM2.5": "pm25", "SO2": "so2"}
+AVERAGED = ("PM10", "PM2.5", "SO2")  # one value for the city
 
 
 def load_stations(con) -> pd.DataFrame:
@@ -48,7 +49,7 @@ def load_stations(con) -> pd.DataFrame:
 def load_daily(con) -> dict[str, pd.DataFrame]:
     """pollutant -> table of days × stations. Ozone is the highest 8-hour mean of the day."""
     d = con.execute("select station_code, measured_on, pollutant, value from "
-                    "fct_daily_measurement where pollutant in ('NO2', 'PM10', 'PM2.5')").df()
+                    "fct_daily_measurement where pollutant in ('NO2', 'PM10', 'PM2.5', 'SO2')").df()
     d["measured_on"] = pd.to_datetime(d.measured_on)
     out = {p: g.pivot(index="measured_on", columns="station_code", values="value")
            for p, g in d.groupby("pollutant")}
@@ -86,14 +87,15 @@ def city_rating(level: np.ndarray, cause: np.ndarray) -> tuple[int, int]:
 def rate_days(daily: dict[str, pd.DataFrame],
               stations: pd.DataFrame) -> tuple[dict[int, dict], pd.DataFrame]:
     """(year -> {days rated, counts (neighbourhoods × 6 levels), causes (days above Fair set
-    by each pollutant)}, one row per day for the whole city). A day counts when all four
-    pollutants could be estimated."""
+    by each pollutant)}, one row per day for the whole city). A day counts when every pollutant
+    but the optional ones could be estimated."""
     n_areas, n_pol = len(sp.areas().names), len(airindex.POLLUTANTS)
+    needed = set(airindex.POLLUTANTS) - set(airindex.OPTIONAL)
     years: dict[int, dict] = {}
     rows = []
     for day in daily["NO2"].index:
         s = sp.spread(readings_on(daily, day), stations)
-        if len(s) < n_pol:
+        if not needed <= set(s):
             continue
         level, cause = levels_of({p: r["estimate"] if "estimate" in r else np.array(r["city"])
                                   for p, r in s.items()})
@@ -109,7 +111,7 @@ def rate_days(daily: dict[str, pd.DataFrame],
                      "main_pollutant": airindex.POLLUTANTS[by],
                      "neighbourhoods_fair_or_better": int((level <= 1).sum()),
                      **{RATING_COLUMNS[p]: round(float(daily[p].loc[day].mean()), 1)
-                        for p in airindex.POLLUTANTS}})
+                        if p in s else None for p in airindex.POLLUTANTS}})
     return years, pd.DataFrame(rows)
 
 
@@ -147,7 +149,7 @@ def run(con, out_dir: Path | None = None, published: Path | None = None) -> dict
                 if n >= MIN_DAYS_RATED and last_day >= pd.Timestamp(year=y, month=12, day=31)]
     by_year = pd.concat([sp.hidden_errors(
         {"NO2": annual_means(con, "NO2", y), "O3": ozone_days(daily["O3"], y),
-         "PM10": annual_means(con, "PM10", y), "PM2.5": annual_means(con, "PM2.5", y)},
+         **{p: annual_means(con, p, y) for p in AVERAGED}},
         stations, ozone="days_over") for y in complete])
     tests = {"day": {"days": len(test_days), "since": TEST_FROM, "scores": sp.summarise(by_day)},
              "year": {"years": complete, "scores": sp.summarise(by_year)}}
@@ -159,14 +161,14 @@ def run(con, out_dir: Path | None = None, published: Path | None = None) -> dict
     years = {}
     for y in complete:
         no2, days_over = annual_means(con, "NO2", y), ozone_days(daily["O3"], y)
-        s = sp.spread({"NO2": no2, "O3": days_over, "PM10": annual_means(con, "PM10", y),
-                       "PM2.5": annual_means(con, "PM2.5", y)}, stations, ozone="days_over")
+        s = sp.spread({"NO2": no2, "O3": days_over, **{p: annual_means(con, p, y) for p in AVERAGED}},
+                      stations, ozone="days_over")
         out = {}
         if "O3" in s:
             here = stations.loc[days_over.index]
             out["O3"] = {"barrios": sp.barrio_rows(s["O3"]["estimate"], s["O3"]["half"], here, 0),
                          "stations": station_rows(days_over, stations, 0)}
-        for p in ("PM10", "PM2.5"):
+        for p in AVERAGED:
             if p in s:
                 values = annual_means(con, p, y)
                 c, h = s[p]["city"], s[p]["half"]

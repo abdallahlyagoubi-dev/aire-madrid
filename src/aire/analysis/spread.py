@@ -8,7 +8,9 @@ hidden in turn, predicted from the others; see `validate`, scored in reports/pol
   NO2 is high, and "ozone + k × NO2" is much smoother across the city than ozone itself.
   That total is spread, then each neighbourhood's own NO2 is taken back out;
 * PM10 and PM2.5: one value for the whole city. They come mostly from the wider region, and
-  no method placed them better than the plain average of the stations.
+  no method placed them better than the plain average of the stations;
+* SO2: also one value. Two or three stations still measure it, too few to test a method on
+  or to work a range out from, so its range comes from the years when ten stations did.
 
 Everything here is linear regression, so a day takes a millisecond and the whole history
 can be rebuilt. Ranges are 90% prediction intervals for a new spot in the neighbourhood.
@@ -35,6 +37,7 @@ AREAS_ASSET = config.REPO_ROOT / "app" / "assets" / "madrid_areas.npz"
 MIN_STATIONS = 8  # fewer than this and a pollutant isn't spread at all
 MIN_NO2_STATIONS = 12
 MIN_PM25_STATIONS = 4  # there were only 6 until 2018; PM2.5 hardly varies across the city
+MIN_AVERAGE = {"PM10": MIN_STATIONS, "PM2.5": MIN_PM25_STATIONS, "SO2": 1}
 
 # Ozone's k (µg/m³ of ozone, or days, per µg/m³ of NO2) and how the total is spread. Each
 # was picked on hidden stations; the neighbouring values of k did nearly as well.
@@ -153,12 +156,23 @@ def spread(readings: dict[str, pd.Series], stations: pd.DataFrame, *,
         out["O3"] = {"estimate": np.maximum(est - k * no2_est, o3[both].min() / 2),
                      "half": f.t * se}
 
-    for p in ("PM10", "PM2.5"):
+    for p, enough in MIN_AVERAGE.items():
         s = rows(p)
-        if len(s) >= (MIN_PM25_STATIONS if p == "PM2.5" else MIN_STATIONS):
-            f = regress(np.ones((len(s), 1)), s.to_numpy(), FLAT)
-            out[p] = {"city": float(f.beta[0]), "half": f.t * f.sigma * np.sqrt(1 + 1 / len(s))}
+        if len(s) < enough:
+            continue
+        if p == "SO2":
+            out[p] = {"city": float(s.mean()), "half": so2_half(float(s.mean()))}
+            continue
+        f = regress(np.ones((len(s), 1)), s.to_numpy(), FLAT)
+        out[p] = {"city": float(f.beta[0]), "half": f.t * f.sigma * np.sqrt(1 + 1 / len(s))}
     return out
+
+
+def so2_half(city: float) -> float:
+    """The half-width of SO2's 90% range. Two readings can't give one, so it was measured on
+    2014 to 2026: how far a third station was from the average of two others, nine times out
+    of ten. About 4 µg/m³ up to an average of 6, then in proportion to the level."""
+    return max(4.0, 0.65 * city)
 
 
 def barrio_rows(estimate: np.ndarray, half: np.ndarray, stations: pd.DataFrame,
@@ -235,7 +249,7 @@ def hidden_errors(readings: dict[str, pd.Series], stations: pd.DataFrame, *,
             # the hidden station's NO2 is unknown too, so its own estimate is used
             add("O3", "from NO2", both, o3[both].to_numpy(),
                 pred - k * hidden_no2[both].to_numpy(), half)
-    for p in ("PM10", "PM2.5"):
+    for p in ("PM10", "PM2.5", "SO2"):  # SO2 only had this many stations until 2020
         s = clean(p)
         if len(s) >= MIN_STATIONS:
             for method, cols in {"average": FLAT, "slope": SLOPE}.items():
@@ -244,7 +258,8 @@ def hidden_errors(readings: dict[str, pd.Series], stations: pd.DataFrame, *,
     return pd.DataFrame(out, columns=["pollutant", "station_code", "method", "error", "inside"])
 
 
-CHOSEN = {"NO2": "traffic", "O3": "from NO2", "PM10": "average", "PM2.5": "average"}
+CHOSEN = {"NO2": "traffic", "O3": "from NO2", "PM10": "average", "PM2.5": "average",
+          "SO2": "average"}
 
 
 def summarise(errors: pd.DataFrame, resamples: int = 4000) -> dict:

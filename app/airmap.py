@@ -2,7 +2,7 @@
 
 A moment is "now" (the city's latest hour), a forecast day, or a past year. Now and the
 forecast days share one shape, a dict of pollutant -> {city, stations, barrios}, where the
-particles have no `barrios` because they get one value for the whole city. The functions
+particles and SO2 have no `barrios` because they get one value for the whole city. The functions
 here only turn those numbers into words and pictures; streamlit_app.py lays them out.
 """
 
@@ -21,12 +21,13 @@ from aire.theme import INDEX, MUTED, NIGHT, TEXT, haze, index_color
 
 ALL = "all"
 PICKER = (ALL, *airindex.POLLUTANTS)
-POLLUTANT_NAMES = {"all": "Overall", "NO2": "NO₂", "O3": "Ozone", "PM10": "PM10", "PM2.5": "PM2.5"}
+POLLUTANT_NAMES = {"all": "Overall", "NO2": "NO₂", "O3": "Ozone", "PM10": "PM10", "PM2.5": "PM2.5",
+                   "SO2": "SO₂"}
 LEVEL_NAMES = {0: "Good", 1: "Fair", 2: "Moderate", 3: "Poor", 4: "Very poor", 5: "Extremely poor"}
 LEVEL_WORDS = {0: "good", 1: "fair", 2: "moderate", 3: "poor", 4: "very poor", 5: "extremely poor"}
 OZONE_NOW, OZONE_2030 = 25, 18  # days a year above 120 µg/m³ the EU allows, today and from 2030
 MEASURED_AS = {"NO2": "24-hour average", "O3": "highest 8-hour average", "PM10": "24-hour average",
-               "PM2.5": "24-hour average"}
+               "PM2.5": "24-hour average", "SO2": "24-hour average"}
 
 
 def name_of(pollutant: str) -> str:
@@ -41,7 +42,8 @@ def in_text(pollutant: str) -> str:
 def the(pollutant: str) -> str:
     """The same after "because of" or as a subject, where Spanish needs its article."""
     if es():
-        return {"NO2": "el NO₂", "O3": "el ozono"}.get(pollutant, f"las {name_of(pollutant)}")
+        masculine = {"NO2": "el NO₂", "O3": "el ozono", "SO2": "el SO₂"}
+        return masculine.get(pollutant, f"las {name_of(pollutant)}")
     return in_text(pollutant)
 
 
@@ -232,6 +234,10 @@ def city_card(pollutant: str, blocks: dict[str, dict], areas: dict, ratings: dic
 
 
 def same_everywhere(pollutant: str) -> str:
+    if pollutant == "SO2":
+        return T("SO₂ comes mostly from burning fuel with sulphur in it, such as coal or heavy oil. "
+                 "Madrid has little of it and few stations still measure it, so the city gets one "
+                 "value. Turn on the stations to see each reading.")
     return T("{pollutant} comes mostly from the wider region and barely changes from one "
              "neighbourhood to the next, so the city gets one value. Turn on the stations to see "
              "each reading.", pollutant=name_of(pollutant))
@@ -421,6 +427,22 @@ def ozone_card(y: dict, year: str, name: str | None, opener: str) -> str:
                 now=OZONE_NOW, then=OZONE_2030) + f'</p><ul class="facts">{facts}</ul></div>')
 
 
+def so2_card(y: dict, year: str, lim: dict[str, float]) -> str:
+    c, eu30 = y["SO2"], lim["eu_2030"]
+    v, at = c["city"], [s["value"] for s in c["stations"]]
+    verdict = (T("within the 2030 limit ({eu})", eu=f"{eu30:g}") if v <= eu30 else
+               T("above the 2030 limit ({eu})", eu=f"{eu30:g}"))
+    return ('<div class="card quiet"><p class="say">'
+            + T("About <strong>{v} µg/m³</strong> of {pollutant} across the city in {year}.",
+                v=value(v), pollutant=name_of("SO2"), year=year)
+            + f"</p><p>{T('That is')} {verdict}. "
+            + T("There is no yearly health limit today, and the WHO only sets a daily guideline, "
+                "{who}.", who=airindex.BANDS["SO2"][1])
+            + f'</p><p>{same_everywhere("SO2")}</p><p>'
+            + T("Its {n} stations averaged from {lo} to {hi} µg/m³.", n=len(at), lo=value(min(at)),
+                hi=value(max(at))) + "</p></div>")
+
+
 def particles_card(y: dict, year: str, pollutant: str, lim: dict[str, float]) -> str:
     c = y[pollutant]
     who, eu30, eu = lim["who_2021"], lim["eu_2030"], lim["eu_2008"]
@@ -435,8 +457,8 @@ def particles_card(y: dict, year: str, pollutant: str, lim: dict[str, float]) ->
                     eu=f"{eu:g}")
     # EEA, burden of disease in the EU in 2022: 239,000 deaths from PM2.5, 70,000 from ozone
     # and 48,000 from NO₂. The daily rating can't show harm that builds up over years.
-    harm = ("<p>" + T("Over the years PM2.5 is the most harmful of the four: in 2022 it was linked to "
-                      "about 239,000 deaths in the EU, against 70,000 for ozone and 48,000 for NO₂ "
+    harm = ("<p>" + T("Over the years PM2.5 does the most harm: in 2022 it was linked to about "
+                      "239,000 deaths in the EU, against 70,000 for ozone and 48,000 for NO₂ "
                       "(European Environment Agency).") + "</p>" if pollutant == "PM2.5" else "")
     return ('<div class="card quiet"><p class="say">'
             + T("About <strong>{v} µg/m³</strong> of {pollutant} across the city in {year}.",

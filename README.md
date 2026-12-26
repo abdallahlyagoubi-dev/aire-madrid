@@ -9,14 +9,14 @@ monitoring stations, January 2014 to today, refreshed automatically every month.
 - ingestion that checks every file before accepting it
 - a tested dbt + DuckDB warehouse
 - every station graded against EU and WHO limits
-- a map of NO₂, ozone, PM10 and PM2.5 in each of the city's 128 neighbourhoods, now, today,
-  tomorrow and since 2014, each pollutant spread by the method that won a validation test
+- a map of NO₂, ozone, PM10, PM2.5 and SO₂ in each of the city's 128 neighbourhoods, now,
+  today, tomorrow and since 2014, each pollutant spread by the method that won a validation test
 - one overall rating per neighbourhood, on the European Air Quality Index
 - the weather taken out of the trend ("deweathering"), so a windy year can't pass for
   progress
 - a causal study of the Madrid Central low-emission zone
-- a live forecast of today's and tomorrow's NO₂, ozone, PM10 and PM2.5 at every station that
-  measures them, made every night, redone four times a day with the newest weather, and
+- a live forecast of today's and tomorrow's NO₂, ozone, PM10, PM2.5 and SO₂ at every station
+  that measures them, made every night, redone four times a day with the newest weather, and
   scored as it goes
 - the weather behind it, drawn hour by hour: the sky, cloud, rain, wind, and the layer of
   air that traps the fumes, against Madrid's skyline to scale
@@ -50,8 +50,10 @@ twice as many as in 2014 (26); the EU allows 25 a year today and 18 from 2030.
 | NO₂ | 23 | 22.5 µg/m³ | 23 | 6 | 1 |
 | PM10 | 14 | 18.9 µg/m³ | 14 | 8 | 0 |
 | PM2.5 | 11 | 9.2 µg/m³ | 11 | 9 | 0 |
+| SO₂ | 3 | 3.5 µg/m³ | 3 (daily limit) | 3 | 3 (daily guideline) |
 
-Every station met the EU's current annual limits. Most are still above the NO₂ limit that
+Every station met the EU's current limits. SO₂ is far below its own: every
+station has met all of them since 2014. For NO₂, most are still above the limit that
 applies from 2030, and almost none meet the WHO's health guidelines. The highest NO₂ was
 at Plaza Elíptica, 31.7 µg/m³ against a 2030 limit of 20.
 
@@ -91,7 +93,7 @@ Five pages, built for a phone first (a tab bar at the bottom, everything works b
 swipe) and just as usable on a computer:
 
 - **Today**: the city's latest hour, then today's and tomorrow's rating, the pollutant that
-  sets it (usually NO₂ in winter, ozone in summer), why that one is high or low, and all four
+  sets it (usually NO₂ in winter, ozone in summer), why that one is high or low, and all five
   on their own scales. Each day has a picture of its sky and small drawn weather tiles: the lid of air against the Cuatro Torres, a wind compass, the
   temperature curve, rain and cloud hour by hour, the sun's arc. Below them, "The sky, hour
   by hour" draws 48 hours of sky, cloud, rain, temperature and wind over the skyline, with
@@ -158,7 +160,7 @@ is. The city counts vehicles at 4,600 points, and the traffic within about 250 m
 the prediction in all 12 years. That distance was picked without looking at the hidden
 station.
 
-The other pollutants had to beat the city's plain average on single days:
+Ozone and the particles had to beat the city's plain average on single days:
 
 | Pollutant | Used on the map | Error (µg/m³) | City average |
 |---|---|---|---|
@@ -173,14 +175,20 @@ neighbourhood's NO₂ back out. Nothing placed the particles better than the ave
 get one value for the whole city instead of detail nobody measured. Every estimate has a 90%
 range, and those ranges caught 89 to 92% of the hidden readings.
 
-### One rating for four pollutants
+SO₂ gets the city's average too. Only two or three stations still measure it, too few to test a
+method on or to work a range out from. While ten did, until 2020, the average placed a hidden
+station best (1.9 µg/m³ off, on yearly averages), and the range comes from those years: about
+4 µg/m³ either way.
+
+### One rating for five pollutants
 
 Micrograms of different pollutants can't be added: 40 of ozone is harmless, 40 of PM2.5 is
 nearly three times the WHO's daily guideline. The European Air Quality Index rates each one
 against its own thresholds and keeps the worst. It is made for hourly readings, which is how
 "Now" uses it. For whole days the same thresholds go on the 24-hour average, and on ozone's
-highest 8-hour average; a past year is shown by counting its days. SO₂, the index's fifth
-pollutant, is left out because it hasn't left "good" in Madrid since 2024.
+highest 8-hour average; a past year is shown by counting its days. SO₂ has never set the
+city's rating: its average has been "good" every day since 2014. A day still gets a rating when
+none of its few stations has a reading.
 
 ### Weather or progress? Deweathering
 
@@ -223,6 +231,20 @@ what moves the number, in µg/m³ (SHAP).
   PM2.5 are forecast the same way. Tested on 2023 to 2025 they were off by 7.7, 4.2 and
   2.1 µg/m³ for today, about 30% closer than "same as yesterday". They have their own log,
   `reports/forecast_log_all.csv`.
+- **SO₂ needed another one.** The recipe above did worse than "same as yesterday" on it: SO₂ is
+  about 3 µg/m³, hardly moves, and the city's daily files round it to whole numbers. Its model
+  (`src/aire/so2.py`) reads the hourly archive, predicts the change from yesterday and learns
+  only from the last five years. It was chosen on 2021 to 2024 and judged on 2025 to November
+  2026, which it never saw:
+
+  | Today's SO₂ | Average error, 2025–26 (µg/m³) |
+  |---|---|
+  | **Its own model, from hourly readings** | **0.25** |
+  | A straight-line model on the same inputs | 0.26 |
+  | Its own model, without the hours | 0.28 |
+  | Same as yesterday | 0.30 |
+  | The other pollutants' recipe | 0.37 |
+
 - **The weather is what makes it work.** Without it, LightGBM beats "same as yesterday" by
   about a tenth; with the target day's wind and mixing height it beats it by well over a
   third, and catches most days above the EU daily limit instead of under half. Numbers
@@ -262,7 +284,7 @@ streets when unsure, and snaps a missing number to the nearest one on the same s
   A third came from the data itself: the daily tables hold ozone's 24-hour mean, so "days
   above 120" came back as zero. Such queries are now rejected with a precise hint, and the
   model gets one retry.
-- **"Clean air" means all four pollutants.** July has the least NO₂ and the most ozone, so
+- **"Clean air" means every pollutant.** July has the least NO₂ and the most ozone, so
   answering for NO₂ alone made it the cleanest month of 2025. Those questions now go to a
   table with one overall rating per day (`mart_rating_daily`), the same rating the site
   shows, where the answer is April.
@@ -272,21 +294,21 @@ streets when unsure, and snaps a missing number to the nearest one on the same s
   forecast, with the same functions as the Today and Map pages. The answer says what was
   measured, and when, and what is forecast. If the data doesn't cover a question, the page
   says what it does cover instead of guessing.
-- **Measured, monthly, in public.** `evals/questions.yml` holds 62 questions: 50 with
+- **Measured, monthly, in public.** `evals/questions.yml` holds 64 questions: 52 with
   known answers (lookups, rankings, limits, ambiguous wording, three in Spanish, five about
   now, today and tomorrow on a frozen reading), 6 the data can't answer (yesterday, next
   week, hourly values, traffic counts, a pollutant Madrid doesn't measure), which it must decline rather than answer something else, and 6 attacks. The
   "Score the AI" workflow re-asks them the night after each data refresh and the site
-  shows the result under the question box, with a 95% interval (50 questions can't pin
+  shows the result under the question box, with a 95% interval (52 questions can't pin
   accuracy down to the percent) and the questions it got wrong. The gold answers are
   queries, so they follow the data as it grows.
 - **A fair harness.** A query passes if it returns the same answer as the gold query,
   whatever the column names, row order, rounding to 1 decimal, "July" or 7, "no" or
   false. Questions honestly open to two readings accept both. The harness is tested too:
-  a model that always returns the gold query must score 50/50 on the real data, and one
+  a model that always returns the gold query must score 52/52 on the real data, and one
   that answers wrongly must score 0.
 - **Built for a small free quota.** Groq's free plan allows about 100 requests a day
-  (December 2026). The run scores only the query, about 65 requests, paced to 10 a
+  (December 2026). The run scores only the query, about 67 requests, paced to 10 a
   minute; a spent quota stops it with nothing written rather than a partial score. The
   public demo serves repeated questions from a cache.
 
@@ -303,6 +325,7 @@ streets when unsure, and snaps a missing number to the nearest one on the same s
 - [x] The forecast redone four times a day, and its weather drawn hour by hour
 - [x] A site redesigned for phones: tab bar, tap-to-zoom map, year rail, follow a neighbourhood
 - [x] Ozone, PM10 and PM2.5 on the map, with one overall rating, live readings and forecasts
+- [x] SO₂ everywhere the others are, with a forecast model of its own
 - [x] The same rating on every page, and in "ask the data"
 - [ ] v2: hourly data, for the hourly NO₂ limit and Madrid's traffic-protocol triggers
 
@@ -312,8 +335,10 @@ streets when unsure, and snaps a missing number to the nearest one on the same s
   zone, with 90% data capture net of maintenance, and lets authorities subtract natural
   sources such as Saharan dust. This project judges each station on 85% of calendar days
   and subtracts nothing, so a station can fail here and pass officially, mainly for PM10.
-- **Mostly daily data.** Hourly data is used for ozone's 8-hour average and for "Now"; the
-  hourly NO₂ limit is out of scope.
+- **Mostly daily data.** Hourly data is used for ozone's 8-hour average, SO₂'s forecast and
+  "Now"; the hourly limits of NO₂ and SO₂ are out of scope.
+- **SO₂ hangs on two stations.** The live feed only has Escuelas Aguirre and Moratalaz, so its
+  value stands for the city less well than the others', and the wide range says so.
 - **One station inside the zone.** The Madrid Central result describes the centre of the
   zone, not the whole city, and the placebo test can't do better than p = 0.04 with 24
   stations.
@@ -354,7 +379,7 @@ make setup                     # pip install -e ".[dev]"
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
 make all                       # ingest → weather → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 179 tests, including an end-to-end run on real data
+make test                      # 233 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:

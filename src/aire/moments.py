@@ -1,6 +1,6 @@
 """One moment of the city's air: now, or a forecast day.
 
-A moment is a dict of pollutant -> {city, stations, barrios}; the particles have no
+A moment is a dict of pollutant -> {city, stations, barrios}; the particles and SO2 have no
 `barrios`, because they get one value for the whole city. The Today and Map pages and "ask
 the data" all rate a moment with these functions, so they can't disagree.
 """
@@ -20,7 +20,7 @@ def forecast_days(live: dict | None) -> dict[str, dict]:
 
 
 def by_area(blocks: dict[str, dict]) -> dict[str, dict[str, dict]]:
-    """neighbourhood -> pollutant -> {value, low, high}; the city's value for the particles."""
+    """neighbourhood -> pollutant -> {value, low, high}; the city's value for the particles and SO2."""
     names = next((  # NO2 is always spread; ozone too, except on a night its stations failed
         [r["name"] for r in b["barrios"]] for b in blocks.values() if b.get("barrios")), [])
     out: dict[str, dict[str, dict]] = {n: {} for n in names}

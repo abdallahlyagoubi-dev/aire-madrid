@@ -10,7 +10,7 @@ from aire import airindex as ix
 @pytest.mark.parametrize("pollutant, value, level", [
     ("NO2", 10, 0), ("NO2", 10.4, 0), ("NO2", 10.5, 1), ("NO2", 25, 1), ("NO2", 26, 2),
     ("NO2", 151, 5), ("O3", 100, 1), ("O3", 120.6, 3), ("PM10", 45, 1), ("PM2.5", 15.4, 1),
-    ("PM2.5", 16, 2), ("PM2.5", 0, 0)])
+    ("PM2.5", 16, 2), ("PM2.5", 0, 0), ("SO2", 20, 0), ("SO2", 40, 1), ("SO2", 41, 2)])
 def test_bands(pollutant, value, level):
     assert ix.level(pollutant, value) == level
 

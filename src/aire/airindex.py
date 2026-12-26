@@ -11,8 +11,9 @@ the 24-hour mean for NO2 and particles, the highest 8-hour mean for ozone. The t
 "Fair" is exactly those guidelines (25, 100, 45 and 15), so "Fair" or better means the day
 met them.
 
-The EEA's fifth pollutant, SO2, is left out: since 2024 no Madrid station has measured
-more than 14 µg/m³ in any hour, and "Good" goes up to 20, so it can't change the rating.
+SO2 has no yearly WHO guideline, and its daily one is 40, again the top of "Fair". It counts
+like the others but is optional: only two or three stations still measure it, and it has
+been "Good" in every hour since 2024, so a place is rated with or without it.
 """
 
 from __future__ import annotations
@@ -20,13 +21,15 @@ from __future__ import annotations
 import math
 
 LEVELS = ("Good", "Fair", "Moderate", "Poor", "Very poor", "Extremely poor")
-POLLUTANTS = ("NO2", "O3", "PM10", "PM2.5")
+POLLUTANTS = ("NO2", "O3", "PM10", "PM2.5", "SO2")
+OPTIONAL = ("SO2",)  # a day is rated without it when no station has a reading
 # The last µg/m³ of each level, from Good to Very poor.
 BANDS = {
     "NO2": (10, 25, 60, 100, 150),
     "O3": (60, 100, 120, 160, 180),
     "PM10": (15, 45, 120, 195, 270),
     "PM2.5": (5, 15, 50, 90, 140),
+    "SO2": (20, 40, 125, 190, 275),
 }
 
 
