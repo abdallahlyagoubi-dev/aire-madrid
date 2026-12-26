@@ -394,8 +394,7 @@ the NO₂. A plane plus that term cuts the average error over 12 yearly averages
   other inputs were noise.
 * **The rounding was a third of the signal.** The daily files hold whole numbers, for a pollutant
   that averages 3. The hourly archive, already downloaded for ozone, gives the exact mean and how
-  the day ended. Without the hours the model loses more than half of its
-  gain for today.
+  the day ended. Without the hours the model loses more than half of its gain for today.
 * **What it predicts is the change from yesterday**, with the absolute error as its target, on the
   last five years. The window, the inputs and the size of the trees were picked on 2021 to 2024.
   On 2025 to November 2026, which it never saw, it beat "same as yesterday" by 16% for today and
