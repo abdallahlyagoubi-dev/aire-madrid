@@ -23,10 +23,12 @@ from __future__ import annotations
 import datetime as dt
 import difflib
 import html
+import importlib
 import json
 import os
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -48,7 +50,7 @@ import streamlit as st
 # them whenever their files change, so the imports below load the deployed code.
 @st.cache_resource(show_spinner=False)
 def _loaded_source() -> dict:
-    return {"fingerprint": None}
+    return {"fingerprint": None, "lock": threading.Lock()}
 
 
 # The app's own helper modules (touchmap.py) are held the same way.
@@ -61,12 +63,16 @@ def _source_fingerprint() -> tuple:
     return tuple(sorted((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files))
 
 
+# One visitor at a time: dropping a module while someone else is importing it breaks their page.
 _seen = _loaded_source()
-if _seen["fingerprint"] != (_fingerprint := _source_fingerprint()):
-    for _name in [m for m in sys.modules
-                  if m == "aire" or m.startswith("aire.") or m in _APP_MODULES]:
-        del sys.modules[_name]
-    _seen["fingerprint"] = _fingerprint
+with _seen["lock"]:
+    if _seen["fingerprint"] != (_fingerprint := _source_fingerprint()):
+        for _name in [m for m in sys.modules
+                      if m == "aire" or m.startswith("aire.") or m in _APP_MODULES]:
+            del sys.modules[_name]
+        _seen["fingerprint"] = _fingerprint
+    for _name in sorted(_APP_MODULES):
+        importlib.import_module(_name)
 
 import airmap
 import today as today_page
@@ -463,12 +469,15 @@ def published_stamp() -> tuple:
     return _stamp(config.PUBLISHED_DIR / f"{t}.parquet" for t in config.QUERY_TABLES)
 
 
-@st.cache_resource
+# Every cache below is bounded. The app runs for weeks and its files are replaced by each deploy,
+# and one copy of the database takes about 85 MB: kept for every version, they filled the
+# host's memory and it shut the site down.
+@st.cache_resource(max_entries=1)
 def _db(stamp: tuple):  # no leading underscore: Streamlit leaves those out of the cache key
     return open_published()
 
 
-@st.cache_data
+@st.cache_data(max_entries=400)
 def _q(sql: str, params: tuple, stamp: tuple) -> pd.DataFrame:
     # A DuckDB connection must not be used by two threads at once, and Streamlit serves
     # each visitor in its own thread. A cursor is a cheap, separate handle on the same data.
@@ -479,7 +488,7 @@ def q(sql: str, params: tuple = ()) -> pd.DataFrame:
     return _q(sql, params, published_stamp())
 
 
-@st.cache_data
+@st.cache_data(max_entries=20)
 def _read_json(path: str, mtime: int) -> dict | None:
     p = Path(path)
     return json.loads(p.read_text()) if p.exists() else None
@@ -512,7 +521,8 @@ def cached_answer(question: str, stamp: tuple):
     from aire.llm.ask import ask
     from aire.llm.client import OpenAICompatibleChat
 
-    return ask(question, con=open_published(), model=OpenAICompatibleChat.from_env())
+    con = _db(published_stamp()).cursor()  # the page's own copy, locked and in memory
+    return ask(question, con=con, model=OpenAICompatibleChat.from_env())
 
 
 def madrid_today() -> dt.date:
