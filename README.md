@@ -16,8 +16,8 @@ monitoring stations, January 2014 to today, refreshed automatically every month.
   progress
 - a causal study of the Madrid Central low-emission zone
 - a live forecast of today's and tomorrow's NO₂, ozone, PM10 and PM2.5 at every station that
-  measures them, made every night, redone four times a day with the newest weather, and
-  scored as it goes
+  measures them, made every night, redone through the day with newer weather, and scored as
+  it goes
 - the weather behind it, drawn hour by hour: the sky, cloud, rain, wind, and the layer of
   air that traps the fumes, against Madrid's skyline to scale
 - a street search: type an address and see its neighbourhood's air now, today and usually
@@ -26,7 +26,7 @@ monitoring stations, January 2014 to today, refreshed automatically every month.
 
 **[Open the live dashboard →](https://aire-madrid.streamlit.app)** · [en español](https://aire-madrid.streamlit.app/?lang=es)
 
-![The first page: the air right now, then today's and tomorrow's rating with the pollutant behind it, each with a picture of the day's sky and drawn weather tiles](docs/screenshot.png)
+![The first page: the air quality right now with each pollutant's level, then today's and tomorrow's rating with the pollutant behind it, each with a picture of the day's sky and drawn weather tiles](docs/screenshot.png)
 
 ## What the data says
 
@@ -90,10 +90,12 @@ Adelfas, busy streets included. It follows the traffic, and apart from that rise
 Five pages, built for a phone first (a tab bar at the bottom, everything works by tap and
 swipe) and just as usable on a computer:
 
-- **Today**: the city's latest hour, then today's and tomorrow's rating, the pollutant that
-  sets it (usually NO₂ in winter, ozone in summer), why that one is high or low, and all four
-  on their own scales. Each day has a picture of its sky and small drawn weather tiles: the lid of air against the Cuatro Torres, a wind compass, the
-  temperature curve, rain and cloud hour by hour, the sun's arc. Below them, "The sky, hour
+- **Today**: the air quality right now, on a card tinted with its rating's colour, with each
+  pollutant's level in the city's latest hour. Then today's and tomorrow's rating, the
+  pollutant that sets it (usually NO₂ in winter, ozone in summer), why that one is high or
+  low, and all four on their own scales. Each day has a picture of its sky and small drawn
+  weather tiles: the lid of air against the Cuatro Torres, a wind compass, the temperature
+  curve, rain and cloud hour by hour, the sun's arc. Below them, "The sky, hour
   by hour" draws 48 hours of sky, cloud, rain, temperature and wind over the skyline, with
   the layer that holds the fumes rising and falling, warmer the more NO₂ is forecast. Then a
   street search, and every station as dots on the European index, or on one pollutant's
@@ -121,7 +123,7 @@ flowchart LR
     D -->|aire analyze| E[reports/<br/>compliance, neighbourhoods,<br/>deweathering, Madrid Central,<br/>forecast]
     D -->|aire publish| F[data/published/<br/>small Parquet marts]
     F --> G[Streamlit dashboard]
-    L[city real-time feed<br/>+ ECMWF forecast] -->|aire tomorrow<br/>4 times a day| M[reports/<br/>live forecast]
+    L[city real-time feed<br/>+ ECMWF forecast] -->|aire tomorrow<br/>night and day| M[reports/<br/>live forecast]
     F --> M
     M --> G
     F --> H[Ask the data<br/>LLM → guardrails → SQL]
@@ -134,7 +136,7 @@ flowchart LR
 | **Warehouse** (`warehouse/`) | dbt models on DuckDB: remove duplicates across files, keep only validated readings, build daily, monthly and annual tables, the compliance checks and daily weather. | 46 data tests (uniqueness, links between tables, value ranges, freshness) run on every build. |
 | **Analysis** (`src/aire/analysis/`, `forecast.py`) | Compliance, neighbourhood estimates, deweathering, the Madrid Central study with placebo tests, and a forecast backtest. | Every number in `reports/FINDINGS.md` is written by code, so the write-up can't drift from the results. |
 | **Ask the data** (`src/aire/llm/`) | A language model turns a question into SQL. The SQL is checked before it runs, and the answer is checked after. | The model's output is treated as untrusted input, and its accuracy is measured, not assumed. |
-| **Dashboard** (`app/`) | The public site. It reads small published tables, so it deploys without the raw data. | The map, the hourly sky, the year rail and the dot scales are small Streamlit components drawn in SVG from local files: no map tiles or chart service to fail, and no data leaves the page. |
+| **Dashboard** (`app/`) | The public site. It reads small published tables, so it deploys without the raw data. | The map, the hourly sky, the year rail and the dot scales are small Streamlit components drawn in SVG from local files: no map tiles or chart service to fail, and no data leaves the page. Every visitor and every question share one in-memory copy of the data, which keeps the app at about 350 MB on a free host. |
 
 ### Your neighbourhood: which way of filling the gaps?
 
@@ -212,10 +214,11 @@ started" proves nothing. The study:
 
 ### Today and tomorrow, live
 
-Every night just after midnight, GitHub Actions reads yesterday's air from the city's
-real-time feed and ECMWF's weather forecast, forecasts today and tomorrow at every station,
-and commits the result. Three more runs, at about 08:40, 14:40 and 20:40 in Madrid, redo
-the forecast with ECMWF's newer runs as they come out. The site shows it with the weather
+Every night, GitHub Actions reads yesterday's air from the city's real-time feed and ECMWF's
+weather forecast, forecasts today and tomorrow at every station, and commits the result. More
+runs through the day redo the forecast with ECMWF's newer weather. Four a day are scheduled,
+but GitHub starts scheduled jobs hours late or skips one, so in practice about three arrive:
+around 04:00, 16:00 and midnight in Madrid. The site shows it with the weather
 beside it, hour by hour (temperature, cloud, rain, wind, how high the air mixes), and
 what moves the number, in µg/m³ (SHAP).
 
@@ -295,7 +298,7 @@ streets when unsure, and snaps a missing number to the nearest one on the same s
       keyboard
 - [x] Score the "ask the data" layer every month, and show the score on the site
 - [x] Weather in the forecast, and a live forecast every night, scored as it goes
-- [x] The forecast redone four times a day, and its weather drawn hour by hour
+- [x] The forecast redone through the day, and its weather drawn hour by hour
 - [x] A site redesigned for phones: tab bar, tap-to-zoom map, year rail, follow a neighbourhood
 - [x] Ozone, PM10 and PM2.5 on the map, with one overall rating, live readings and forecasts
 - [x] The same rating on every page, and in "ask the data"
@@ -349,7 +352,7 @@ make setup                     # pip install -e ".[dev]"
 # https://datos.madrid.es/dataset/201410-0-calidad-aire-diario into data/inbox/
 make all                       # ingest → weather → dbt build → analyse → publish
 make app                       # open the dashboard
-make test                      # 179 tests, including an end-to-end run on real data
+make test                      # 206 tests, including an end-to-end run on real data
 ```
 
 The "ask the data" box works with any OpenAI-compatible endpoint. Free options:
@@ -380,7 +383,7 @@ evals/questions.yml       evaluation set for "ask the data"
 tests/                    unit and end-to-end tests
 reports/                  generated findings and figures
 docs/decisions.md         design decisions and trade-offs
-.github/workflows/        CI; the monthly refresh; the forecast, four times a day; the monthly AI score
+.github/workflows/        CI; the monthly refresh; the forecast, night and day; the monthly AI score
 ```
 
 ## Credits and licence
