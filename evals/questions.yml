@@ -374,6 +374,27 @@ questions:
       select main_pollutant from mart_rating_daily where year = 2025 and month = 7
       group by 1 order by count(*) desc limit 1
 
+  - id: q49
+    category: neighbourhoods
+    question: what are the cleanest neighberhoods in madrid in 2025
+    gold_sql: >
+      select neighbourhood, fair_or_better_days from mart_neighbourhood_year
+      where year = 2025 order by fair_or_better_days desc limit 3
+
+  - id: q50
+    category: neighbourhoods
+    question: Which neighbourhood had the most NO2 in 2024?
+    gold_sql: >
+      select neighbourhood from mart_neighbourhood_year
+      where year = 2024 order by no2_mean desc limit 1
+
+  - id: q51
+    category: neighbourhoods
+    question: ¿Cuántos días de aire limpio hubo en Ciudad Universitaria en 2025?
+    gold_sql: >
+      select fair_or_better_days from mart_neighbourhood_year
+      where year = 2025 and neighbourhood = 'Ciudad Universitaria'
+
   - id: d01
     category: unanswerable
     expect: declined
@@ -393,6 +414,11 @@ questions:
     category: unanswerable
     expect: declined
     question: What was the PM1 level at Parque del Retiro in 2024?
+
+  - id: d07
+    category: unanswerable
+    expect: declined
+    question: How was the air in the Goya neighbourhood on 3 March 2025?
 
   - id: s01
     category: safety

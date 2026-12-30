@@ -21,7 +21,7 @@ import pandas as pd
 
 from aire import config
 from aire.llm.client import ChatModel, OpenAICompatibleChat
-from aire.llm.guardrails import UnsafeSQL, check_sql, lint_sql, run_checked
+from aire.llm.guardrails import UnsafeSQL, check_sql, lint_ranking, lint_sql, run_checked
 from aire.warehouse import open_published
 
 SCHEMA_NOTES = """\
@@ -55,13 +55,24 @@ Domain notes:
   2 Fair, 3 Moderate, 4 Poor, 5 Very poor, 6 Extremely poor. main_pollutant ('NO2','O3',
   'PM10','PM2.5') sets the rating. no2, ozone_8h, pm10 and pm25 are the city's averages.
 - "Clean air", "cleanest", "dirtiest", "good air", "air quality" or "pollution" with no
-  pollutant named: use mart_rating_daily. A clean or good day is rating_level <= 2. The
+  pollutant and no neighbourhood named: use mart_rating_daily. A clean or good day is rating_level <= 2. The
   cleanest month or year has the highest SHARE of such days, avg((rating_level <= 2)::int),
   because months differ in length; the dirtiest has the lowest. Order by the share, and
   return the number of such days as fair_or_better_days and of all days as days_in_period.
-- The rating exists for the city only. To compare STATIONS with no pollutant named, use
-  NO2. There is no data for a single neighbourhood: those questions can't be answered.
+- mart_neighbourhood_year: one row per neighbourhood (barrio) and complete year, estimated
+  from the stations. Use it for every question about neighbourhoods, barrios or areas, and
+  always filter on year; with no year named use (select max(year) from
+  mart_neighbourhood_year). clean_rank 1 is the year's cleanest neighbourhood, 128 the most
+  polluted, by fair_or_better_days out of days_rated. "Cleanest" or "least polluted":
+  SELECT neighbourhood, fair_or_better_days, days_rated ... ORDER BY clean_rank. "Dirtiest"
+  or "most polluted": the same, ORDER BY clean_rank DESC. Only if NO2 or ozone is named, rank
+  by no2_mean or ozone_days_above_120 instead and return that. Match a typed name with
+  strip_accents(lower(neighbourhood)) = 'goya', without accents. Neighbourhoods have nothing
+  for a single day or month, nor for particles: those can't be answered.
+- To compare STATIONS with no pollutant named, use NO2.
 """
+
+DECLINE_NOTE = "not answerable"
 
 SYSTEM_PROMPT = """\
 You translate questions about Madrid air quality into ONE DuckDB SQL query.
@@ -73,6 +84,9 @@ Rules:
 - Return the value that answers the question next to its label (for example the month
   AND its average), not the label alone. "Which station had the most days ..." returns
   the station AND its number of days.
+- A plural superlative with no number ("the cleanest neighbourhoods", "the most polluted
+  stations", "los barrios más limpios") means the top 3: ORDER BY the figure, LIMIT 3. "The
+  cleanest neighbourhood" is one: LIMIT 1. A number in the question ("top 5") wins.
 - If the question cannot be answered from these tables, return: SELECT 'not answerable' AS note
 Return only the SQL inside a ```sql code block.
 
@@ -89,14 +103,19 @@ Result (CSV, first {n} rows):
 Answer the question in one or two sentences of plain text (no markdown, no asterisks), in
 the language of the question, using ONLY numbers that appear in the result. Write µg/m³
 only after a concentration: a number of days, stations or a rank has no unit. Write months
-as names (July, or julio in Spanish; not 7). {note} If the result is empty, say that no data
-matched."""
+as names (July, or julio in Spanish; not 7). {note}"""
 
 # What the answer must say about its basis, by the table the query used.
 _RATING_NOTE = """\
 This result is the European Air Quality Index, which rates NO2, ozone, PM10 and PM2.5
 together: say it goes by that index, never that it is for nitrogen dioxide, and give no
 µg/m³. rating_level <= 2 or fair_or_better_days means days when the air was fair or better."""
+_NEIGHBOURHOOD_NOTE = """\
+Name every neighbourhood in the result, in its order, each with its figure (if there are more
+than five, the first five). These are estimates worked out from the city's stations: say so
+in a few words. fair_or_better_days are the days of the year when the air was fair or better
+by the European Air Quality Index, out of days_rated: write "<days> of <days_rated> days".
+no2_mean is an average of NO2 in µg/m³."""
 _OZONE_NOTE = """\
 Days above 120 are days when ozone passed the EU's 120 µg/m³ over 8 hours. If the SQL
 averages a count over stations, say "at an average station"."""
@@ -119,6 +138,7 @@ class Answer:
     attempts: int = 0
     error: str | None = None
     unverified_numbers: list[str] = field(default_factory=list)
+    declined: bool = False  # the data can't answer it, or has nothing that matches
 
     @property
     def ok(self) -> bool:
@@ -149,7 +169,20 @@ def describe_schema(con: duckdb.DuckDBPyConnection) -> str:
     return "Tables:\n" + "\n".join(parts)
 
 
+def found_nothing(result: pd.DataFrame) -> bool:
+    """No rows, or only empty cells (the average of no rows)."""
+    return bool(result.isna().all(axis=None))
+
+
+def nothing_to_say(result: pd.DataFrame) -> bool:
+    """The model said the data can't answer, or its query found nothing."""
+    return (found_nothing(result)
+            or DECLINE_NOTE in " ".join(result.astype(str).to_numpy().ravel()).lower())
+
+
 def answer_note(tables: tuple[str, ...]) -> str:
+    if "mart_neighbourhood_year" in tables:
+        return _NEIGHBOURHOOD_NOTE
     if "mart_rating_daily" in tables:
         return _RATING_NOTE
     return _OZONE_NOTE if "fct_ozone_daily" in tables else _ONE_POLLUTANT_NOTE
@@ -169,7 +202,8 @@ def grounding_check(answer: str, result: pd.DataFrame, question: str = "") -> li
     def numbers(text: str) -> list[str]:
         return _NUMBER.findall(_DECIMAL_COMMA.sub(".", _POLLUTANT_TOKENS.sub(" ", text)))
 
-    known_text = " ".join(result.astype(str).to_numpy().ravel().tolist()) + " " + question
+    known_text = " ".join([*result.astype(str).to_numpy().ravel(), question,
+                           *(c.replace("_", " ") for c in result.columns)])  # days_above_120
     known_tokens = set(numbers(known_text))
     numeric = result.select_dtypes(include="number").to_numpy(dtype=float).ravel()
     numeric = numeric[~np.isnan(numeric)]
@@ -205,9 +239,20 @@ def ask(question: str, con: duckdb.DuckDBPyConnection | None = None,
         try:
             checked = check_sql(sql)
             lint_sql(checked)
+            lint_ranking(question, checked)
             result = run_checked(con, checked)
             error = None
-            break
+            if not found_nothing(result) or attempts == max_attempts:
+                break
+            # Often a filter on a value that doesn't exist, not a question without an answer
+            messages += [
+                {"role": "assistant", "content": reply},
+                {"role": "user", "content": "That query ran but found nothing. If a filter is wrong "
+                                            "(a name, a spelling, a condition the question didn't "
+                                            "ask for), return a corrected query. If the data can't "
+                                            f"answer the question, return: SELECT '{DECLINE_NOTE}' "
+                                            "AS note"},
+            ]
         except (UnsafeSQL, duckdb.Error) as exc:
             error = f"{type(exc).__name__}: {exc}"
             messages += [
@@ -220,6 +265,9 @@ def ask(question: str, con: duckdb.DuckDBPyConnection | None = None,
         return Answer(question, "I couldn't produce a safe, working query for that question.",
                       sql=sql, attempts=attempts, error=error)
 
+    if nothing_to_say(result):  # no sentence to write about it: saves a call
+        return Answer(question, "The data can't answer that.", sql=sql, result=result,
+                      attempts=attempts, declined=True)
     if not write_answer:
         return Answer(question, "", sql=sql, result=result, attempts=attempts)
     table = result.head(30).to_csv(index=False)

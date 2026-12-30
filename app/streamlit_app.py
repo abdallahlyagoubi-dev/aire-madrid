@@ -77,6 +77,7 @@ with _seen["lock"]:
 import airmap
 import today as today_page
 from airmap import CSS as AIRMAP_CSS
+from answers import answer_table, basis
 from i18n import (
     LANGS,
     PERCENT,
@@ -89,6 +90,7 @@ from i18n import (
     day_name,
     es,
     init_language,
+    joined,
     lang,
     month_name,
     month_year,
@@ -394,6 +396,10 @@ table.lim td.na {{ color: {MUTED}; background: #152435; }}
   vertical-align: -1px; }}
 
 .answer {{ font-size: 1.3rem; line-height: 1.45; color: {TEXT}; margin: 0.6rem 0 1rem; }}
+.tests.found {{ margin: 0 0 1.2rem; }}
+.tests.found td {{ color: {TEXT}; }}
+.tests.found .r {{ padding-left: 14px; }}
+.tests.found .k {{ color: {MUTED}; width: 1.6rem; font-variant-numeric: tabular-nums; }}
 
 @media (max-width: 640px) {{
   .block-container {{ padding: 0.6rem 1rem 7.5rem; }}
@@ -619,7 +625,7 @@ and removes it, which leaves the change that came from traffic and policy, such 
 Central.</p>
 <h4>Ask the data</h4>
 <p>Questions are turned into a database query by an open language model and run on the same
-tables. The answer shows the query, and the model is scored on 55 questions with known
+tables. The answer shows the query, and the model is scored on 59 questions with known
 answers.</p>
 <h4>The limits</h4>
 <p>For a single day, "fair" ends where the WHO's guidelines do: 25 µg/m³ of NO₂, 45 of PM10, 15 of
@@ -662,7 +668,7 @@ mueve el tiempo el NO₂ y lo descuenta; lo que queda es el cambio que trajeron 
 políticas, como Madrid Central.</p>
 <h4>Pregunta a los datos</h4>
 <p>Un modelo de lenguaje abierto convierte cada pregunta en una consulta a la base de datos, que
-se ejecuta sobre las mismas tablas. La respuesta enseña la consulta, y el modelo se evalúa con 55
+se ejecuta sobre las mismas tablas. La respuesta enseña la consulta, y el modelo se evalúa con 59
 preguntas de respuesta conocida.</p>
 <h4>Los límites</h4>
 <p>Para un solo día, «razonablemente buena» termina donde acaban las guías de la OMS: 25 µg/m³ de
@@ -2005,11 +2011,23 @@ def scorecard(ev: dict) -> None:
                     st.code(rec["sql"], language="sql")
 
 
+def coverage() -> str:
+    """The reply to a question the data can't answer: what it does cover."""
+    days = q("select min(measured_on) as f, max(measured_on) as l from fct_daily_measurement").iloc[0]
+    years = q("select min(year) as f, max(year) as l, count(distinct neighbourhood) as n "
+              "from mart_neighbourhood_year").iloc[0]
+    return T("The data can't answer that. It covers {what}.", what=joined([
+        T("the stations day by day ({first} to {last})", first=days.f.year,
+          last=month_year(days.l)),
+        T("the {n} neighbourhoods year by year ({first} to {last})", n=years.n, first=years.f,
+          last=years.l)]))
+
+
 def show_ask() -> None:
     page(T("Ask the data"),
-         T("Ask in plain English, or Spanish. A language model writes the database query, the "
-           "query is checked before it runs, and every number in the answer is checked against "
-           "the result."))
+         T("Ask in plain English, or Spanish, about the stations, the neighbourhoods or the whole "
+           "city since 2014. A language model writes the database query, the query is checked "
+           "before it runs, and every number in the answer is checked against the result."))
     enabled = bool(llm_key()) or "localhost" in os.environ.get("AIRE_LLM_BASE_URL", "")
 
     def use_example() -> None:
@@ -2021,7 +2039,8 @@ def show_ask() -> None:
     question = st.text_input("Question", key="question", label_visibility="collapsed",
                              placeholder=T("Which station had the highest NO2 in 2025?"),
                              disabled=not enabled)
-    st.pills("Try", [T("Which month of 2025 had the cleanest air?"),
+    st.pills("Try", [T("Which neighbourhoods had the cleanest air in 2025?"),
+                     T("Which month of 2025 had the cleanest air?"),
                      T("Which station had the most days with too much ozone in 2025?"),
                      T("How many stations met the 2030 NO2 limit in 2025?"),
                      T("NO2 on weekdays vs weekends in 2025")],
@@ -2050,18 +2069,22 @@ def show_ask() -> None:
             st.error(T("The language model didn't respond. Try again in a minute.")
                      + f" ({type(exc).__name__})")
     if answer is not None:
-        if answer.ok:
+        if answer.declined:
+            st.markdown(f'<p class="answer">{html.escape(coverage())}</p>', unsafe_allow_html=True)
+        elif answer.ok:
             text = answer.text.replace(" ", " ").replace(" ", " ")
             st.markdown(f'<p class="answer">{html.escape(text)}</p>', unsafe_allow_html=True)
             if answer.unverified_numbers:
                 st.warning(T("These numbers aren't in the query result, so treat them with care:")
                            + " " + ", ".join(answer.unverified_numbers))
+            st.markdown(answer_table(answer.result, answer.sql) + basis(answer.sql),
+                        unsafe_allow_html=True)
             with st.expander(T("How this was answered")):
                 st.code(answer.sql, language="sql")
                 st.dataframe(answer.result, width="stretch")
         else:
-            st.error(T("No safe query could answer that. Try asking about stations, pollutants, "
-                       "years or limits."))
+            st.error(T("No safe query could answer that. Try asking about stations, neighbourhoods, "
+                       "pollutants, years or limits."))
     evaluation = report("llm_eval")
     if evaluation and "answer" in evaluation:
         scorecard(evaluation)

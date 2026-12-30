@@ -448,13 +448,23 @@ ES: dict[str, str] = {
 
     # --- Ask ------------------------------------------------------------------------------
     "Ask the data": "Pregunta a los datos",
-    "Ask in plain English, or Spanish. A language model writes the database query, the query is "
-    "checked before it runs, and every number in the answer is checked against the result.":
-        "Pregunta con tus palabras, en español o en inglés. Un modelo de lenguaje escribe la "
-        "consulta a la base de datos, la consulta se revisa antes de ejecutarse y cada número de "
-        "la respuesta se coteja con el resultado.",
+    "Ask in plain English, or Spanish, about the stations, the neighbourhoods or the whole city since "
+    "2014. A language model writes the database query, the query is checked before it runs, and "
+    "every number in the answer is checked against the result.":
+        "Pregunta con tus palabras, en español o en inglés, por las estaciones, los barrios o toda "
+        "la ciudad desde 2014. Un modelo de lenguaje escribe la consulta a la base de datos, la "
+        "consulta se revisa antes de ejecutarse y cada número de la respuesta se coteja con el "
+        "resultado.",
+    "Neighbourhood": "Barrio",
+    "Clean days": "Días limpios",
+    "Days rated": "Días valorados",
+    "Average NO₂, µg/m³": "Media de NO₂, µg/m³",
+    "Days of high ozone": "Días de ozono alto",
+    "Rank": "Puesto",
     "Which station had the most days with too much ozone in 2025?":
         "¿Qué estación tuvo más días con demasiado ozono en 2025?",
+    "Which neighbourhoods had the cleanest air in 2025?":
+        "¿Qué barrios tuvieron el aire más limpio en 2025?",
     "Which month of 2025 had the cleanest air?": "¿Qué mes de 2025 tuvo el aire más limpio?",
     "Which station had the highest NO2 in 2025?": "¿Qué estación tuvo el NO2 más alto en 2025?",
     "How many stations met the 2030 NO2 limit in 2025?":
@@ -477,9 +487,20 @@ ES: dict[str, str] = {
     "These numbers aren't in the query result, so treat them with care:":
         "Estos números no están en el resultado de la consulta, así que tómalos con cautela:",
     "How this was answered": "Cómo se ha respondido",
-    "No safe query could answer that. Try asking about stations, pollutants, years or limits.":
-        "Ninguna consulta segura puede responder a eso. Prueba a preguntar por estaciones, "
+    "No safe query could answer that. Try asking about stations, neighbourhoods, pollutants, years "
+    "or limits.":
+        "Ninguna consulta segura puede responder a eso. Prueba a preguntar por estaciones, barrios, "
         "contaminantes, años o límites.",
+    "The data can't answer that. It covers {what}.":
+        "Los datos no pueden responder a eso. Incluyen {what}.",
+    "the stations day by day ({first} to {last})": "las estaciones día a día (de {first} a {last})",
+    "the {n} neighbourhoods year by year ({first} to {last})":
+        "los {n} barrios año a año (de {first} a {last})",
+    "Neighbourhood figures are estimates worked out from the city's stations. A clean day is one "
+    "rated good or fair by the European Air Quality Index.":
+        "Las cifras por barrio son estimaciones a partir de las estaciones de la ciudad. Un día "
+        "limpio es el que el Índice Europeo de Calidad del Aire valora como bueno o razonablemente "
+        "bueno.",
     "How often it gets it right": "Cuántas veces acierta",
     "Right answers": "Respuestas correctas",
     "Questions the data can&#39;t answer": "Preguntas fuera de los datos",

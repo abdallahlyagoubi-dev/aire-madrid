@@ -78,6 +78,7 @@ DERIVED_SQL = {
                o.value AS max_8h_mean
         FROM read_parquet('{path}') o JOIN dim_station s USING (station_code)""",
     "mart_rating_daily": "SELECT * FROM read_parquet('{path}')",
+    "mart_neighbourhood_year": "SELECT * FROM read_parquet('{path}')",
 }
 
 
@@ -97,7 +98,7 @@ def open_published(published_dir: Path | None = None, *, lock: bool = True):
         con.execute(f"CREATE TABLE {table} AS SELECT * FROM read_parquet('{path}')")
     for table, sql in DERIVED_SQL.items():
         path = published_dir / f"{table}.parquet"
-        if path.exists():  # both need more than a warehouse to build
+        if path.exists():  # they need more than a warehouse to build
             con.execute(f"CREATE TABLE {table} AS {sql.format(path=path)}")
     if lock:
         con.execute("SET enable_external_access = false")

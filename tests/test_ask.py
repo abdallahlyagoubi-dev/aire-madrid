@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import json
+
 import duckdb
 import pandas as pd
+import pytest
 
+from aire import config
 from aire.llm.ask import ask, extract_sql, grounding_check
 from aire.llm.evaluate import results_match
+from aire.llm.guardrails import LintError, check_sql, lint_ranking
 from aire.warehouse import open_published
 
 
@@ -179,3 +184,100 @@ def test_query_mixing_pollutants_is_rejected_with_a_hint():
     assert answer.ok and answer.attempts == 2
     assert answer.result.iloc[0]["m"] == 7
     assert "pollutant" in model.calls[1][-1]["content"]
+
+
+def _neighbourhoods(year: int = 2025) -> pd.DataFrame:
+    return pd.read_parquet(config.PUBLISHED_DIR / "mart_neighbourhood_year.parquet").query("year == @year")
+
+
+def test_the_cleanest_neighbourhoods_are_a_top_three():
+    """Found on the live site: "what are the cleanest neighberhoods in madrid in 2025" got "no
+    data matched", because the model had no neighbourhoods to query."""
+    model = ScriptedModel(
+        "```sql\nselect neighbourhood, year, fair_or_better_days, days_rated from "
+        "mart_neighbourhood_year where year = 2025 order by clean_rank limit 3\n```",
+        "El Pardo, with 214 of 364 days.")
+    answer = ask("what are the cleanest neighberhoods in madrid in 2025", con=open_published(), model=model)
+    best = _neighbourhoods().nlargest(3, "fair_or_better_days").neighbourhood
+    assert answer.ok and not answer.declined and answer.result.neighbourhood.tolist() == best.tolist()
+    told = model.calls[0][0]["content"]
+    assert "mart_neighbourhood_year(" in told and "LIMIT 3" in told and "214" not in told
+    assert "There is no data for a single neighbourhood" not in told
+    assert "estimates" in model.calls[1][0]["content"]
+
+
+def test_neighbourhood_figures_are_the_maps():
+    for year in ("2014", "2025"):
+        rated = json.loads((config.REPORTS_DIR / "pollutants.json").read_text())["years"][year]
+        no2 = json.loads((config.REPORTS_DIR / "neighbourhoods.json").read_text())["years"][year]
+        d = _neighbourhoods(int(year)).set_index("neighbourhood")
+        assert len(d) == 128 and set(d.days_rated) == {rated["overall"]["days"]}
+        for name, b in rated["overall"]["barrios"].items():
+            assert d.fair_or_better_days[name] == sum(b["levels"][:2])
+        assert all(d.no2_mean[b["name"]] == b["estimate"] for b in no2["barrios"])
+        assert sorted(d.clean_rank) == list(range(1, 129))
+        assert d.sort_values("clean_rank").fair_or_better_days.is_monotonic_decreasing
+
+
+def test_a_neighbourhood_ranking_never_mixes_the_years():
+    model = ScriptedModel(
+        "```sql\nselect neighbourhood from mart_neighbourhood_year order by no2_mean limit 3\n```",
+        "```sql\nselect neighbourhood, no2_mean from mart_neighbourhood_year where year = "
+        "(select max(year) from mart_neighbourhood_year) order by no2_mean limit 3\n```", "El Pardo.")
+    answer = ask("Which neighbourhoods have the least NO2?", con=open_published(), model=model)
+    assert answer.ok and answer.attempts == 2 and answer.result.neighbourhood[0] == "El Pardo"
+
+
+@pytest.mark.parametrize("sql", ["select 'not answerable' as note",
+                                 "select value from fct_daily_measurement where year = 1990 and "
+                                 "pollutant = 'NO2'",
+                                 "select avg(value) from fct_daily_measurement where year = 1990 "
+                                 "and pollutant = 'NO2'"])
+def test_a_question_without_an_answer_is_said_to_have_none(sql):
+    model = ScriptedModel(f"```sql\n{sql}\n```", f"```sql\n{sql}\n```")
+    answer = ask("What will NO2 be in 2040?", con=open_published(), model=model)
+    assert answer.ok and answer.declined and "can't answer" in answer.text
+    assert len(model.calls) == (1 if "not answerable" in sql else 2)  # nothing found: looks again
+
+
+def test_a_wrong_filter_is_not_a_question_without_an_answer():
+    """A small model filtered on a station type that doesn't exist and found no station."""
+    model = ScriptedModel(
+        "```sql\nselect station_name, mean_value from mart_annual_station where pollutant = 'NO2' and "
+        "year = 2025 and station_type = 'traffic' order by 2 desc limit 1\n```",
+        "```sql\nselect station_name, mean_value from mart_annual_station where pollutant = 'NO2' and "
+        "year = 2025 order by 2 desc limit 1\n```", "Plaza Elíptica.")
+    answer = ask("Which station had the highest NO2 in 2025?", con=open_published(), model=model)
+    assert not answer.declined and answer.result.station_name[0] == "Plaza Elíptica"
+
+
+def test_a_zero_is_an_answer():
+    model = ScriptedModel("```sql\nselect count(*) as days from fct_ozone_daily where "
+                          "max_8h_mean > 900\n```", "None.")
+    assert not ask("Days above 900?", con=open_published(), model=model).declined
+
+
+@pytest.mark.parametrize("question,order,ok", [
+    # what a small model really wrote: the most polluted neighbourhoods, called the cleanest
+    ("what are the cleanest neighberhoods in madrid in 2025", "no2_mean desc", False),
+    ("what are the cleanest neighberhoods in madrid in 2025", "no2_mean", False),  # names no pollutant
+    ("the 5 cleanest neighbourhoods for NO2", "no2_mean", True),
+    ("the 5 cleanest neighbourhoods for NO2", "no2_mean desc", False),
+    ("the least polluted neighbourhoods", "clean_rank", True),
+    ("the least polluted neighbourhoods", "clean_rank desc", False),
+    ("the least polluted neighbourhoods", "fair_or_better_days desc", True),
+    ("the most polluted neighbourhoods", "clean_rank desc", True),
+    ("the most polluted neighbourhoods", "fair_or_better_days desc", False),
+    ("¿Qué barrios tienen el aire más limpio?", "clean_rank", True),
+    ("¿Qué barrios tienen el aire más limpio?", "clean_rank desc", False),
+    ("¿Cuáles son los barrios más contaminados?", "clean_rank", False),
+    ("the cleanest and the most polluted neighbourhoods", "clean_rank desc", True),  # can't tell
+    ("which neighbourhoods had the most NO2?", "no2_mean desc", True)])
+def test_neighbourhoods_are_never_ranked_the_wrong_way_round(question, order, ok):
+    checked = check_sql(f"select neighbourhood from mart_neighbourhood_year where year = 2025 "
+                        f"order by {order} limit 3")
+    if ok:
+        lint_ranking(question, checked)
+    else:
+        with pytest.raises(LintError):
+            lint_ranking(question, checked)

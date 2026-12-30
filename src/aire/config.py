@@ -50,7 +50,8 @@ PUBLISHED_TABLES = (
     "mart_annual_compliance",
 )
 # Written by Python rather than dbt: ozone's 8-hour figure needs the hourly archive
-# (aire.ozone), the city's daily rating the neighbourhood estimates (aire.analysis.pollutants).
-DERIVED_TABLES = ("fct_ozone_daily", "mart_rating_daily")
+# (aire.ozone), the city's daily rating the neighbourhood estimates (aire.analysis.pollutants),
+# whose yearly figures are a table too (aire.analysis.neighbourhood_years).
+DERIVED_TABLES = ("fct_ozone_daily", "mart_rating_daily", "mart_neighbourhood_year")
 # What the dashboard loads and "ask the data" may query. Nothing else is queryable.
 QUERY_TABLES = (*PUBLISHED_TABLES, *DERIVED_TABLES)

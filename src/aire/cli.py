@@ -56,6 +56,7 @@ def _analyze(_args) -> None:
     from aire.analysis import (
         deweather,
         madrid_central,
+        neighbourhood_years,
         neighbourhoods,
         ozone_weather,
         pollutants,
@@ -68,7 +69,9 @@ def _analyze(_args) -> None:
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     # Deweathering runs before Madrid Central, which uses it as a robustness check.
     analyses = {"trends": trends.run, "neighbourhoods": neighbourhoods.run,
-                "pollutants": pollutants.run, "deweather": deweather.run,
+                "pollutants": pollutants.run,
+                "neighbourhood_years": neighbourhood_years.run,  # reads the two above
+                "deweather": deweather.run,
                 "ozone_weather": ozone_weather.run,
                 "madrid_central": madrid_central.run, "forecast": forecast.run,
                 "forecast_all": forecast_all.run}

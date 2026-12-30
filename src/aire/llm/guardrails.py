@@ -17,6 +17,7 @@ together mean one bug is not enough.
 
 from __future__ import annotations
 
+import re
 import threading
 from dataclasses import dataclass
 
@@ -158,6 +159,13 @@ def lint_sql(checked: CheckedSQL) -> None:
             "Ozone's limits (120 and 100 µg/m³) are for the day's highest 8-hour mean. Use "
             "fct_ozone_daily.max_8h_mean; the ozone in the other tables is a 24-hour mean."
         )
+    if ("mart_neighbourhood_year" in checked.tables and "year" not in columns
+            and not any(stmt.find_all(exp.AggFunc))):
+        raise LintError(
+            "mart_neighbourhood_year has a row per neighbourhood AND year, so this mixes the "
+            "years. Filter on year: the one asked about, or the latest, (select max(year) from "
+            "mart_neighbourhood_year)."
+        )
     if "mart_annual_compliance" in checked.tables:
         # Found in the live app: "met the EU 2030 annual limit" was answered without a
         # metric filter, mixing annual-mean and daily-mean checks (18 instead of 6).
@@ -172,6 +180,45 @@ def lint_sql(checked: CheckedSQL) -> None:
                 "mart_annual_compliance holds several standards. Filter on standard: "
                 "'eu_2008' (limit in force), 'eu_2030' (2030 limit) or 'who_2021' (WHO)."
             )
+
+
+# What each figure of mart_neighbourhood_year says about clean air: is more of it better?
+_MORE_IS_CLEANER = {"clean_rank": False, "fair_or_better_days": True, "no2_mean": False,
+                    "ozone_days_above_120": False}
+_CLEANEST = re.compile(r"\b(clean(est|er)?|least (polluted|pollution|contaminated)|less "
+                       r"(polluted|pollution)|best|purest|(más|mas) limpi[oa]s?|menos "
+                       r"(contaminad[oa]s?|contaminaci[oó]n)|mejor(es)?)\b", re.IGNORECASE)
+_DIRTIEST = re.compile(r"\b(dirt(y|iest|ier)|most (polluted|pollution|contaminated)|more "
+                       r"polluted|worst|(más|mas) (contaminad[oa]s?|suci[oa]s?|contaminaci[oó]n)|menos "
+                       r"limpi[oa]s?|peor(es)?)\b", re.IGNORECASE)
+_NAMES_A_POLLUTANT = re.compile(r"\bno ?2\b|no₂|nitrogen|nitr[oó]geno|ozon|\bo3\b|traffic|"
+                                r"tr[aá]fico", re.IGNORECASE)
+
+
+def lint_ranking(question: str, checked: CheckedSQL) -> None:
+    """Neighbourhoods sorted the wrong way round for the question, or by one pollutant when
+    it named none. A small model did both at once: asked for the cleanest neighbourhoods, it
+    sorted by NO2 from the top and named the most polluted ones."""
+    if "mart_neighbourhood_year" not in checked.tables:
+        return
+    order = sqlglot.parse_one(checked.original, read="duckdb").args.get("order")
+    first = order.expressions[0] if order else None
+    column = first.this.name.lower() if first and isinstance(first.this, exp.Column) else ""
+    if column not in _MORE_IS_CLEANER:
+        return
+    if (column in ("no2_mean", "ozone_days_above_120") and not _NAMES_A_POLLUTANT.search(question)):
+        raise LintError(
+            f"The question names no pollutant, so don't rank by {column}: use clean_rank, which "
+            "counts them all. ORDER BY clean_rank for the cleanest neighbourhoods, ORDER BY "
+            "clean_rank DESC for the most polluted.")
+    clean, dirty = bool(_CLEANEST.search(question)), bool(_DIRTIEST.search(question))
+    if clean == dirty:  # neither, or both: the direction can't be told from the words
+        return
+    cleanest_first = bool(first.args.get("desc")) == _MORE_IS_CLEANER[column]
+    if cleanest_first != clean:
+        raise LintError(
+            f"This is sorted the wrong way round: it lists the {'most polluted' if clean else 'cleanest'} "
+            f"neighbourhoods. Sort {column} {'ASC' if first.args.get('desc') else 'DESC'}.")
 
 
 def run_checked(con: duckdb.DuckDBPyConnection, checked: CheckedSQL,

@@ -266,22 +266,28 @@ streets when unsure, and snaps a missing number to the nearest one on the same s
   answering for NO₂ alone made it the cleanest month of 2025. Those questions now go to a
   table with one overall rating per day (`mart_rating_daily`), the same rating the site
   shows, where the answer is April.
+- **Neighbourhoods have a table of their own** (`mart_neighbourhood_year`): the map's yearly
+  estimates, built from the same reports so the two can't disagree. "The cleanest
+  neighbourhoods" means the top three unless the question says how many, shown as a small
+  table under the sentence.
+- **A question it can't answer** gets what the data does cover, not "no data". The model
+  returns "not answerable", and the page writes the reply itself.
 - **Every number in the written answer** is checked against the query result.
-- **Measured, monthly, in public.** `evals/questions.yml` holds 55 questions: 45 with
-  known answers (lookups, rankings, limits, ambiguous wording, two in Spanish), 4 the data
-  can't answer (the future, hourly values, traffic counts, a pollutant Madrid doesn't
-  measure), which it must decline rather than answer something else, and 6 attacks. The
+- **Measured, monthly, in public.** `evals/questions.yml` holds 59 questions: 48 with
+  known answers (lookups, rankings, limits, neighbourhoods, ambiguous wording, three in
+  Spanish), 5 the data can't answer (the future, hourly values, traffic counts, a pollutant
+  Madrid doesn't measure, one neighbourhood on one day), which it must decline rather than answer something else, and 6 attacks. The
   "Score the AI" workflow re-asks them the night after each data refresh and the site
-  shows the result under the question box, with a 95% interval (45 questions can't pin
+  shows the result under the question box, with a 95% interval (48 questions can't pin
   accuracy down to the percent) and the questions it got wrong. The gold answers are
   queries, so they follow the data as it grows.
 - **A fair harness.** A query passes if it returns the same answer as the gold query,
   whatever the column names, row order, rounding to 1 decimal, "July" or 7, "no" or
   false. Questions honestly open to two readings accept both. The harness is tested too:
-  a model that always returns the gold query must score 45/45 on the real data, and one
+  a model that always returns the gold query must score 48/48 on the real data, and one
   that answers wrongly must score 0.
 - **Built for a small free quota.** Groq's free plan allows about 100 requests a day
-  (December 2026). The run scores only the query, about 60 requests, paced to 10 a
+  (December 2026). The run scores only the query, about 64 requests, paced to 10 a
   minute; a spent quota stops it with nothing written rather than a partial score. The
   public demo serves repeated questions from a cache.
 
