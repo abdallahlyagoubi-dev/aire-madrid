@@ -13,6 +13,9 @@ name: Daily forecast
 # Madrid in winter, an hour later in summer), each a little after ECMWF's next run reaches
 # Open-Meteo. They redo the page and its hourly weather with the newest weather forecast
 # and leave the forecast log alone: the track record scores what was forecast at night.
+#
+# When the city's feed is down the run doesn't fail: it goes on from the last readings it
+# kept (reports/recent_readings.csv) with the newest weather, and leaves a warning here.
 
 on:
   schedule:
@@ -56,10 +59,12 @@ jobs:
           fi
 
       - name: Commit the forecast
+        if: ${{ !cancelled() }}  # Copernicus's copy is worth keeping even if the forecast failed
         run: |
           git config user.name "aire-bot"
           git config user.email "aire-bot@users.noreply.github.com"
-          git add reports/live_forecast.json reports/forecast_log*.csv
+          git add reports/live_forecast.json reports/forecast_log*.csv reports/recent_readings.csv
+          git add reports/copernicus.json || true
           if git diff --cached --quiet; then
             echo "Nothing changed."
           else

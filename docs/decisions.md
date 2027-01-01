@@ -350,8 +350,8 @@ the NO₂. A plane plus that term cuts the average error over 12 yearly averages
 * **No "pick any two pollutants".** It added buttons and no answer. One pollutant, or all.
 * **SO₂ is left out.** Since 2024 no hour has passed 14 µg/m³ and "good" ends at 20.
 * **"Now" is asked for by the page itself**, cached for ten minutes, because a committed file
-  would be hours old. If the city's service doesn't answer, the map falls back to today's
-  forecast and says so.
+  would be hours old. If the city's service doesn't answer, Copernicus's estimate for the hour
+  stands in and says so; see decision 27.
 
 ## 25. The same rating on every page
 
@@ -371,3 +371,25 @@ the NO₂. A plane plus that term cuts the average error over 12 yearly averages
   four pollutants, so the page says a station without ozone can look better than its streets.
 * **Trends no longer answers "yes".** NO₂ is down by a third and days with too much ozone have
   doubled, so the answer is "mostly", with both numbers.
+
+## 27. When the city's feed goes down
+
+* **What happened.** On 29 December 2026 the server behind the real-time feed began answering
+  503 to everyone. Every forecast run failed for days, and the first page went on showing the
+  last day it had.
+* **The forecast goes on from the last readings.** Each run keeps the stations' recent days in
+  `reports/recent_readings.csv`. Without the feed, the models are trained to look as many days
+  ahead as it takes to reach today, and get the newest weather. Tested on 2022 to 2025 with a
+  start a week old, NO₂ was off by 5.5 µg/m³ instead of 4.6, and "same as the last reading" by
+  11.1. Most of the skill is in the weather, which doesn't go missing. Two weeks is the limit,
+  because that is as far as it was tested.
+* **Copernicus is shown, never used.** Its forecast (CAMS, through Open-Meteo) fills "right
+  now", and today and tomorrow if the site's own forecast is missing. It isn't an input, isn't
+  training data and isn't in the track record: the site's forecast has to stand on the city's
+  own measurements. A test checks that the modules that forecast can't read it.
+* **Why it isn't used for the days as well.** On 2025 and 2026, its city average gave the day's
+  rating right 68% of the time. The site's own models did so 82% of the time from yesterday's
+  readings and 76% from readings a week old (with the weather that happened, so live they lose
+  a little of that lead).
+* **A past day is never shown as today.** If neither forecast reaches today, the page says there
+  is none.

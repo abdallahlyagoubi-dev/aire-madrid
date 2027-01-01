@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -121,9 +122,19 @@ def _traffic(_args) -> None:
 
 
 def _tomorrow(args) -> None:
-    from aire import live
+    import requests
 
-    print(live.summary(live.issue(refresh=args.refresh)))
+    from aire import copernicus, live
+
+    try:  # only ever shown, when something of the site's own is missing: see aire.copernicus
+        copernicus.save()
+    except (requests.RequestException, ValueError, KeyError) as exc:
+        print(f"copernicus: not saved ({str(exc)[:160]})")
+    result = live.issue(refresh=args.refresh)
+    print(live.summary(result))
+    if not result["feed_answered"] and os.environ.get("GITHUB_ACTIONS"):
+        print(f"::warning::The city's feed is down: forecast made from the readings up to "
+              f"{result['based_on']}")
 
 
 def _eval_llm(_args) -> None:

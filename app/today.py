@@ -14,6 +14,7 @@ import html
 import pandas as pd
 from airmap import (
     advice,
+    by_copernicus,
     city_level,
     dot,
     good_days,
@@ -61,7 +62,7 @@ def source(pollutant: str) -> str:
             "PM2.5": T("fine particles (PM2.5)")}.get(pollutant) or the(pollutant)
 
 
-def lede(days: list[tuple[str, dict]], stale: bool = False) -> str:
+def lede(days: list[tuple[str, dict]]) -> str:
     """Today's air quality and tomorrow's, in a sentence. `days`: ("today", rating), ..."""
     def word(r: dict) -> str:
         return f'<strong>{level_name(r["level"]).lower()}</strong>'
@@ -81,8 +82,7 @@ def lede(days: list[tuple[str, dict]], stale: bool = False) -> str:
         parts = [f"{word(r)} {when}{cause(r)}" for when, r in days]
         comma = "," if cause(ratings[0]) and not es() else ""
         said = f"{parts[0]}{comma}{T(' and ')}{parts[1]}"
-    return (T("Air quality forecast: {days}.", days=said) if stale else
-            T("Air quality is forecast to be {days}.", days=said))
+    return T("Air quality is forecast to be {days}.", days=said)
 
 
 # --- Why the main pollutant is high or low --------------------------------------------------
@@ -96,6 +96,9 @@ DRIVER_WORDS = {
     "Air pressure": ("high pressure", "low pressure"),
     "Day of the week": ("a working day", "the weekend or a holiday"),
 }
+
+
+RECENT = ("Recent NO₂", "Recent levels")  # worded apart when the newest readings are days old
 
 
 def _fits(group: str, up: bool, day: dict) -> bool:
@@ -151,6 +154,12 @@ def _weather_word(group: str, up: bool, pollutant: str, day: dict) -> str | None
     return None
 
 
+def old_readings(day: dict) -> bool:
+    """Whether the forecast had to start from readings several days old. Two days ahead is
+    normal: tomorrow's forecast, or today's in the small hours."""
+    return day.get("horizon", 1) > 2
+
+
 def why(day: dict, pollutant: str) -> str:
     """What makes the pollutant higher or lower than on an average day; "" if not known."""
     if pollutant == "NO2":
@@ -165,7 +174,10 @@ def why(day: dict, pollutant: str) -> str:
         if abs(d["ugm3"]) < WORTH_SAYING[pollutant]:
             continue
         rises = d["ugm3"] > 0
-        if pollutant == "NO2":
+        if d["group"] in RECENT and old_readings(day):
+            word = (T("high levels in the last readings") if rises else
+                    T("low levels in the last readings"))
+        elif pollutant == "NO2":
             pair = DRIVER_WORDS.get(d["group"])
             word = T(pair[0 if rises else 1]) if pair and _fits(d["group"], rises, day) else None
         else:
@@ -230,7 +242,12 @@ def now_strip(hour: dict | None, *, waiting: bool = False) -> str:
         text = (T("Reading the city's stations…") if waiting else
                 T("The city's live readings aren't answering right now; the forecast is below."))
         return f'<div class="nowbar empty"><span>{text}</span></div>'
-    blocks, at = hour["pollutants"], pd.Timestamp(hour["ends_at"])
+    blocks, estimate = hour["pollutants"], "starts_at" in hour
+    at = pd.Timestamp(hour["starts_at"] if estimate else hour["ends_at"])
+    when = (T("Copernicus estimate for {hour}", hour=f"{at:%H:%M}") if estimate else
+            T("measured at {hour}", hour=f"{at:%H:%M}"))
+    instead = T("The city's stations aren't answering, so this is an estimate.") if estimate else ""
+    instead = instead and f'<span class="nc">{instead}</span>'
     r = rate(blocks)
     cells = "".join(
         f'<div{" class=main" if p == r["cause"] and r["level"] else ""}><span>{name_of(p)}</span>'
@@ -242,26 +259,27 @@ def now_strip(hour: dict | None, *, waiting: bool = False) -> str:
     return (f'<div class="nowbar air" style="--air1:{c}70;--air2:{c}2E;--air0:{c}00;--edge:{c}55">'
             f'<div class="nw"><span class="nt">'
             f'{T("Air quality right now")}'
-            f'<small>{T("measured at {hour}", hour=f"{at:%H:%M}")}</small></span>'
+            f"<small>{when}</small></span>"
             f'<b class="nword"><i style="background:{INDEX[r["level"]]}"></i>{level_name(r["level"])}</b>'
-            f'<span class="nc">{because(r)}, {spread_of(r)}</span></div>'
+            f'<span class="nc">{because(r)}, {spread_of(r)}</span>{instead}</div>'
             f'<div class="nq"><span class="nu">{T("Pollution in the air, µg/m³")}</span>'
             f'<div class="np">{cells}</div></div></div>')
 
 
-def day_body(day: dict, blocks: dict[str, dict], r: dict, *, main: bool) -> dict[str, str]:
-    """The parts of a forecast day's card: heading, details and explanation."""
+def day_body(day: dict | None, blocks: dict[str, dict], r: dict, *, main: bool) -> dict[str, str]:
+    """The parts of a forecast day's card: heading, details and explanation. `day` is None for
+    Copernicus's figures, which come without stations, weather or reasons."""
     limit = (" " + T("NO₂ passes the EU daily limit at <strong>{n} of {total}</strong> stations.",
                      n=len(day["above_limit"]), total=len(day["stations"]))
-             if day["above_limit"] else "")
+             if day and day["above_limit"] else "")
     word = level_name(r["level"])
     long = " long" if max(map(len, word.split())) > 9 else ""  # "Razonablemente", "Desfavorable"
     return {
         "head": (f'<div class="rword"><span class="n{long}">{word}</span>'
                  f'<span class="u">{because(r)}<br>{spread_of(r)}</span></div>'),
-        "body": (pollutant_rows(blocks, r["cause"] if r["level"] else None, ranges=main)
+        "body": (pollutant_rows(blocks, r["cause"] if r["level"] else None, ranges=main and bool(day))
                  + f'<p class="punit">{T("City averages in µg/m³, each on its own scale.")}</p>'
-                 + f'<p class="why">{why(day, r["cause"])}</p>'
+                 + (f'<p class="why">{why(day, r["cause"])}</p>' if day else "")
                  + f"<p>{against_who(blocks)}{limit}"
                  + (f" {advice(r['level'])}" if main or r["level"] >= 2 else "") + "</p>"),
     }
@@ -276,7 +294,8 @@ def street_stats(name: str, now: dict | None, today: dict | None, year: dict | N
         return f'<div><b{" class=w" if word else ""}>{i}{big}</b><span>{label}</span></div>'
 
     out = []
-    for blocks, when in ((now, T("Now")), (today, T("Today"))):
+    estimate = bool(now) and by_copernicus(now)
+    for blocks, when in ((now, T("Now (estimate)") if estimate else T("Now")), (today, T("Today"))):
         ps = areas_of(blocks).get(name) if blocks else None
         r = airindex.overall({p: v["value"] for p, v in ps.items()}) if ps else None
         if r:

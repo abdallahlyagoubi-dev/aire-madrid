@@ -138,7 +138,8 @@ def map_areas(pollutant: str, areas: dict[str, dict[str, dict]],
             v = ps[pollutant]
             out[n] = {"fill": index_color(airindex.position(pollutant, v["value"])),
                       "big": f'{value(v["value"])} µg/m³',
-                      "small": T("likely {lo} to {hi}", lo=value(v["low"]), hi=value(v["high"]))}
+                      "small": T("likely {lo} to {hi}", lo=value(v["low"]), hi=value(v["high"]))
+                      if v["low"] is not None else T("Copernicus estimate")}
     return out
 
 
@@ -236,13 +237,13 @@ def city_card(pollutant: str, blocks: dict[str, dict], areas: dict, ratings: dic
         return missing_card(pollutant)
     b = blocks[pollutant]
     lvl = airindex.level(pollutant, b["city"]["value"])
-    if not b.get("barrios"):
+    if not b.get("barrios") or by_copernicus(blocks):
         c = b["city"]
         return ('<div class="card quiet"><p class="say">'
                 + T("About <strong>{v} µg/m³</strong> of {pollutant} across the whole city {when}: "
                     "<strong>{level}</strong>.", v=value(c["value"]), pollutant=in_text(pollutant),
                     when=when, level=level_name(lvl).lower())
-                + f"</p><p>{same_everywhere(pollutant)}</p></div>")
+                + f"</p><p>{same_everywhere(pollutant) if not b.get('barrios') else squares()}</p></div>")
     lo = min(b["barrios"], key=lambda r: r["estimate"])
     hi = max(b["barrios"], key=lambda r: r["estimate"])
     who = airindex.BANDS[pollutant][1]
@@ -262,6 +263,16 @@ def same_everywhere(pollutant: str) -> str:
     return T("{pollutant} comes mostly from the wider region and barely changes from one "
              "neighbourhood to the next, so the city gets one value. Turn on the stations to see "
              "each reading.", pollutant=name_of(pollutant))
+
+
+def by_copernicus(blocks: dict[str, dict]) -> bool:
+    """Whether these figures are Copernicus's, standing in for the site's own."""
+    return any(b.get("source") == "copernicus" for b in blocks.values())
+
+
+def squares() -> str:
+    return T("Copernicus gives one value for each square of about 10 km, so neighbourhoods in the "
+             "same square share it.")
 
 
 def missing_card(pollutant: str) -> str:
@@ -292,7 +303,7 @@ def area_card(pollutant: str, name: str, blocks: dict, areas: dict, ratings: dic
                else T("above the WHO's short-term guideline ({who})", who=who))
     facts = ""
     rows = blocks[pollutant].get("barrios")
-    if rows:
+    if rows and v["low"] is not None:
         rank = next(x["rank"] for x in rows if x["name"] == name)
         facts += (f'<li><span>{T("Compared with the city")}</span><b>'
                   + T("{rank} lowest of {total}", rank=ordinal(rank), total=len(rows)) + "</b></li>")
@@ -311,7 +322,8 @@ def area_card(pollutant: str, name: str, blocks: dict, areas: dict, ratings: dic
             f'<span class="u">µg/m³ {in_text(pollutant)}<br>{kind}</span></div>'
             f'<div class="level"><i style="background:{color}"></i><span><b>{level_name(lvl)}</b>: '
             f"{against}</span></div><p>"
-            + T("Likely between {lo} and {hi}.", lo=value(v["low"]), hi=value(v["high"]))
+            + (T("Likely between {lo} and {hi}.", lo=value(v["low"]), hi=value(v["high"]))
+               if v["low"] is not None else squares())
             + f'</p>{note}<ul class="facts">{facts}</ul></div>')
 
 

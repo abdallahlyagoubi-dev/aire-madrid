@@ -53,7 +53,6 @@ ES: dict[str, str] = {
     "in {n} of {total} neighbourhoods": "en {n} de {total} barrios",
     "mainly {cause}": "sobre todo {cause}",
     "Air quality is forecast to be {days}.": "Se espera una calidad del aire {days}.",
-    "Air quality forecast: {days}.": "Previsión de la calidad del aire: {days}.",
     ", mainly because of {cause}": ", sobre todo por {cause}",
     ", both mainly because of {cause}": ", los dos días sobre todo por {cause}",
     "NO₂ from traffic": "el NO₂ del tráfico",
@@ -78,6 +77,8 @@ ES: dict[str, str] = {
     # what moves a forecast (up, then down)
     "pollution already in the air": "la contaminación que ya hay en el aire",
     "cleaner air yesterday": "el aire más limpio de ayer",
+    "high levels in the last readings": "los niveles altos de las últimas lecturas",
+    "low levels in the last readings": "los niveles bajos de las últimas lecturas",
     "little wind": "el poco viento",
     "wind": "el viento",
     "a low lid of air over the city": "un techo de aire bajo sobre la ciudad",
@@ -109,6 +110,10 @@ ES: dict[str, str] = {
     "Air quality right now": "Calidad del aire ahora",
     "Pollution in the air, µg/m³": "Contaminación en el aire, µg/m³",
     "measured at {hour}": "medido a las {hour}",
+    "Copernicus estimate for {hour}": "estimación de Copernicus para las {hour}",
+    "The city's stations aren't answering, so this is an estimate.":
+        "Las estaciones del Ayuntamiento no responden, así que esto es una estimación.",
+    "Now (estimate)": "Ahora (estimación)",
     "The city's live readings aren't answering right now; the forecast is below.":
         "El servicio en tiempo real del Ayuntamiento no responde ahora mismo; la previsión está "
         "debajo.",
@@ -139,9 +144,20 @@ ES: dict[str, str] = {
         "el tiempo que hizo de verdad; las previsiones en directo arrastran además los errores de "
         "la previsión meteorológica. La previsión de cada noche se guarda y se compara con lo que "
         "luego miden las estaciones.",
-    "Tonight's forecast hasn't been made yet.": "La previsión de esta noche aún no está hecha.",
-    "This forecast is from {date}; the nightly update hasn't run since.":
-        "Esta previsión es del {date}; la actualización nocturna no se ha ejecutado desde entonces.",
+    "If the city's readings stop arriving, the forecast goes on from the last ones: starting from "
+    "readings a week old, NO₂ was off by {late} µg/m³ instead of {usual}.":
+        "Si dejan de llegar las lecturas del Ayuntamiento, la previsión sigue a partir de las "
+        "últimas: con lecturas de hace una semana, en el NO₂ falló por {late} µg/m³ en vez de "
+        "{usual}.",
+    "The city's last full day of readings is {date}. The forecast starts there and adds the latest "
+    "weather, so it can be a little further off than usual.":
+        "El último día completo de lecturas del Ayuntamiento es el {date}. La previsión parte de "
+        "ahí y añade el tiempo más reciente, así que puede fallar un poco más de lo habitual.",
+    "There's no forecast for today yet.": "Todavía no hay previsión para hoy.",
+    "The site's own forecast for today is missing, so these figures come from Copernicus, the "
+    "European Union's air-quality service.":
+        "Falta la previsión propia de esta web para hoy, así que estos datos son de Copernicus, el "
+        "servicio de calidad del aire de la Unión Europea.",
     "Sunny": "Soleado",
     "Sun and cloud": "Sol y nubes",
     "Cloudy": "Nublado",
@@ -530,6 +546,13 @@ ES: dict[str, str] = {
         "El aire en cada uno de los 128 barrios de Madrid: ahora, hoy, mañana y desde 2014. "
         "Toca uno o busca una calle.",
     "Reading the city's stations…": "Leyendo las estaciones de la ciudad…",
+    "The city's stations aren't answering, so this is Copernicus's estimate.":
+        "Las estaciones del Ayuntamiento no responden, así que esto es la estimación de Copernicus.",
+    "Copernicus estimate": "estimación de Copernicus",
+    "Copernicus gives one value for each square of about 10 km, so neighbourhoods in the same "
+    "square share it.":
+        "Copernicus da un solo valor por cada cuadrado de unos 10 km, así que los barrios de un "
+        "mismo cuadrado lo comparten.",
     "The city's live service isn't answering, so this is today's forecast.":
         "El servicio en tiempo real del Ayuntamiento no responde, así que esta es la previsión "
         "de hoy.",

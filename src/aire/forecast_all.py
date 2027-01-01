@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 TARGETS = ("O3", "PM10", "PM2.5")
 HORIZONS = (1, 2)
+TESTED = (*HORIZONS, forecast.LATE)  # and how it does when the newest readings are a week old
 CALENDAR = ["target_dow", "target_month", "target_doy_sin", "target_doy_cos",
             "target_is_weekend", "target_is_holiday"]
 HISTORY = ["t", "t1", "t2", "t6", "roll7", "roll28", "city_t", "city_t1", "city_roll7",
@@ -84,9 +85,10 @@ def fit(features: pd.DataFrame) -> lgb.LGBMRegressor:
     return model.fit(usable[FEATURES], usable["target"], categorical_feature=["station_code"])
 
 
-def train(daily: pd.DataFrame, weather: pd.DataFrame) -> dict[str, dict[int, object]]:
+def train(daily: pd.DataFrame, weather: pd.DataFrame,
+          horizons: tuple[int, ...] = HORIZONS) -> dict[str, dict[int, object]]:
     return {p: {h: fit(forecast.add_weather(build_features(daily, p, h), weather))
-                for h in HORIZONS} for p in TARGETS}
+                for h in horizons} for p in TARGETS}
 
 
 def ranges(predicted: np.ndarray, actual: np.ndarray) -> list[dict]:
@@ -108,7 +110,7 @@ def backtest(daily: pd.DataFrame, weather: pd.DataFrame, years: list[int]) -> di
     out = {}
     for p in TARGETS:
         out[p] = {}
-        for h in HORIZONS:
+        for h in TESTED:
             feats = forecast.add_weather(build_features(daily, p, h), weather)
             usable = feats.dropna(subset=["target", "t", "w1_wind_speed_mean_ms"])
             parts = []

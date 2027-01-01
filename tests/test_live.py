@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+import requests
 
 from aire import forecast, live
 
@@ -126,6 +127,44 @@ def test_full_run_on_fixtures(tmp_path, monkeypatch):
     assert [d["date"] for d in noon["days"]] == ["2026-12-16", "2026-12-17"]
     assert (out / "forecast_log.csv").read_text() == logged
     assert json.loads((out / "live_forecast.json").read_text())["run"] == "refresh"
+
+    # the city's feed goes down: the next day's forecast starts from the readings kept here
+    kept = (out / live.READINGS).read_text()
+    assert set(pd.read_csv(out / live.READINGS).pollutant) == {"NO2", "NO", "O3", live.OZONE_8H}
+
+    def down():
+        raise requests.ConnectionError("503 Service Unavailable")
+
+    monkeypatch.setattr(live, "fetch_feed", down)
+    late = live.issue(None, WEATHER, now=NOW + dt.timedelta(days=1), published=published, out_dir=out)
+    assert late["based_on"] == "2026-12-15" and not late["feed_answered"] and noon["feed_answered"]
+    assert [(d["date"], d["horizon"]) for d in late["days"]] == [("2026-12-17", 2), ("2026-12-18", 3)]
+    assert all(d["city"]["value"] > 0 and "O3" in d["pollutants"] for d in late["days"])
+    assert (out / live.READINGS).read_text() == kept  # nothing new to keep
+    with pytest.raises(ValueError, match="too old to forecast from"):
+        live.issue(None, WEATHER, now=NOW + dt.timedelta(days=20), published=published, out_dir=out)
+
+
+def test_readings_kept_from_earlier_runs_fill_what_the_feed_lacks(tmp_path):
+    path, today = tmp_path / live.READINGS, NOW.date()
+    with pytest.raises(ValueError):  # an empty answer, as on 28 December 2026, and nothing kept yet
+        live.recent_readings("", path, today)
+    fresh, answered = live.recent_readings(FEED, path, today)
+    assert answered and fresh.measured_on.max() == pd.Timestamp("2026-12-15")  # not today: it isn't over
+    older = pd.DataFrame({"station_code": [4, 4], "pollutant": "NO2", "value": [33.0, 99.0],
+                          "measured_on": ["2026-11-20", "2026-12-15"]})
+    older.to_csv(path, index=False)
+    both, _ = live.recent_readings(FEED, path, today)
+    of_4 = both[(both.station_code == 4) & (both.pollutant == "NO2")].set_index("measured_on").value
+    assert of_4["2026-11-20"] == 33.0 and of_4["2026-12-15"] != 99.0  # the feed's own day wins
+    kept, answered = live.recent_readings("", path, today)
+    assert not answered and len(kept) == 2
+
+
+def test_a_long_outage_uses_the_week_old_figures():
+    table = {"1": "a", "2": "b", str(forecast.LATE): "c"}
+    assert [live.tested_at(table, h) for h in (1, 2, 3, 12)] == ["a", "b", "c", "c"]
+    assert live.tested_at(None, 1) is None and live.tested_at({"1": "a"}, 4) is None
 
 
 def test_wind_direction_names_where_the_wind_comes_from():

@@ -147,8 +147,12 @@ def test_the_first_sentence_says_air_quality(ratings, said):
         f"Air quality is forecast to be {said}"
 
 
-def test_an_old_forecast_isnt_called_a_forecast_of_today():
-    assert today.lede([("yesterday", _r(3))], stale=True).startswith("Air quality forecast: ")
+def test_old_readings_arent_called_yesterdays():
+    """With the city's feed down the newest readings can be days old."""
+    day = _day() | {"drivers": [{"group": "Recent NO₂", "ugm3": 9.0}]}
+    assert "pollution already in the air" in today.why(day | {"horizon": 1}, "NO2")
+    late = today.why(day | {"horizon": 4}, "NO2")
+    assert "high levels in the last readings" in late and "already" not in late
 
 
 def test_the_live_card_takes_the_ratings_colour_and_the_pollutants_keep_theirs():

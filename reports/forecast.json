@@ -71,6 +71,38 @@
         "low": -16.47,
         "high": 2.96
       }
+    ],
+    "7": [
+      {
+        "upto": 20.0,
+        "n": 7264,
+        "low": -5.91,
+        "high": 3.86
+      },
+      {
+        "upto": 30.0,
+        "n": 4360,
+        "low": -9.31,
+        "high": 5.51
+      },
+      {
+        "upto": 40.0,
+        "n": 2548,
+        "low": -12.05,
+        "high": 6.11
+      },
+      {
+        "upto": 50.0,
+        "n": 1620,
+        "low": -14.05,
+        "high": 4.93
+      },
+      {
+        "upto": null,
+        "n": 1110,
+        "low": -16.91,
+        "high": 2.07
+      }
     ]
   },
   "city_intervals": {
@@ -136,6 +168,38 @@
         "n": 35,
         "low": -8.0,
         "high": 3.49
+      }
+    ],
+    "7": [
+      {
+        "upto": 20.0,
+        "n": 314,
+        "low": -4.98,
+        "high": 2.2
+      },
+      {
+        "upto": 30.0,
+        "n": 193,
+        "low": -7.9,
+        "high": 3.66
+      },
+      {
+        "upto": 40.0,
+        "n": 109,
+        "low": -9.55,
+        "high": 4.6
+      },
+      {
+        "upto": 50.0,
+        "n": 72,
+        "low": -11.35,
+        "high": 1.46
+      },
+      {
+        "upto": null,
+        "n": 41,
+        "low": -8.66,
+        "high": 2.76
       }
     ]
   },
@@ -559,6 +623,126 @@
       "exceedance_recall": 0.78,
       "exceedance_precision": 0.53,
       "n": 33857
+    },
+    {
+      "test_year": 2022,
+      "horizon": 7,
+      "model": "persistence",
+      "mae": 11.06,
+      "rmse": 14.35,
+      "skill_vs_persistence_pct": 0.0,
+      "mae_on_days_above_50": 20.08,
+      "exceedance_recall": 0.33,
+      "exceedance_precision": 0.34,
+      "n": 8470
+    },
+    {
+      "test_year": 2022,
+      "horizon": 7,
+      "model": "lightgbm_weather",
+      "mae": 6.01,
+      "rmse": 7.78,
+      "skill_vs_persistence_pct": 45.6,
+      "mae_on_days_above_50": 9.3,
+      "exceedance_recall": 0.83,
+      "exceedance_precision": 0.54,
+      "n": 8470
+    },
+    {
+      "test_year": 2023,
+      "horizon": 7,
+      "model": "persistence",
+      "mae": 11.41,
+      "rmse": 15.54,
+      "skill_vs_persistence_pct": 0.0,
+      "mae_on_days_above_50": 20.69,
+      "exceedance_recall": 0.3,
+      "exceedance_precision": 0.33,
+      "n": 8429
+    },
+    {
+      "test_year": 2023,
+      "horizon": 7,
+      "model": "lightgbm_weather",
+      "mae": 5.78,
+      "rmse": 7.43,
+      "skill_vs_persistence_pct": 49.4,
+      "mae_on_days_above_50": 7.62,
+      "exceedance_recall": 0.75,
+      "exceedance_precision": 0.63,
+      "n": 8429
+    },
+    {
+      "test_year": 2024,
+      "horizon": 7,
+      "model": "persistence",
+      "mae": 11.1,
+      "rmse": 14.74,
+      "skill_vs_persistence_pct": 0.0,
+      "mae_on_days_above_50": 23.26,
+      "exceedance_recall": 0.19,
+      "exceedance_precision": 0.17,
+      "n": 8693
+    },
+    {
+      "test_year": 2024,
+      "horizon": 7,
+      "model": "lightgbm_weather",
+      "mae": 5.01,
+      "rmse": 6.55,
+      "skill_vs_persistence_pct": 54.9,
+      "mae_on_days_above_50": 7.14,
+      "exceedance_recall": 0.75,
+      "exceedance_precision": 0.47,
+      "n": 8693
+    },
+    {
+      "test_year": 2025,
+      "horizon": 7,
+      "model": "persistence",
+      "mae": 10.62,
+      "rmse": 14.3,
+      "skill_vs_persistence_pct": 0.0,
+      "mae_on_days_above_50": 25.97,
+      "exceedance_recall": 0.14,
+      "exceedance_precision": 0.13,
+      "n": 8209
+    },
+    {
+      "test_year": 2025,
+      "horizon": 7,
+      "model": "lightgbm_weather",
+      "mae": 5.03,
+      "rmse": 6.54,
+      "skill_vs_persistence_pct": 52.7,
+      "mae_on_days_above_50": 6.52,
+      "exceedance_recall": 0.75,
+      "exceedance_precision": 0.42,
+      "n": 8209
+    },
+    {
+      "test_year": "all",
+      "horizon": 7,
+      "model": "persistence",
+      "mae": 11.05,
+      "rmse": 14.74,
+      "skill_vs_persistence_pct": 0.0,
+      "mae_on_days_above_50": 21.61,
+      "exceedance_recall": 0.27,
+      "exceedance_precision": 0.27,
+      "n": 33801
+    },
+    {
+      "test_year": "all",
+      "horizon": 7,
+      "model": "lightgbm_weather",
+      "mae": 5.46,
+      "rmse": 7.1,
+      "skill_vs_persistence_pct": 50.6,
+      "mae_on_days_above_50": 7.95,
+      "exceedance_recall": 0.78,
+      "exceedance_precision": 0.54,
+      "n": 33801
     }
   ],
   "feature_importance_pct": {

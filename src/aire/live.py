@@ -19,6 +19,11 @@ Runs every night just after midnight, Madrid time, on GitHub Actions:
 5. Ozone, PM10 and PM2.5 get the same treatment from their own models (aire.forecast_all):
    they go under each day's "pollutants", with their own drivers (the page explains whichever
    pollutant sets the day's rating) and their own log, forecast_log_all.csv.
+6. When the city's feed is down the forecast goes on from the last readings that arrived, kept
+   in reports/recent_readings.csv: the models are trained to look as many days ahead as it
+   takes to reach today. The newest weather does most of the work, so a week-old start costs
+   little (the backtest's horizon 7 in forecast.json says how much). Nothing but the stations'
+   own readings ever goes into the models.
 """
 
 from __future__ import annotations
@@ -50,6 +55,9 @@ MADRID = ZoneInfo("Europe/Madrid")
 POLLUTANTS = {8: "NO2", 7: "NO", 14: "O3", 10: "PM10", 9: "PM2.5"}  # the city's codes
 MIN_STATIONS = 15  # a day counts as measured when this many stations have a valid NO2 mean
 HISTORY_DAYS = 60  # recent days needed to build the model's inputs (it reads up to 28 back)
+MAX_DAYS_WITHOUT = 14  # the longest the forecast goes on without readings: as far as it was tested
+OZONE_8H = "O3_8h"  # ozone's highest 8-hour mean, kept beside its 24-hour mean ("O3")
+READINGS = "recent_readings.csv"
 EU_DAILY_LIMIT = forecast.EXCEEDANCE
 LOG_COLUMNS = ["issued_on", "based_on", "target_date", "horizon", "station_code",
                "forecast", "persistence", "observed"]
@@ -105,11 +113,11 @@ def fetch_feed() -> str:
     return _get(FEED_URL)
 
 
-def fetch_weather_forecast() -> str:
+def fetch_weather_forecast(past_days: int = 3) -> str:
     return _get(FORECAST_URL, {
         "latitude": ORIGIN[1], "longitude": ORIGIN[0], "hourly": ",".join(weather.HOURLY),
         "models": FORECAST_MODEL, "timezone": "Europe/Madrid", "wind_speed_unit": "ms",
-        "past_days": 3, "forecast_days": 3, "format": "csv",
+        "past_days": past_days, "forecast_days": 3, "format": "csv",
     })
 
 
@@ -127,6 +135,36 @@ def feed_daily(text: str) -> pd.DataFrame:
         "pollutant": daily.magnitude_code.map(POLLUTANTS),
         "value": daily.value.astype(float),
     }).reset_index(drop=True)
+
+
+def city_readings(text: str) -> pd.DataFrame:
+    """Everything the models read from the feed: each pollutant's daily mean, and ozone's
+    highest 8-hour mean under a name of its own."""
+    raw = pd.read_csv(io.StringIO(text), sep=";", dtype=str)
+    eight = ozone.daily_max8h(raw).assign(pollutant=OZONE_8H)
+    return pd.concat([feed_daily(text), eight], ignore_index=True)[
+        ["station_code", "measured_on", "pollutant", "value"]]
+
+
+def recent_readings(feed_text: str | None, path: Path, today: dt.date) -> tuple[pd.DataFrame, bool]:
+    """(the stations' recent days, whether the city's feed answered). What the feed no longer
+    has, or can't give because it is down, comes from the copy kept by earlier runs."""
+    kept = pd.read_csv(path, parse_dates=["measured_on"]) if path.exists() else None
+    try:
+        fresh = city_readings(feed_text if feed_text is not None else fetch_feed())
+        last_complete_day(fresh, today)
+    except (requests.RequestException, ValueError, KeyError) as exc:  # down, or not a feed at all
+        if kept is None:
+            raise
+        log.warning("the city's feed can't be read (%s): going on from the readings up to %s",
+                    str(exc)[:160], kept.measured_on.max().date())
+        return kept, False
+    fresh = fresh[fresh.measured_on < pd.Timestamp(today)]  # today isn't over
+    if kept is not None:
+        fresh = pd.concat([fresh, kept[~kept.measured_on.isin(fresh.measured_on)]], ignore_index=True)
+    first = pd.Timestamp(today) - pd.Timedelta(days=HISTORY_DAYS)
+    return (fresh[fresh.measured_on >= first]
+            .sort_values(["measured_on", "pollutant", "station_code"]).reset_index(drop=True)), True
 
 
 def last_complete_day(feed: pd.DataFrame, today: dt.date) -> pd.Timestamp:
@@ -193,9 +231,10 @@ def combine(official: pd.DataFrame, feed: pd.DataFrame) -> pd.DataFrame:
 
 
 # --- Model ---------------------------------------------------------------------------------
-def train(official: pd.DataFrame, era5: pd.DataFrame) -> dict[int, object]:
+def train(official: pd.DataFrame, era5: pd.DataFrame,
+          horizons: tuple[int, ...] = forecast_all.HORIZONS) -> dict[int, object]:
     models = {}
-    for h in (1, 2):
+    for h in horizons:
         feats = forecast.add_weather(forecast.build_features(official, h), era5)
         models[h] = forecast.fit_weather_model(feats)
     return models
@@ -320,10 +359,9 @@ def barrio_forecast(per_station: dict[str, list[dict]], names: pd.DataFrame) -> 
 
 
 # --- Ozone and particles ---------------------------------------------------------------------
-def feed_all(feed: pd.DataFrame, feed_text: str) -> pd.DataFrame:
-    """The feed's daily values for every pollutant on the map, ozone as its 8-hour maximum."""
-    raw = pd.read_csv(io.StringIO(feed_text), sep=";", dtype=str)
-    return forecast_all.daily_table(feed, ozone.daily_max8h(raw))
+def feed_all(feed: pd.DataFrame) -> pd.DataFrame:
+    """The recent daily values for every pollutant on the map, ozone as its 8-hour maximum."""
+    return forecast_all.daily_table(feed, feed[feed.pollutant == OZONE_8H])
 
 
 def official_all(official: pd.DataFrame, published: Path | None = None) -> pd.DataFrame | None:
@@ -335,7 +373,8 @@ def official_all(official: pd.DataFrame, published: Path | None = None) -> pd.Da
 
 def forecast_others(official: pd.DataFrame, recent: pd.DataFrame, era5: pd.DataFrame,
                     weather_fc: pd.DataFrame, based_on: pd.Timestamp, names: pd.DataFrame,
-                    backtest: dict) -> dict[int, dict[str, dict]]:
+                    backtest: dict, horizons: tuple[int, ...] = forecast_all.HORIZONS,
+                    ) -> dict[int, dict[str, dict]]:
     """horizon -> pollutant -> {city, stations, rows for the log}."""
     # the feed only for the days after the official ones, separately for each pollutant:
     # the ozone table and the daily files can end on different days
@@ -344,7 +383,7 @@ def forecast_others(official: pd.DataFrame, recent: pd.DataFrame, era5: pd.DataF
     daily = pd.concat([official, recent], ignore_index=True)
     window = daily[(daily.measured_on > based_on - pd.Timedelta(days=HISTORY_DAYS))
                    & (daily.measured_on <= based_on)]
-    models = forecast_all.train(official, era5)
+    models = forecast_all.train(official, era5, horizons)
     out: dict[int, dict[str, dict]] = {}
     for p, by_h in models.items():
         for h, model in by_h.items():
@@ -353,7 +392,7 @@ def forecast_others(official: pd.DataFrame, recent: pd.DataFrame, era5: pd.DataF
             if rows.empty:
                 continue
             pred = np.clip(model.predict(rows[forecast_all.FEATURES]), 0, None)
-            test = backtest.get("pollutants", {}).get(p, {}).get(str(h), {})
+            test = tested_at(backtest.get("pollutants", {}).get(p), h) or {}
             city = float(pred.mean())
             base, contributions = drivers(model, rows, forecast_all.FEATURES, DRIVER_GROUPS_ALL)
             out.setdefault(h, {})[p] = {
@@ -369,6 +408,13 @@ def forecast_others(official: pd.DataFrame, recent: pd.DataFrame, era5: pd.DataF
                                      "station_code": rows.station_code.astype(int).to_numpy(),
                                      "forecast": pred.round(1), "persistence": rows.t.to_numpy()})}
     return out
+
+
+def tested_at(by_horizon: dict | None, h: int):
+    """The backtest's figures for a horizon. Past two days ahead the errors barely grow, so
+    every longer one shares the figures of a start that is a week old."""
+    by_horizon = by_horizon or {}
+    return by_horizon.get(str(h)) or by_horizon.get(str(forecast.LATE))
 
 
 def _with_range(v: float, table: list[dict] | None) -> dict:
@@ -445,15 +491,20 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
     log alone, so the track record keeps scoring what was forecast at night."""
     now = now or dt.datetime.now(MADRID)
     out_dir = Path(out_dir or config.REPORTS_DIR)
-    feed_text = feed_text if feed_text is not None else fetch_feed()
-    feed = feed_daily(feed_text)
-    weather_text = weather_text if weather_text is not None else fetch_weather_forecast()
+    recent, answered = recent_readings(feed_text, out_dir / READINGS, now.date())
+    feed = recent[recent.pollutant != OZONE_8H]
+    based_on = last_complete_day(feed, now.date())
+    # normally yesterday, so today is 1 day ahead and tomorrow 2
+    ahead = (pd.Timestamp(now.date()) - based_on).days
+    if ahead > MAX_DAYS_WITHOUT:
+        raise ValueError(f"no readings since {based_on.date()}: too old to forecast from")
+    horizons = (ahead, ahead + 1)
+    weather_text = weather_text if weather_text is not None else fetch_weather_forecast(ahead + 2)
     weather_fc = weather_forecast_daily(weather_text)
     weather_hourly = weather.parse_csv(weather_text)
     official = official_daily(published)
     era5 = era5_weather(published)
     daily = combine(official, feed)
-    based_on = last_complete_day(feed, now.date())
 
     backtest = json.loads((out_dir / "forecast.json").read_text()) \
         if (out_dir / "forecast.json").exists() else {}
@@ -463,13 +514,14 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
     names = stations.set_index("station_code")
 
     others: dict[int, dict[str, dict]] = {}
-    history, recent = official_all(official, published), feed_all(feed, feed_text)
+    history, measured_all = official_all(official, published), feed_all(recent)
     if history is not None:
         test = json.loads((out_dir / "forecast_all.json").read_text()) \
             if (out_dir / "forecast_all.json").exists() else {}
-        others = forecast_others(history, recent, era5, weather_fc, based_on, names, test)
+        others = forecast_others(history, measured_all, era5, weather_fc, based_on, names, test,
+                                 horizons)
 
-    models = train(official, era5)
+    models = train(official, era5, horizons)
     days, log_rows, log_others = [], [], []
     for h, model in models.items():
         target = based_on + pd.Timedelta(days=h)
@@ -477,8 +529,8 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
             raise ValueError(f"the weather forecast doesn't cover {target.date()}")
         rows = _rows_for(daily, weather_fc, based_on, h)
         pred = np.clip(model.predict(rows[forecast.WEATHER_MODEL_FEATURES]), 0, None)
-        table = backtest.get("intervals", {}).get(str(h))
-        city_table = backtest.get("city_intervals", {}).get(str(h))
+        table = tested_at(backtest.get("intervals"), h)
+        city_table = tested_at(backtest.get("city_intervals"), h)
         per_station = []
         for code, value in zip(rows.station_code.astype(int), pred, strict=True):
             low, high = forecast.interval_for(value, table) if table else (None, None)
@@ -524,6 +576,7 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
         "issued_at": now.isoformat(timespec="minutes"),
         "run": "refresh" if refresh else "night",
         "based_on": str(based_on.date()),
+        "feed_answered": answered,
         "weather_model": "ECMWF IFS via Open-Meteo",
         "observed": {"date": str(based_on.date()),
                      "city": round(float(observed.value.mean()), 1),
@@ -537,7 +590,7 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
     if log_others:
         new = pd.concat(log_others, ignore_index=True).assign(
             issued_on=pd.Timestamp(now.date()), based_on=based_on, observed=np.nan)
-        measured = pd.concat([history, recent], ignore_index=True).drop_duplicates(
+        measured = pd.concat([history, measured_all], ignore_index=True).drop_duplicates(
             ["station_code", "measured_on", "pollutant"], keep="first")
         log_all = update_log_all(out_dir / "forecast_log_all.csv", new.iloc[0:0] if refresh else new,
                                  measured)
@@ -545,6 +598,9 @@ def issue(feed_text: str | None = None, weather_text: str | None = None, *,
     if write:
         (out_dir / "live_forecast.json").write_text(
             json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+        if answered:
+            recent.to_csv(out_dir / READINGS, index=False, float_format="%.1f",
+                          date_format="%Y-%m-%d")
         if not refresh:
             log_df.to_csv(log_path, index=False, float_format="%.1f", date_format="%Y-%m-%d")
             if log_all is not None:

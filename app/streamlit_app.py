@@ -596,6 +596,9 @@ that measure nitrogen dioxide (NO₂), particles and ozone every hour.</p>
 <h4>The measurements</h4>
 <p>Daily averages since 2014 come from the city's open data; the last few days come from its
 live feed. Gaps and faulty readings are flagged and left out rather than guessed.</p>
+<p>When the city's live feed stops answering, the forecast goes on from the last readings with the
+newest weather, and the air right now is an estimate from Copernicus, the European Union's
+air-quality service. Copernicus's figures are only shown: they never go into the forecast.</p>
 <h4>Today's forecast</h4>
 <p>Every night just after midnight, a model trained on years of measurements and weather predicts
 today's and tomorrow's average at each station. It starts from yesterday's levels and adds
@@ -639,6 +642,10 @@ ozono.</p>
 <p>Las medias diarias desde 2014 vienen de los datos abiertos del Ayuntamiento; los últimos días,
 de su servicio en tiempo real. Los huecos y las lecturas erróneas se marcan y se dejan fuera, no
 se inventan.</p>
+<p>Cuando el servicio en tiempo real del Ayuntamiento deja de responder, la previsión sigue a partir
+de las últimas lecturas con la previsión del tiempo más reciente, y el aire de ahora mismo es una
+estimación de Copernicus, el servicio de calidad del aire de la Unión Europea. Los datos de
+Copernicus solo se muestran: nunca entran en la previsión.</p>
 <h4>La previsión de hoy</h4>
 <p>Cada noche, pasada la medianoche, un modelo entrenado con años de mediciones y de tiempo
 predice la media de hoy y de mañana en cada estación. Parte de los niveles de ayer y añade la
@@ -898,6 +905,15 @@ def day_card(day: dict, blocks: dict[str, dict], today: dt.date, main: bool) -> 
     )
 
 
+def copernicus_card(date: dt.date, blocks: dict[str, dict], today: dt.date, main: bool) -> str:
+    """A day by Copernicus's figures: no stations, weather or reasons to show with them."""
+    day = pd.Timestamp(date)
+    parts = today_page.day_body(None, blocks, today_page.rate(blocks), main=main)
+    return (f'<div class="card{"" if main else " quiet"}"><div class="when"><b>{day_name(day, today)}'
+            f'</b><span>{date_long(day)}</span></div><div class="top">{parts["head"]}</div>'
+            f'{parts["body"]}</div>')
+
+
 def sky_hours(live: dict, today: dt.date) -> None:
     """Today and tomorrow hour by hour: the sky, the layer the fumes stay in, and the weather."""
     days = live["days"][:2]
@@ -1035,24 +1051,25 @@ def show_today() -> None:
     live = report("live_forecast")
     today = madrid_today()
     moments = map_moments(live)
-    if not moments:
-        page(headline(), T("Tonight's forecast hasn't been made yet."))
+    days = [d for d in (live or {}).get("days", []) if d["date"] in moments]
+    current = next((d for d in days if d["date"] == str(today)), None)
+    if current is None:  # a day that has gone by is never shown as today
+        show_today_without_forecast(today)
         return
-    days = [d for d in live["days"] if d["date"] in moments]
-    current = next((d for d in days if d["date"] == str(today)), days[0])
     others = [d for d in days if d["date"] > current["date"]]
     names = {d["date"]: day_name(pd.Timestamp(d["date"]), today) for d in days}
     page(headline(), today_page.lede(
         [(day_in_text(pd.Timestamp(d["date"]), today), today_page.rate(moments[d["date"]]))
-         for d in (current, *others[:1])], stale=current["date"] != str(today)))
-    if (today - pd.Timestamp(live["based_on"]).date()).days > 2:
-        st.caption(T("This forecast is from {date}; the nightly update hasn't run since.",
-                     date=day_month(live["issued_at"][:10])))
+         for d in (current, *others[:1])]))
+    if today_page.old_readings(current):
+        st.caption(T("The city's last full day of readings is {date}. The forecast starts there and "
+                     "adds the latest weather, so it can be a little further off than usual.",
+                     date=day_month(live["based_on"])))
     # The live reading comes from the city's own service, which can take seconds: its place is
     # kept, the page is drawn, and it is filled in at the end (at once if asked for recently).
     strip = st.empty()
     fresh = st.session_state.get("hour_until", 0) > time.time()
-    hour = live_hour() if fresh else None
+    hour = right_now() if fresh else None
     strip.markdown(today_page.now_strip(hour, waiting=not fresh), unsafe_allow_html=True)
 
     cols = st.columns([3, 2] if others else [1], gap="medium")
@@ -1083,12 +1100,30 @@ def show_today() -> None:
     show_skill(live)
 
     if not fresh:
-        hour = live_hour()
+        hour = right_now()
         st.session_state["hour_until"] = time.time() + (540 if hour else 60)
         strip.markdown(today_page.now_strip(hour), unsafe_allow_html=True)
         if card is not None and hour:
             card.markdown(place_card(st.session_state["place"], hour["pollutants"],
                                      moments[current["date"]]), unsafe_allow_html=True)
+
+
+def show_today_without_forecast(today: dt.date) -> None:
+    """The site's own forecast doesn't reach today: Copernicus's stands in, and says so."""
+    dates = [today, today + dt.timedelta(days=1)]
+    moments = {d: b for d in dates if (b := copernicus_day(d))}
+    if today not in moments:
+        page(headline(), T("There's no forecast for today yet."))
+    else:
+        page(headline(), today_page.lede(
+            [(day_in_text(pd.Timestamp(d), today), today_page.rate(b)) for d, b in moments.items()]))
+        st.caption(T("The site's own forecast for today is missing, so these figures come from "
+                     "Copernicus, the European Union's air-quality service."))
+    st.markdown(today_page.now_strip(right_now()), unsafe_allow_html=True)
+    if today in moments:
+        cols = st.columns([3, 2] if len(moments) > 1 else [1], gap="medium")
+        for col, (d, b) in zip(cols, moments.items(), strict=True):
+            col.markdown(copernicus_card(d, b, today, main=d == today), unsafe_allow_html=True)
 
 
 def show_stations(days: list[dict], moments: dict[str, dict], names: dict[str, str], today: str,
@@ -1135,6 +1170,18 @@ def show_stations(days: list[dict], moments: dict[str, dict], names: dict[str, s
                 "streets around them.") + "</p>", unsafe_allow_html=True)
 
 
+def late_start(fc: dict | None) -> str:
+    """How much is lost when the city's readings stop arriving and the forecast goes on."""
+    mae = {m["horizon"]: m["mae"] for m in (fc or {}).get("metrics", [])
+           if m["test_year"] == "all" and m["model"] == "lightgbm_weather"}
+    late = max(mae, default=0)
+    if late <= 2:
+        return ""
+    return " " + T("If the city's readings stop arriving, the forecast goes on from the last ones: "
+                   "starting from readings a week old, NO₂ was off by {late} µg/m³ instead of {usual}.",
+                   late=num(mae[late], 1), usual=num(mae[1], 1))
+
+
 def show_skill(live: dict) -> None:
     fc, others = report("forecast"), report("forecast_all")
     with st.expander(T("How good is the forecast?")):
@@ -1144,6 +1191,7 @@ def show_skill(live: dict) -> None:
                 "Tested on past years, each predicted by a model that never saw it, with the weather "
                 "that happened; live forecasts carry the weather forecast's own errors too. Every "
                 "night's forecast is kept and scored against what the stations then measure.")
+                + late_start(fc)
                 + " " + T("Saharan dust is a blind spot: the model only sees it once it has arrived.")
                 + "</p>", unsafe_allow_html=True)
         if not fc:
@@ -1257,12 +1305,55 @@ def _live_hour() -> dict | None:
     return now.snapshot(now.fetch(), stations, dt.datetime.now(ZoneInfo("Europe/Madrid")))
 
 
-def live_hour() -> dict | None:
+@st.cache_data(ttl=60, show_spinner=False)
+def _live_hour_or_none() -> dict | None:
+    """A failure is remembered for a minute, so a city service that is down or slow isn't
+    asked again on every click."""
     try:
-        with st.spinner(T("Reading the city's stations…")):
-            return _live_hour()
-    except Exception:  # noqa: BLE001 - the city's service is down or slow: the page goes on without
+        return _live_hour()
+    except Exception:  # noqa: BLE001 - whatever went wrong, the page goes on without it
         return None
+
+
+def live_hour() -> dict | None:
+    with st.spinner(T("Reading the city's stations…")):
+        return _live_hour_or_none()
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _copernicus_now() -> dict:
+    from aire import copernicus
+
+    return copernicus.fetch()
+
+
+def copernicus_forecast() -> dict | None:
+    """Copernicus's hours: the copy saved by the last forecast run while it still reaches
+    tomorrow, otherwise asked for now."""
+    saved = report("copernicus")
+    if saved and saved["hours"][-1][:10] >= str(madrid_today() + dt.timedelta(days=1)):
+        return saved
+    try:
+        return _copernicus_now()
+    except Exception:  # noqa: BLE001 - the stand-in is missing too: the page says so
+        return saved
+
+
+def copernicus_day(date: dt.date) -> dict[str, dict] | None:
+    from aire import copernicus
+
+    c = copernicus_forecast()
+    return copernicus.day(c, date) if c else None
+
+
+def right_now() -> dict | None:
+    """The city's latest hour; while its service is down, Copernicus's estimate for this one."""
+    hour = live_hour()
+    if hour is None and (c := copernicus_forecast()):
+        from aire import copernicus
+
+        hour = copernicus.hour(c, dt.datetime.now(ZoneInfo("Europe/Madrid")))
+    return hour
 
 
 def show_map() -> None:
@@ -1277,6 +1368,8 @@ def show_map() -> None:
            "Tap one, or search a street."))
     today = madrid_today()
     days = {d: b for d, b in map_moments(report("live_forecast")).items() if d >= str(today)}
+    if str(today) not in days:
+        days = {str(d): b for d in (today, today + dt.timedelta(days=1)) if (b := copernicus_day(d))}
     left, right = st.columns([3, 2], gap="large")
     with left:
         search_box("map_search", names, T("Search a street or neighbourhood"))
@@ -1303,13 +1396,19 @@ def show_map() -> None:
         return
     if mode == "now":
         with left:
-            hour = live_hour()
+            hour = right_now()
         if hour is None:
             with left:
                 st.caption(T("The city's live service isn't answering, so this is today's forecast."))
             mode = next(iter(days), None)
             if mode is None:
                 return
+        elif "starts_at" in hour:
+            with left:
+                st.caption(T("The city's stations aren't answering, so this is Copernicus's estimate."))
+            show_map_moment(pollutant, hour["pollutants"],
+                            T("at {hour}", hour=hour["starts_at"][11:16]), measured=False, **ctx)
+            return
         else:
             at = pd.Timestamp(hour["ends_at"])
             show_map_moment(pollutant, hour["pollutants"], T("at {hour}", hour=f"{at:%H:%M}"),
@@ -1359,7 +1458,10 @@ def show_map_moment(pollutant: str, blocks: dict[str, dict], when: str, *, measu
                     unsafe_allow_html=True)
     if pollutant == airmap.ALL:
         year_history(name)
-    elif pollutant in blocks:
+    if airmap.by_copernicus(blocks):  # no stations behind it, and the squares aren't a ranking
+        st.markdown(f'<p class="note">{airmap.squares()}</p>', unsafe_allow_html=True)
+        return
+    if pollutant in blocks:
         index_dots(pollutant, blocks[pollutant], when, name, measured)
     how_map_is_made(pollutant, None if measured else report("forecast_all"))
 

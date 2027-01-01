@@ -66,6 +66,7 @@ WEATHER_FEATURES = ([f"w1_{c}" for c in WEATHER_TARGET] + [f"w0_{c}" for c in WE
 WEATHER_MODEL_FEATURES = FEATURES + WEATHER_FEATURES
 INTERVAL_BINS = [20.0, 30.0, 40.0, 50.0, float("inf")]  # by forecast value: errors grow with it
 INTERVAL = (0.10, 0.90)  # an 80% range
+LATE = 7  # days ahead, tested for when the city's feed is down and the newest readings are old
 
 LGBM_PARAMS = dict(
     objective="regression",
@@ -336,20 +337,18 @@ def run(con, out_dir: Path | None = None, test_years: list[int] | None = None) -
         "weather": weather is not None,
     }
     if weather is not None:
-        preds2, metrics2 = backtest_weather(add_weather(build_features(daily, 2), weather),
-                                            test_years, horizon=2)
-        metrics = pd.concat([metrics, metrics2], ignore_index=True)
-        recent1 = predictions[predictions.test_year.isin(test_years[-2:])]
-        preds2 = preds2[preds2.test_year.isin(test_years[-2:])]
         # Ranges come from the two latest test years: closest to how the model runs now.
+        latest = {1: predictions[predictions.test_year.isin(test_years[-2:])]}
+        for h in (2, LATE):
+            p, m = backtest_weather(add_weather(build_features(daily, h), weather), test_years, h)
+            metrics = pd.concat([metrics, m], ignore_index=True)
+            latest[h] = p[p.test_year.isin(test_years[-2:])]
         report["intervals"] = {
-            "1": interval_table(recent1.lightgbm_weather.to_numpy(), recent1.target.to_numpy()),
-            "2": interval_table(preds2.lightgbm_weather.to_numpy(), preds2.target.to_numpy()),
-        }
+            str(h): interval_table(p.lightgbm_weather.to_numpy(), p.target.to_numpy())
+            for h, p in latest.items()}
         # The city figure is an average of stations, so its errors partly cancel.
         report["city_intervals"] = {
-            str(h): interval_table(*_city_means(p)) for h, p in ((1, recent1), (2, preds2))
-        }
+            str(h): interval_table(*_city_means(p)) for h, p in latest.items()}
     importance = feature_importance(features, weather)
     report["metrics"] = metrics.to_dict(orient="records")
     report["feature_importance_pct"] = importance.head(12).to_dict()
