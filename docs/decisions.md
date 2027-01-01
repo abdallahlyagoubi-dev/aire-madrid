@@ -351,7 +351,7 @@ the NO₂. A plane plus that term cuts the average error over 12 yearly averages
 * **SO₂ is left out.** Since 2024 no hour has passed 14 µg/m³ and "good" ends at 20.
 * **"Now" is asked for by the page itself**, cached for ten minutes, because a committed file
   would be hours old. If the city's service doesn't answer, Copernicus's estimate for the hour
-  stands in and says so; see decision 27.
+  stands in and says so; see decision 28.
 
 ## 25. The same rating on every page
 
@@ -372,7 +372,7 @@ the NO₂. A plane plus that term cuts the average error over 12 yearly averages
 * **Trends no longer answers "yes".** NO₂ is down by a third and days with too much ozone have
   doubled, so the answer is "mostly", with both numbers.
 
-## 27. When the city's feed goes down
+## 28. When the city's feed goes down
 
 * **What happened.** On 29 December 2026 the server behind the real-time feed began answering
   503 to everyone. Every forecast run failed for days, and the first page went on showing the

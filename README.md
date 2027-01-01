@@ -335,7 +335,7 @@ streets when unsure, and snaps a missing number to the nearest one on the same s
   forecast then goes on from the last readings it kept, with the newest weather: starting a
   week late, NO₂ was off by 5.5 µg/m³ on past years instead of 4.6. "Right now" shows
   Copernicus's estimate, labelled as one. Copernicus is only ever shown: the models never
-  read it, and a test makes sure of that; see decision 27.
+  read it, and a test makes sure of that; see decision 28.
 - **The real-time feed is provisional.** The city validates it later; the monthly refresh
   replaces it with the official daily values.
 - **ERA5 has no mixing height for January to June 2024.** Those 181 days are estimated

@@ -510,10 +510,12 @@ ES: dict[str, str] = {
 
     # --- footer ---------------------------------------------------------------------------
     "Air quality: Ayuntamiento de Madrid open data (CC BY 4.0), {first} to {last}, and its "
-    "real-time feed. Weather: ERA5 (Copernicus) and ECMWF forecasts via Open-Meteo. Streets: the "
+    "real-time feed; when it is down, estimates from the Copernicus Atmosphere Monitoring "
+    "Service. Weather: ERA5 (Copernicus) and ECMWF forecasts via Open-Meteo. Streets: the "
     "city's official street directory.":
         "Calidad del aire: datos abiertos del Ayuntamiento de Madrid (CC BY 4.0), de {first} a "
-        "{last}, y su servicio en tiempo real. Tiempo: ERA5 (Copernicus) y previsiones del ECMWF "
+        "{last}, y su servicio en tiempo real; cuando no responde, estimaciones del Servicio de "
+        "Vigilancia Atmosférica de Copernicus. Tiempo: ERA5 (Copernicus) y previsiones del ECMWF "
         "vía Open-Meteo. Calles: el callejero oficial del Ayuntamiento.",
 
     # --- the year rail --------------------------------------------------------------------

@@ -1119,7 +1119,9 @@ def show_today_without_forecast(today: dt.date) -> None:
             [(day_in_text(pd.Timestamp(d), today), today_page.rate(b)) for d, b in moments.items()]))
         st.caption(T("The site's own forecast for today is missing, so these figures come from "
                      "Copernicus, the European Union's air-quality service."))
-    st.markdown(today_page.now_strip(right_now()), unsafe_allow_html=True)
+    hour = right_now()
+    if hour or today in moments:  # the strip points at the forecast below it
+        st.markdown(today_page.now_strip(hour), unsafe_allow_html=True)
     if today in moments:
         cols = st.columns([3, 2] if len(moments) > 1 else [1], gap="medium")
         for col, (d, b) in zip(cols, moments.items(), strict=True):
@@ -1399,7 +1401,8 @@ def show_map() -> None:
             hour = right_now()
         if hour is None:
             with left:
-                st.caption(T("The city's live service isn't answering, so this is today's forecast."))
+                st.caption(T("The city's live service isn't answering, so this is today's forecast.")
+                           if days else T("There's no forecast for today yet."))
             mode = next(iter(days), None)
             if mode is None:
                 return
@@ -1459,7 +1462,8 @@ def show_map_moment(pollutant: str, blocks: dict[str, dict], when: str, *, measu
     if pollutant == airmap.ALL:
         year_history(name)
     if airmap.by_copernicus(blocks):  # no stations behind it, and the squares aren't a ranking
-        st.markdown(f'<p class="note">{airmap.squares()}</p>', unsafe_allow_html=True)
+        if pollutant == airmap.ALL:  # one pollutant's card already says it
+            st.markdown(f'<p class="note">{airmap.squares()}</p>', unsafe_allow_html=True)
         return
     if pollutant in blocks:
         index_dots(pollutant, blocks[pollutant], when, name, measured)
@@ -2181,8 +2185,9 @@ with foot:
 foot.markdown(
     '<div class="foot">' + T(
         "Air quality: Ayuntamiento de Madrid open data (CC BY 4.0), {first} to {last}, and its "
-        "real-time feed. Weather: ERA5 (Copernicus) and ECMWF forecasts via Open-Meteo. Streets: "
-        "the city's official street directory.", first=month_year(span.f[0]),
+        "real-time feed; when it is down, estimates from the Copernicus Atmosphere Monitoring "
+        "Service. Weather: ERA5 (Copernicus) and ECMWF forecasts via Open-Meteo. Streets: the "
+        "city's official street directory.", first=month_year(span.f[0]),
         last=month_year(span.l[0])) + "</div>",
     unsafe_allow_html=True,
 )
