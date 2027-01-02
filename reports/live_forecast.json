@@ -1,6 +1,6 @@
 {
-  "issued_at": "2027-01-02T01:56+01:00",
-  "run": "refresh",
+  "issued_at": "2027-01-02T04:40+01:00",
+  "run": "night",
   "based_on": "2026-12-28",
   "feed_answered": false,
   "weather_model": "ECMWF IFS via Open-Meteo",
